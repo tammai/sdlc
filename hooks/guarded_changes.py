@@ -41,6 +41,9 @@ LINT_FILES = ("tsconfig*.json", "jsconfig.json", ".eslintrc", ".eslintrc.*", "es
               ".swiftlint.yml", "detekt.yml", ".stylelintrc", ".stylelintrc.*", "stylelint.config.*")
 LINT_SECTIONS = {"pyproject.toml": r"tool\.(ruff|mypy|pyright|pylint|flake8|basedpyright)\b",
                  "setup.cfg": r"(flake8|mypy|pylint)\b", "tox.ini": r"(flake8|mypy|pylint)\b"}
+# Every file name a guard reads, for the ignored-file listing (requirements files: is_requirements)
+WATCHED = (*MANIFESTS, *SOURCE_FILES, *LINT_FILES, *LINT_SECTIONS, "*requirements*.txt", "*requirements*.in",
+           "requirements/*.txt", "requirements/*.in")
 SOURCE = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".py", ".pyi", ".go", ".rs",
           ".java", ".kt", ".kts", ".rb", ".php", ".cs", ".swift", ".dart")
 SUPPRESSIONS = (("@ts-ignore", r"@ts-ignore"), ("@ts-nocheck", r"@ts-nocheck"), ("@ts-expect-error", r"@ts-expect-error"),
@@ -88,7 +91,15 @@ def changed_files(root, base):
     new = git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if diff is None or new is None:
         raise NotChecked(f"git couldn't list the changes since {base}")
-    untracked = {n for n in decode(new).split("\0") if n and not n.startswith(".sdlc/")}
+    # git-ignored files the guards watch by name: the list is closed, so this stays bounded; --directory reports a
+    # wholly ignored folder (node_modules/) as one `dir/` entry, skipped, instead of walking it (AC-009 of
+    # 2026-11-29-l-code-health-round-2). Ignored by a new .gitignore or .git/info/exclude line: still seen here
+    ignored = git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z", "--",
+                  *(f":(glob,icase)**/{n}" for n in WATCHED))
+    if ignored is None:
+        raise NotChecked("git couldn't list the ignored files the guards watch")
+    new += b"\0" + ignored
+    untracked = {n for n in decode(new).split("\0") if n and not n.endswith("/") and not n.startswith(".sdlc/")}
     names = {n for n in decode(diff).split("\0") if n and not n.startswith(".sdlc/")} | untracked
     return sorted(names), untracked
 

@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 93ad9c1
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: c2ee898 tree fb8ae20ceda4fb9db27554feb451e1990f5832a6
-Slice: B2   Slice base: c2ee898   Slice gates: none
+Verified: dbd6f9e tree 9a28bdae8befcf8ab53c4689296bfac23078e815
+Slice: B3   Slice base: dbd6f9e   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -50,6 +50,7 @@ parts in this session, back to back (the user asked to plan all, then work throu
 ## Test lock
 - `tests/test_round2_b1.py` sha256:95723144bffa7b97181df80efe9574c3535650fc16b91f46db767271a27c8c45
 - `tests/test_round2_b2.py` sha256:67ee788a82026b9d044cf4adfca14fd29f2ca735f02d0a75657e1487e06e843a
+- `tests/test_round2_b3.py` sha256:fa9c825fa963319788003555a5a81a06506814863f3f048385704de7e3e6d40a
 
 ## Gate log
 - 2026-11-29 Stage 1: pass — plan approved by the user (Approve); approvals: document the limit; vendored subclass: note, no issue
@@ -63,6 +64,10 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - 2026-11-29 task 6 What: B1 and B2 changed files inside task 6's folder-wide file list. Why: that task names whole folders (hooks, tests, docs) where the earlier parts' files also live. Effect: none; the task's own work is still to come.
 - 2026-11-29 task 7 What: B1 and B2 changed files inside task 7's folder-wide file list. Why: that task names whole folders (hooks, tests, docs) where the earlier parts' files also live. Effect: none; the task's own work is still to come.
 - 2026-11-29 drift baseline_at baseline_listed baseline_named baseline_path baseline_tests baseline_value_problem check_baseline configured_baseline feature_bases json_text What: the one baseline reader is configured_baseline, baseline_tests, baseline_value_problem and json_text in sdlc_scopes; CI's mirror is baseline_named, baseline_path, baseline_at, feature_bases, check_baseline; Ship and CI share baseline_listed and NON_TEST. Why: AC-004 to AC-006 need path, rows, the at-Base read and the strict match in each place. Effect: Ship, scaffold, doctor, the trust anchor and CI agree; the waiver and growth check only get stricter.
+- 2026-11-29 test-change tests/test_trust_anchor.py What: test_the_first_record_in_a_new_work_folder_is_never_committed now expects an existing .sdlc/.work to get its .gitignore too, and an existing one kept. Why: AC-007 changes that rule on purpose (asked.json was untracked noise in an app repo whose .work existed).
+- 2026-11-29 test-change tests/test_round2_b3.py What: B3's tests were written after its code; the red step was proven at Base (verify.py red --at 93ad9c1). Why: the nested-key and ignored-file designs were checked against git's behaviour first. Effect: each B3 test fails at Base, so it still guards the change.
+- 2026-11-29 drift tests/test_trust_anchor.py What: the work-folder test expects the .gitignore in an existing .sdlc/.work. Why: AC-007's rule change. Effect: stricter: a hook's records never show as untracked.
+- 2026-11-29 drift nested_repos key What: plan_approval gains key() and nested_repos(). Why: AC-008 keys a nested repo's feature by its path and lists those repos' waiting features. Effect: namesakes in two repos never share an approval; the session repo's records are unchanged.
 
 ## Open questions
 -

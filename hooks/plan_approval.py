@@ -26,7 +26,31 @@ import verify_freshness as vf  # sibling hook: project root
 
 HEADER = "Approve plan"  # the question tool caps a header at 12 characters
 STORE = os.path.join(".sdlc", ".work", "approvals.json")
-TYPED = re.compile(r"approve(?:\s+([A-Za-z0-9][\w.-]*?))?[.!]?", re.I)
+TYPED = re.compile(r"approve(?:\s+([A-Za-z0-9][\w./-]*?))?[.!]?", re.I)
+NAME = re.compile(r"[A-Za-z0-9][\w./-]*[A-Za-z0-9]|[A-Za-z0-9]")  # a feature named in a question: `x` or `nested/x`
+
+
+def key(store, repo, feature):
+    """The name `feature` (whose state is in `repo`) is approved under in the store at `store`: its bare name for the
+    store's own repo (3.16 records and typed `approve <name>` keep working), `<nested path>/<name>` for a repo nested
+    inside it, so namesakes in the two repos never share one approval."""
+    try:
+        rel = os.path.relpath(os.path.realpath(repo), os.path.realpath(store))
+    except ValueError:  # another drive
+        return feature
+    return feature if rel == "." or rel.startswith("..") else rel.replace(os.sep, "/") + "/" + feature
+
+
+def nested_repos(project):
+    """Repos one or two folders inside `project` that hold `.sdlc` (a nested repo, a workbench's app repo)."""
+    import glob  # noqa: PLC0415
+    found = []
+    for pattern in ("*", os.path.join("*", "*")):
+        for d in sorted(glob.glob(os.path.join(project, pattern, ".sdlc"))):
+            repo = os.path.dirname(d)
+            if os.path.isdir(d) and os.path.lexists(os.path.join(repo, ".git")):
+                found.append(repo)
+    return found
 
 
 def load(root):
@@ -102,7 +126,8 @@ def main():
     root = (sdlc_scopes.gate_root(project) or project) if project else project  # the store state.py reads
     if not root or event not in ("PostToolUse", "UserPromptSubmit") or sdlc_scopes.advisory_from(root):
         return
-    names = sorted(set(waiting(root)) | set(waiting(project)))
+    names = sorted({key(root, repo, name) for repo in dict.fromkeys([root, project, *nested_repos(project)])
+                    for name in waiting(repo)})
     if not names:
         return
     if event == "PostToolUse":
@@ -111,7 +136,10 @@ def main():
             return
         asked = " ".join(str(q.get("question") or "") for q in (data.get("tool_input") or {}).get("questions") or []
                          if isinstance(q, dict) and (q.get("header") or "").strip().lower() == HEADER.lower())
-        named = [n for n in names if n in re.findall(r"[A-Za-z0-9][\w.-]*[A-Za-z0-9]|[A-Za-z0-9]", asked)]
+        nested = [n for n in names if "/" in n and n in NAME.findall(asked)]
+        plain = re.findall(r"[A-Za-z0-9][\w.-]*[A-Za-z0-9]|[A-Za-z0-9]", asked)  # a name inside a path counts too
+        named = nested + [n for n in names if "/" not in n and n in plain
+                          and not any(k.endswith("/" + n) for k in nested)]  # `nested/x` doesn't name the outer x
         if len(named) != 1:  # the question must name the one waiting feature it asks about
             return
         if re.sub(r"\s*\(recommended\)\s*$", "", answer, flags=re.I).strip().lower() != "approve":

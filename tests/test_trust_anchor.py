@@ -296,10 +296,15 @@ class WorkFolderTest(ProjectTestCase):
                                 capture_output=True, encoding="utf-8").stdout
         self.assertNotIn(".work", status)
         self.assertIn(".sdlc/config.json", status)
-        # a folder that already exists is the repo's own business: nothing is added to it
+        # a folder that already exists ignores itself too (an app repo's .sdlc/.work: AC-007 of
+        # 2026-11-29-l-code-health-round-2); an existing .gitignore there is kept as it is
         os.remove(self.path(".sdlc/.work/.gitignore"))
         sdlc_scopes.write_record(self.root, ".sdlc/.work/other.json", {})
-        self.assertFalse(os.path.exists(self.path(".sdlc/.work/.gitignore")))
+        self.assertTrue(os.path.exists(self.path(".sdlc/.work/.gitignore")))
+        self.write(".sdlc/.work/.gitignore", "own\n")
+        sdlc_scopes.write_record(self.root, ".sdlc/.work/other.json", {})
+        with open(self.path(".sdlc/.work/.gitignore"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "own\n")
 
 if __name__ == "__main__":
     unittest.main()

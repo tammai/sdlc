@@ -1067,7 +1067,11 @@ def cmd_approval(p, a):
         p.config["approval"] = a.value
         p.save()
     gate = script_gate(p)
-    return {"approval": sdlc_scopes.approval_configured(gate), "effective": sdlc_scopes.approval(gate)}
+    out = {"approval": sdlc_scopes.approval_configured(gate), "effective": sdlc_scopes.approval(gate)}
+    if sdlc_scopes.advisory(gate):  # no flow runs, so no plan waits (state.py approval_policy)
+        out.update(effective="high-risk", enforced=False,
+                   note="advisory mode: no hook or script enforces plan approval here")
+    return out
 
 
 def cmd_checks(p, a):

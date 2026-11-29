@@ -418,6 +418,8 @@ def ui_globs(root):
     import scaffold  # noqa: PLC0415
     globs = list(scaffold.effective_config({}).get("areas", {}).get("ui", []))
     cfg, why = sdlc_scopes.repo_config(root, missing=None)
+    if why and (sdlc_scopes.read_repo_text(root, sdlc_scopes.CONFIG) or "").strip() == "null":
+        cfg, why = {}, None  # a `null` config adds no areas: the plugin's, as before (CR-6)
     if why:
         raise ValueError(why)
     if cfg is None:
