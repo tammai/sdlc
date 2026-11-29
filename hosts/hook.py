@@ -122,13 +122,10 @@ def run_scripts(payload, project_dir, deadline):
     # the slowest script's time, not their sum; their outputs are merged in script order
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(names)) as pool:
         results = list(pool.map(one, names))
-    outs = []
-    for result in results:
-        if result[0] == "cut":
-            return outs, False
-        if result[0] == "out":
-            outs.append(result[1])
-    return outs, True
+    # a script the deadline cut leaves the call incomplete, but every script that finished keeps its say: a deny
+    # from a later script is never dropped because an earlier one ran long (SEC-4)
+    outs = [result[1] for result in results if result[0] == "out"]
+    return outs, not any(result[0] == "cut" for result in results)
 
 
 def merge(outs):

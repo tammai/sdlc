@@ -7,10 +7,9 @@ import os
 import subprocess
 import unittest
 
-from helpers import HOOKS, ProjectTestCase, rmtree, run_hook, git
+from helpers import HOOKS, ProjectTestCase, decision, rmtree, run_hook, git
 
 STATUS = ["python3", os.path.join(HOOKS, "session_status.py")]
-BUDGET = ["python3", os.path.join(HOOKS, "prove_budget.py")]
 IN_REVIEW = "# Feature: login\nStatus: active\nProcess: 3\nCurrent: Stage 3 – Review\n"
 POLL = "until grep -q done log; do sleep 3; done"  # denied in Review
 
@@ -30,10 +29,7 @@ class WorktreeRootTest(ProjectTestCase):
         return (out or {}).get("hookSpecificOutput", {}).get("additionalContext") or ""
 
     def poll(self, cwd):
-        payload = {"hook_event_name": "PreToolUse", "cwd": cwd, "tool_name": "Bash", "tool_input": {"command": POLL}}
-        code, out, _, err = run_hook(BUDGET, payload, self.root)
-        self.assertEqual(code, 0, err)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision("prove_budget.py", "Bash", {"command": POLL}, self.root, cwd=cwd)
 
     def test_a_worktree_inside_the_project_is_gated_by_its_own_features(self):
         worktree = self.path(".claude/worktrees/w")

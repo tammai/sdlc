@@ -80,6 +80,62 @@ def dot_segment(seg, name):
     return seg.casefold() in names or seg.upper().casefold() in names
 
 
+DEFAULT_BASELINE = ".sdlc/baseline.md"
+
+
+def configured_baseline(root, cfg):
+    """Config's `baseline` (a non-blank string), else .sdlc/baseline.md, spelled one way (`./`, `//` and `..` folded,
+    an absolute path in the repo made relative, by its text). The one reader: Ship, scaffold, doctor and the trust
+    anchor call it, and CI's invariants.py (`baseline_path`) mirrors it (parity-tested); all read only inside the
+    repo, never through a link."""
+    import os
+    import re
+    path = cfg.get("baseline") if isinstance(cfg, dict) else None
+    if not isinstance(path, str) or not path.strip():
+        return DEFAULT_BASELINE
+    path = path.replace("\\", "/")
+    if odd_name(path):
+        return path  # refused by the readers before any filesystem call sees it
+    if os.path.isabs(path) or path.startswith("//") or re.match(r"[A-Za-z]:", path):
+        # by its text: resolving a value out of the repo would open it (a UNC path: a remote share)
+        for prefix in (os.path.abspath(root), os.path.realpath(root)):
+            prefix = prefix.replace("\\", "/").rstrip("/") + "/"
+            if os.path.normcase(path).startswith(os.path.normcase(prefix)):
+                path = path[len(prefix):]
+                break
+        else:
+            return path  # refused by the readers before any filesystem call sees it
+    return posixpath.normpath(path)
+
+
+def baseline_value_problem(cfg):
+    """Why config's `baseline` is ignored (set but not a non-blank string), or None: doctor's warning."""
+    if isinstance(cfg, dict) and "baseline" in cfg:
+        value = cfg["baseline"]
+        if not isinstance(value, str) or not value.strip():
+            return f"config's `baseline` ({json_text(value)}) isn't a path, so {DEFAULT_BASELINE} is used"
+    return None
+
+
+def json_text(value):
+    import json
+    return json.dumps(value, ensure_ascii=False)
+
+
+def baseline_tests(text):
+    """[(package, test)] from a baseline's Failing tests rows, not its header, divider or the template's 'none' row:
+    the one rule (CI's invariants.py mirrors it, parity-tested)."""
+    import re
+    section = re.search(r"^## Failing tests\s*$(.*?)(?=^## |\Z)", text or "", re.M | re.S)
+    rows = []
+    for line in (section.group(1) if section else "").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) >= 2 and not set(cells[0]) <= set("-: ") \
+                and cells[0] not in ("Package", "—", "-") and cells[1].lower() not in ("none", ""):
+            rows.append((cells[0], cells[1]))
+    return rows
+
+
 def odd_name(text):
     """Whether a name has a control or format character, which could fake a section of a brief or hide a name."""
     import unicodedata
@@ -132,6 +188,16 @@ def read_repo_text(base, rel):
             return f.read()
     except (OSError, ValueError):
         return None
+
+
+def read_record(base, rel):
+    """The JSON object record `rel` under `base`, read only as a regular file inside the repo (read_repo_json); {} when
+    it is missing, unreadable, not JSON or not an object. The one reader of the hooks' .sdlc/.work records (CH-11)."""
+    try:
+        data = read_repo_json(base, rel)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def read_repo_json(base, rel):
@@ -352,6 +418,20 @@ def accepted(root):
     return committed(root)
 
 
+def ensure_work_dir(base):
+    """Make `<base>/.sdlc/.work/` (when missing) holding a `.gitignore` of `*`, so whichever hook writes there first,
+    the folder never shows as untracked (an existing .gitignore is kept, and a link there is never written through).
+    The one way every hook creates the folder. Never raises."""
+    import os
+    try:
+        work = os.path.join(base, ".sdlc", ".work")
+        os.makedirs(work, exist_ok=True)
+        with open(os.path.join(work, ".gitignore"), "x", encoding="utf-8") as f:
+            f.write("# sdlc's working files: never committed\n*\n")
+    except OSError:
+        pass  # the record matters more; setup's gitignore step still adds the folder
+
+
 def write_record(base, rel, data):
     """Write the JSON record `rel` under `base` as a fresh regular file swapped into place: a FIFO there can't hang
     the hook and a link there is replaced, never written through. False when it can't be written."""
@@ -360,19 +440,15 @@ def write_record(base, rel, data):
     import tempfile
     full = os.path.join(base, rel)
     try:
-        work = rel.replace("\\", "/").startswith(".sdlc/.work/") and not os.path.lexists(os.path.join(base, ".sdlc",
-                                                                                                    ".work"))
+        work = rel.replace("\\", "/").startswith(".sdlc/.work/")
         os.makedirs(os.path.dirname(full), exist_ok=True)
         folder = os.path.realpath(os.path.dirname(full))
         real_base = os.path.realpath(base)
         if folder != real_base and not folder.startswith(real_base + os.sep):
             return False  # a linked folder would carry the record out of the repo
-        if work:  # created here, before setup's gitignore step can have run: it ignores itself (3.15.0 smoke test G)
-            try:
-                with open(os.path.join(base, ".sdlc", ".work", ".gitignore"), "x", encoding="utf-8") as f:
-                    f.write("# sdlc's working files: never committed\n*\n")
-            except OSError:
-                pass  # the record matters more; setup's gitignore step still adds the folder
+        if work:  # the folder ignores itself, whoever made it and whether or not setup's gitignore step ran (an app
+            # repo's existing .sdlc/.work: 3.15.0 smoke test G, then approval review r7); an existing file is kept
+            ensure_work_dir(base)
         fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=os.path.dirname(full))
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)

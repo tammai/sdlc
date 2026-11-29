@@ -35,7 +35,9 @@ def active_states(root):
 
 def problem(tool_input, states):
     agent = str(tool_input.get("subagent_type") or "").split(":")[-1]
-    if agent == "fork" or agent.startswith("impeccable-"):  # impeccable spawns its own agents with no model
+    # fork runs on the parent's model; impeccable spawns its own agents with no model; web-fetch is the harness's
+    # stand-in for a fetch tool and takes no model (#157)
+    if agent in ("fork", "web-fetch") or agent.startswith("impeccable-"):
         return None
     model = str(tool_input.get("model") or "").strip().lower()
     if not model:
@@ -59,7 +61,8 @@ def log(root, tool_input, states, reason):
              "agent": tool_input.get("subagent_type") or "general-purpose", "model": tool_input.get("model"),
              "denied": bool(reason)}
     path = os.path.join(root, ".sdlc", ".work", "dispatches.jsonl")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    import sdlc_scopes  # noqa: PLC0415  (the folder ignores itself, whichever hook makes it)
+    sdlc_scopes.ensure_work_dir(root)
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
 

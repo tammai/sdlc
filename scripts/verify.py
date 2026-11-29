@@ -73,7 +73,6 @@ import verify_freshness as vf  # noqa: E402  (worktree trees)
 RECORD = os.path.join(".sdlc", ".work", "verify.json")
 AC_ID = re.compile(r"\bAC-\d{3}\b")
 TABLE_ROW = re.compile(r"^\s*\|\s*(AC-\d{3})\s*\|(.*?)\|(.*?)\|\s*$")
-AC_ENTRY = re.compile(r"^\s*[-*]\s+\**AC-\d{3}")
 FR_ID = re.compile(r"\bFR-\d{3}\b")
 # In an AC's text: a `<file>.md`, then the `§<ref>`s that follow it
 SPEC_TOKEN = re.compile(r"(?P<file>[\w./-]+\.md)|§\s*(?P<ref>[\w.-]+)")
@@ -122,18 +121,7 @@ def spec_acs(spec_text):
     return list(dict.fromkeys(AC_ID.findall(spec_text)))
 
 
-def ac_entries(change_text):
-    """{AC: its text} for each `- **AC-nnn** …` entry of `## Acceptance criteria`; a blank line ends an entry."""
-    out, current = {}, None
-    for line in (section(change_text, "Acceptance criteria") or "").splitlines():
-        if AC_ENTRY.match(line):
-            current = AC_ID.search(line).group(0)
-            out[current] = line
-        elif current and line.strip():
-            out[current] += "\n" + line
-        else:
-            current = None
-    return out
+ac_entries = spec_lock.entries  # the one `## Acceptance criteria` entry parser (CH-6)
 
 
 def spec_text(root, name):
@@ -253,7 +241,8 @@ def save_record(root, rec, *runs):
     (a subagent's `verify.py; git status` is one the hook doesn't match). A later hand edit to either still shows as
     "records disagree"."""
     path = os.path.join(root, RECORD)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    import sdlc_scopes  # noqa: PLC0415  (the folder ignores itself, whoever makes it)
+    sdlc_scopes.ensure_work_dir(root)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=2)
     vf.record_verify(root, rec["feature"], list(runs))
@@ -410,7 +399,7 @@ def drift(root, feature, later=()):
     if not plan_text.strip():
         return None
     state = read(os.path.join(root, sdlc_layout.paths(root, feature)["state"])) or ""
-    m = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", state, re.M)
+    m = sdlc_layout.BASE_RE.search(state)
     if not m:
         return None
     branches = {n: r.get("branch") for n, r in _branched(root, feature)[0]}
@@ -434,12 +423,14 @@ def drift(root, feature, later=()):
                                        target="Base", fix="check that git can read that repo, then run verify again"))
     docs_dir = sdlc_layout.docs_dir(root)
     in_repos = repo_changes(root, feature)  # a workbench: what the feature changed in each app repo
-    every = sorted(set(facts["changed_files"]) | set(in_repos))
+    every = set(facts["changed_files"]) | set(in_repos)
+    app_files = set(in_repos)
     # One source for app-repo files (diff_stats lists branched repos' files too): in_repos, filtered the same way
-    own = [f for f in facts["changed_files"] if f not in set(in_repos) and not f.startswith(".sdlc/")
+    own = [f for f in facts["changed_files"] if f not in app_files and not f.startswith(".sdlc/")
            and not (docs_dir and f.startswith(docs_dir + "/"))]
     changed = [f for f in own + [f for f in in_repos if "/.sdlc/" not in f]
                if not f.lower().endswith(".md") and not GENERATED.search(f)]
+    later_acs = set(later)
     tasks, task_acs, current = {}, {}, None
     for line in (section(plan_text, "Tasks") or "").splitlines():
         t = TASK_START.match(line)
@@ -454,12 +445,15 @@ def drift(root, feature, later=()):
     items = [(f, "file") for f in changed if f not in named]
     # A task's files count against everything changed: a README-only task did its work
     items += [(f"task {n}", "task") for n, files in tasks.items()
-              if any("/" in f or "." in f for f in files) and not files & set(every)
-              and not (task_acs.get(n) and task_acs[n] <= set(later))]
+              if any("/" in f or "." in f for f in files) and not files & every
+              and not (task_acs.get(n) and task_acs[n] <= later_acs)]
     surface = facts.get("surface") or {}
     items += [(n, "surface") for n in surface.get("undeclared_exports", []) + surface.get("undeclared_dependencies", [])]
     deviations = section(plan_text, "Deviations") or ""
     return [{"item": i, "kind": k, "covered": covered(i, deviations)} for i, k in items]
+
+
+_BRANCHED = {}
 
 
 def _branched(root, feature):
@@ -470,11 +464,15 @@ def _branched(root, feature):
         return [], []
     located = sdlc_layout.features(root).get(feature)
     text = read(os.path.join(root, located["state"])) if located else None
-    try:
-        kept, dropped = sdlc_scopes.branched_repos(root, text)
-    except ValueError as e:
-        return [], [str(e)]
-    return kept, [why for _, why in dropped]
+    key = (root, text)  # the same state text gives the same repos: resolved once per run, not 5-6 times (CH-12)
+    if key not in _BRANCHED:
+        try:
+            kept, dropped = sdlc_scopes.branched_repos(root, text)
+            _BRANCHED[key] = (kept, [why for _, why in dropped])
+        except ValueError as e:
+            _BRANCHED[key] = ([], [str(e)])
+    kept, why = _BRANCHED[key]
+    return list(kept), list(why)
 
 
 def branched_repos(root, feature):

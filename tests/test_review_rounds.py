@@ -4,7 +4,7 @@ import os
 import subprocess
 import unittest
 
-from helpers import HOOKS, ProjectTestCase, ask_user_question, run_hook
+from helpers import HOOKS, ProjectTestCase, ask_user_question, decision, run_hook
 
 HOOK = ["python3", os.path.join(HOOKS, "review_rounds.py")]
 ASKED = ["python3", os.path.join(HOOKS, "user_answer.py")]
@@ -21,14 +21,10 @@ class ReviewRoundsTest(ProjectTestCase):
         self.write(f".sdlc/.work/findings/login/code-reviewer-r{n}.md", f"# r{n}\n\nVERDICT: {verdict}\n")
 
     def edit(self, path="src/login.ts"):
-        _, out, _, err = run_hook(HOOK, {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Edit",
-                                         "tool_input": {"file_path": self.path(path)}}, self.root)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision(HOOK, "Edit", {"file_path": self.path(path)}, self.root)
 
     def bash(self, command):
-        _, out, _, _ = run_hook(HOOK, {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Bash",
-                                       "tool_input": {"command": command}}, self.root)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision(HOOK, "Bash", {"command": command}, self.root)
 
     def test_a_failing_check_of_the_fixes_stops_until_the_user_answers(self):
         self.report(1, "FAIL — 1 high: H1")
@@ -48,10 +44,8 @@ class ReviewRoundsTest(ProjectTestCase):
     def test_a_monitor_command_is_held_at_the_cap_like_bash(self):
         # .sdlc/2026-11-22-s-monitor-other-hooks AC-001: Monitor runs a shell command too
         self.report(2, "FAIL — 1 high: H1")
-        _, out, _, _ = run_hook(HOOK, {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Monitor",
-                                       "tool_input": {"command": "npm test && git commit -am x", "description": "d"}},
-                                self.root)
-        self.assertEqual((out or {}).get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
+        self.assertEqual(decision(HOOK, "Monitor", {"command": "npm test && git commit -am x", "description": "d"},
+                                  self.root), "deny")
         with open(os.path.join(os.path.dirname(HOOK[-1]), "hooks.json"), encoding="utf-8") as f:
             pre = json.load(f)["hooks"]["PreToolUse"]
         [matcher] = [e["matcher"] for e in pre if any("review_rounds.py" in h["command"] for h in e["hooks"])]
@@ -81,9 +75,7 @@ class ReviewRoundsTest(ProjectTestCase):
         run_hook(HOOK, {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": text}, self.root)
 
     def reason(self):
-        _, out, _, _ = run_hook(HOOK, {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Edit",
-                                       "tool_input": {"file_path": self.path("src/login.ts")}}, self.root)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecisionReason") or ""
+        return decision(HOOK, "Edit", {"file_path": self.path("src/login.ts")}, self.root, reason=True)[1]
 
     def test_a_configured_cap_moves_the_stop(self):
         self.prompt("/sdlc:setup review-rounds 3")  # the number is read from the user's prompt

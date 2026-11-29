@@ -55,6 +55,19 @@ async function findRepos($: EngineInterface): Promise<string[]> {
   return found
 }
 
+// The scaffold's own folders under .sdlc/, never a feature's (hooks/role_guard.py RESERVED, plus the working folder)
+const RESERVED = ['state', '.work', 'ci', 'lint', 'capabilities']
+
+/** A feature being defined, before its state file exists (a fresh object each time: a stored view is never shared). */
+const draftView = (): View => ({ repo: '', feature: '', phase: 'Define', parts: [], current: null })
+
+/** Where the session is now, after the stepper, the same words on every surface: the phase, then the part (its title
+ *  when it has one) and the step when there are any, so it is never bare. */
+function statusText(v: View, stepName: string | null | undefined): string {
+  const part = v.current ? `${v.current.id}${v.current.title ? ` ${v.current.title}` : ''}` : null
+  return [v.phase, part, stepName].filter(Boolean).join(' · ')
+}
+
 /** The active feature across those repos, the most recently touched when there are several; null with none. A
  *  feature done at Ship counts only when it is `shown`, the one the bar already showed (usually because this session
  *  is shipping it; in a workbench, another session's ship of the shown feature looks the same). */
@@ -69,7 +82,7 @@ async function load($: EngineInterface, repos: string[], shown: View | null): Pr
       }
     }
     for (const e of await entries($, `${at}.sdlc`)) {
-      if (e.kind === 'dir' && !['state', '.work', 'ci'].includes(e.name)) {
+      if (e.kind === 'dir' && !RESERVED.includes(e.name)) {
         candidates.push({ repo, name: e.name, state: `${at}.sdlc/${e.name}/state.md`, backlog: `${at}.sdlc/${e.name}/backlog.md`, mtime: e.mtimeMs })
       }
     }
@@ -134,7 +147,7 @@ async function beginDraft($: EngineInterface): Promise<void> {
   if (v?.shipped) v = await dropShipped($)
   if (v) return  // a feature exists: this resumes it
   if (repos === null || repos.length === 0) return
-  await update($, draft, () => ({ repo: '', feature: '', phase: 'Define', parts: [], current: null }) satisfies View)
+  await update($, draft, draftView)
 }
 
 /** When a turn ends: a draft nobody spoke for in it (no `Define · …` line) was a start that went another way. */
@@ -156,7 +169,7 @@ async function noteUpdate($: EngineInterface, answer: string): Promise<void> {
     // No feature on disk: a `Define · …` line in an sdlc repo is one being defined; a line for another phase is not
     if (found.phase === 'Define' && repos !== null && repos.length > 0) {
       sawDefine = true
-      await update($, draft, () => ({ repo: '', feature: '', phase: 'Define', parts: [], current: null }) satisfies View)
+      await update($, draft, draftView)
       await update($, step, () => ({ phase: 'Define', name: '', line: found.line }))
     } else {
       await update($, draft, prev => (prev === null ? prev : null))
@@ -257,7 +270,7 @@ export const register: Register = on => {
       const { Box, Text, Svg } = $.ui.resolve(e)
       const mini = miniSvg(v.phase, finished, waiting)
       // After the stepper: the phase, then the part and the step when there are any, so it is never bare
-      const here = said ?? [v.phase, v.current ? `${v.current.id}  ${v.current.title}` : null, stepName].filter(Boolean).join(' · ')
+      const here = said ?? statusText(v, stepName)
       return (
         <Box flexDirection="row" alignItems="center" gap={2} paddingX={1}>
           {/* The words take the room left and are cut with an ellipsis when too long; the feature keeps its own */}
@@ -300,11 +313,7 @@ export const register: Register = on => {
     })
 
     // After the stepper: the phase, then the part and the step when there are any, so it is never bare
-    const here = said ?? [
-      v.phase,
-      v.current ? `${v.current.id}${v.current.title ? ` ${v.current.title}` : ''}` : null,
-      stepName,
-    ].filter(Boolean).join(' · ')
+    const here = said ?? statusText(v, stepName)
 
     return (
       <Box flexDirection="column" borderStyle={framed ? 'round' : undefined} borderColor="inactive" paddingX={framed ? 1 : 0}>

@@ -54,12 +54,10 @@ class LayoutTest(ProjectTestCase):
 class LinkedConfigTest(ProjectTestCase):
     def test_config_and_manifest_linked_out_of_the_repo_read_as_absent(self):
         # AC-002 (review M2 of 2026-11-22-s-doctor-reads-no-links): no value from a file outside the repo or in .git
-        import tempfile, shutil  # noqa: E401
         sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
         import objects
         import sdlc_scopes
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         cfg = os.path.join(outside, "config.json")
         with open(cfg, "w", encoding="utf-8") as f:
             json.dump({"docs_dir": "docs/sdlc", "prd": "secret.md", "workbench": True, "objects": True}, f)
@@ -98,11 +96,9 @@ class LinkedConfigReadersTest(ProjectTestCase):
     def test_no_config_reader_follows_a_link_to_a_fifo(self):
         # end-of-push review r1 M1: every reader of .sdlc/config.json goes through sdlc_scopes' guarded reader
         import subprocess
-        import tempfile, shutil  # noqa: E401
         if not hasattr(os, "mkfifo"):
             self.skipTest("no FIFOs here")
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         fifo = os.path.join(outside, "config.json")
         os.mkfifo(fifo)
         os.makedirs(self.path(".sdlc"))

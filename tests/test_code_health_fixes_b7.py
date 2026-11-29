@@ -15,22 +15,25 @@ spec = importlib.util.spec_from_file_location("host_hook_b7", os.path.join(PLUGI
 host_hook = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(host_hook)
 
-SLOW = 'import json, sys, time\nsys.stdin.read()\ntime.sleep(1)\nprint(json.dumps({"systemMessage": "%s"}))\n'
+# Each script leaves its marker, then waits (bounded) for the other's: it meets the other only if both run at once
+MEET = ("import json, os, sys, time\nsys.stdin.read()\nme, other = sys.argv[0][:-3] + '.marker', '%s'\n"
+        "open(me, 'w').close()\nend = time.monotonic() + 5\n"
+        "while not os.path.exists(other) and time.monotonic() < end:\n    time.sleep(0.02)\n"
+        "print(json.dumps({'systemMessage': '%s ' + ('met' if os.path.exists(other) else 'alone')}))\n")
 
 
 class HostTest(ProjectTestCase):
     def test_host_hook_runs_scripts_in_parallel(self):
-        self.write("hooks/a.py", SLOW % "first")
-        self.write("hooks/b.py", SLOW % "second")
+        # no clock: run one after the other, the first script would wait out its bound alone
+        self.write("hooks/a.py", MEET % (self.path("hooks/b.marker"), "first"))
+        self.write("hooks/b.py", MEET % (self.path("hooks/a.marker"), "second"))
         payload = {"hook_event_name": "Stop", "cwd": self.root}
         with mock.patch.object(host_hook, "PLUGIN_ROOT", self.root), \
                 mock.patch.dict(host_hook.SCRIPTS, {"Stop": ["a.py", "b.py"]}):
-            started = time.monotonic()
             outs, complete = host_hook.run_scripts(payload, None, time.monotonic() + 20)
-            took = time.monotonic() - started
         self.assertTrue(complete)
-        self.assertEqual([o["systemMessage"] for o in outs], ["first", "second"])  # script order, not finish order
-        self.assertLess(took, 1.8)
+        # script order, not finish order; each met the other's marker
+        self.assertEqual([o["systemMessage"] for o in outs], ["first met", "second met"])
 
     def test_workbench_command_is_lexed_once_per_dialect(self):
         calls = []

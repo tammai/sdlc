@@ -17,7 +17,7 @@ An opt-in file that says what a product's things are, what they're called, which
 
 - Off by default: with no `objects` key, behaviour is as in 3.11.0.
 - No new model turn: the checks are script-only (the C1 lint in Define was removed for its cost, `rebuild-upgrade/03-sdlc.md`).
-- S and Trivial are untouched; S never calls `brief.py`.
+- S and Trivial are untouched: the sizing turn runs `brief.py` on every track, but only M and L use the objects file it prints.
 - `scripts/contracts/v1/` is vendored and unchanged; the format keeps the file valid input for its `--domain` option, which takes every code span as a state.
 - No always-loaded context: the file is read through `brief.py` and by reviewers, never imported into `CLAUDE.md` or a rule.
 - One file, at most 200 lines (`brief.py`'s cut).

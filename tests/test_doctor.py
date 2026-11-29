@@ -7,10 +7,9 @@ import sys
 import tempfile
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase
+from helpers import PLUGIN_ROOT, ProjectTestCase, scaffold
 
 DOCTOR = os.path.join(PLUGIN_ROOT, "scripts", "doctor.py")
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 COMMANDS = {k: "git --version" for k in ("install", "test", "lint", "typecheck", "build")}
 
 
@@ -22,6 +21,12 @@ class DoctorTest(ProjectTestCase):
         if expect is not None:
             self.assertEqual(p.returncode, expect, p.stdout)
         return {(c["group"], c["check"]): c for c in report["checks"]}, p.returncode
+
+    def sc(self, *args, root=None):
+        """scaffold.py's JSON report on the project (or `root`), failing unless it exits 0."""
+        code, data, out = scaffold(root or self.root, *args, json=True)
+        self.assertEqual(code, 0, out)
+        return data
 
     def check(self, name, group="repo"):
         return self.doctor()[0].get((group, name))
@@ -39,7 +44,7 @@ class DoctorTest(ProjectTestCase):
         if made is None:
             made = type(self)._set_up[kind] = tempfile.mkdtemp(prefix="sdlc-doctor-setup-")
             for args in (["init", "--kind", kind, "--host", "claude-code"], ["step-done", "finalize", "--complete"]):
-                subprocess.run([sys.executable, SCAFFOLD, "--root", made, *args], check=True, capture_output=True)
+                self.sc(*args, root=made)
         shutil.copytree(made, self.root, symlinks=True, dirs_exist_ok=True)
         self.configure(commands=COMMANDS)
         self.write(".gitignore", ".sdlc/.work/\n.sdlc/state/*.json\n.sdlc/state/*.events.jsonl\n.sdlc/state/*.commands/\n")
@@ -108,8 +113,7 @@ class DoctorTest(ProjectTestCase):
         import shutil
         import tempfile
         self.setup_repo()
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         try:
             os.symlink(outside, self.path("linked"), target_is_directory=True)
         except (OSError, NotImplementedError):
@@ -124,8 +128,7 @@ class DoctorTest(ProjectTestCase):
     def test_commands_never_run_warn_until_run_commands(self):
         self.setup_repo()
         self.assertEqual(self.check("commands run")["status"], "warn")
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "run-commands"], check=True,
-                       capture_output=True, env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
+        self.sc("run-commands")
         self.assertIsNone(self.check("commands run"))
 
     def test_a_monorepos_root_commands_are_checked_and_reported(self):
@@ -141,8 +144,7 @@ class DoctorTest(ProjectTestCase):
         unrun = self.check("commands run")
         self.assertIsNotNone(unrun)
         self.assertRegex(unrun["detail"], r"(^|, |: )test(,|$)")  # the root's own step, beside web's
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "run-commands"], check=True,
-                       capture_output=True, env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
+        self.sc("run-commands")
         self.assertIsNone(self.check("commands run"))
 
     def test_an_advisory_repo_names_its_mode_and_needs_no_commands(self):
@@ -165,8 +167,7 @@ class DoctorTest(ProjectTestCase):
         self.assertIn("/sdlc:upgrade", found["fix"])
 
     def test_setup_in_progress(self):
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "init", "--kind", "greenfield", "--host", "claude-code"],
-                       check=True, capture_output=True)
+        self.sc("init", "--kind", "greenfield", "--host", "claude-code")
         self.assertIn("in progress", self.check("setup")["detail"])
 
     def test_missing_commands_fail(self):
@@ -213,10 +214,8 @@ class DoctorTest(ProjectTestCase):
         self.setup_repo()
         self.write(".claude/rules/sdlc.md", "x")
         self.write(".claude/hookify/sdlc-a.md", "y")
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "record", "generated", ".claude/rules/sdlc.md"],
-                       check=True, capture_output=True)
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "record", "seeded", ".claude/hookify/sdlc-a.md"],
-                       check=True, capture_output=True)
+        self.sc("record", "generated", ".claude/rules/sdlc.md")
+        self.sc("record", "seeded", ".claude/hookify/sdlc-a.md")
         self.write(".claude/rules/sdlc.md", "edited")
         os.remove(self.path(".claude/hookify/sdlc-a.md"))
         c = self.check("plugin files")
@@ -318,8 +317,7 @@ class DoctorTest(ProjectTestCase):
         home = self.path("home")
         config = {"CLAUDE_CONFIG_DIR": self.path("claude-config"), "HOME": home, "USERPROFILE": home}
         self.write(".claude/skills/impeccable/SKILL.md", "---\nname: impeccable\n---\n")
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-outside-"))
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         with open(os.path.join(outside, "local.json"), "w", encoding="utf-8") as f:
             f.write('{"hook": {"enabled": true}}')
         os.makedirs(self.path(".impeccable"), exist_ok=True)
@@ -349,8 +347,7 @@ class DoctorTest(ProjectTestCase):
     def test_a_linked_gitignore_or_agents_md_is_read_as_absent(self):
         # R2-M2 of 2026-11-22-s-fixed-writers-refuse-links: doctor's .gitignore reads and AGENTS.md warning
         self.setup_repo()
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-outside-"))
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         with open(os.path.join(outside, "gitignore"), "w", encoding="utf-8") as f:
             f.write(".sdlc/.work/\n.sdlc/state/*.json\n.sdlc/state/*.events.jsonl\n.sdlc/state/*.commands/\n")
         with open(os.path.join(outside, "agents"), "w", encoding="utf-8") as f:
@@ -361,8 +358,7 @@ class DoctorTest(ProjectTestCase):
             os.symlink(os.path.join(outside, "agents"), self.path("AGENTS.md"))
         except (OSError, NotImplementedError):
             self.skipTest("symlinks unavailable")
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "add-host", "codex"], check=True,
-                       capture_output=True)
+        self.sc("add-host", "codex")
         c, _ = self.doctor()
         self.assertEqual(c[("repo", ".gitignore")]["status"], "warn")  # the outside lines don't count
         agents = c[("repo", "AGENTS.md")]  # named, never read
@@ -466,7 +462,7 @@ class DoctorTest(ProjectTestCase):
     def test_agents_md_out_of_date_warns(self):
         self.setup_repo()
         for args in (["add-host", "codex"], ["agents"]):
-            subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], check=True, capture_output=True)
+            self.sc(*args)
         self.assertEqual(self.check("AGENTS.md")["status"], "ok")
         self.write("CLAUDE.md", "Use pnpm.\n")
         self.assertEqual(self.check("AGENTS.md")["status"], "warn")
@@ -475,9 +471,8 @@ class DoctorTest(ProjectTestCase):
         self.setup_repo()
         self.write("CLAUDE.md", "Keep functions short and name them for what they do.\n" * 700)  # about 36 KiB
         for args in (["add-host", "codex"], ["agents"]):
-            done = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], check=True,
-                                  capture_output=True, encoding="utf-8")
-        self.assertIn("32 KiB", json.loads(done.stdout)["warning"])
+            done = self.sc(*args)
+        self.assertIn("32 KiB", done["warning"])
         c = self.check("AGENTS.md")
         self.assertEqual(c["status"], "warn")
         self.assertIn("misses the end of the sdlc block", c["detail"])
@@ -499,8 +494,7 @@ class DoctorTest(ProjectTestCase):
         self.assertEqual(self.check("knowledge index")["detail"], "broken links: gone file.md, also%20gone.md")
 
     def test_repo_files_linked_out_of_the_repo_are_named_not_read(self):
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-outside-"))
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         texts = {"claude": "secret\n" * 100, "index": "- [Secret](secret-gone.md)\n",
                  "rule": '---\npaths:\n  - "nowhere/**"\n---\n# secret\n',
                  "hookify": "---\nname: s\nenabled: true\nevent: bash\npattern: rm\naction: warn\n---\nsecret\n",
@@ -534,8 +528,7 @@ class DoctorTest(ProjectTestCase):
 
     def test_folders_linked_out_of_the_repo_are_named_not_listed(self):
         # AC-001 (review L1 of 2026-11-22-s-doctor-reads-no-links): the outside folder's file names stay out too
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-outside-"))
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         for name in ("rules/secretname.md", "hookify/secrethook.md"):
             os.makedirs(os.path.dirname(os.path.join(outside, name)), exist_ok=True)
             with open(os.path.join(outside, name), "w", encoding="utf-8") as f:

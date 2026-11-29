@@ -5,7 +5,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase
+from helpers import PLUGIN_ROOT, ProjectTestCase, own_tests
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "templates", "project", "ci", "invariants.py")
 STATE = ("# login\nStatus: active\nProcess: 3\nOwner: a@x.dev\nTool: codex\nCurrent: Stage {stage} – Build\n\n"
@@ -237,7 +237,7 @@ class BaselinePathTest(InvariantsTest):
         self.assertEqual(p.returncode, 1, p.stdout)
         self.assertIn("docs/baseline.md isn't a regular file: not read", p.stdout)
 
-class TestLockTest(InvariantsTest):
+class LockInCITest(InvariantsTest):
     """#56 P6: the test lock and each AC's test file, checked in CI."""
     TEST = TEST
 
@@ -299,14 +299,8 @@ class TestLockTest(InvariantsTest):
         self.assertEqual(self.check(), (0, "sdlc invariants: ok\n"))
 
 
-def load_tests(loader, tests, pattern):
-    """Each class's own tests once: TestLockTest and BaselinePathTest extend InvariantsTest for its fixture only."""
-    suite = unittest.TestSuite()
-    for cls in (InvariantsTest, TestLockTest, BaselinePathTest):
-        for name in loader.getTestCaseNames(cls):
-            if name in vars(cls):
-                suite.addTest(cls(name))
-    return suite
+# each class's own tests once: LockInCITest and BaselinePathTest extend InvariantsTest for its fixture only
+load_tests = own_tests(InvariantsTest, LockInCITest, BaselinePathTest)
 
 
 if __name__ == "__main__":

@@ -7,11 +7,10 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, own_tests, scaffold
 import test_ship
 
 sys.path.insert(0, HOOKS)
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 
 
 class UiEvidenceTest(test_ship.ShipTest):
@@ -30,8 +29,7 @@ class UiEvidenceTest(test_ship.ShipTest):
         self.work = sdlc_layout.paths(self.root, "login")["work"]
 
     def message(self):
-        with open(self.path(".sdlc/.work/commit-msg.txt"), encoding="utf-8") as f:
-            return f.read()
+        return self.read(".sdlc/.work/commit-msg.txt")
 
     # AC-001
     def test_a_ui_change_without_evidence_is_refused(self):
@@ -77,8 +75,7 @@ import test_workbench  # noqa: E402
 class WorkbenchUiEvidenceTest(test_workbench.WorkbenchShipCase):
     # AC-001 (code review r2 N1): in a workbench, a UI change in a branched app repo needs its evidence too
     def test_a_ui_change_in_an_app_repo_without_evidence_is_refused(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            cfg = json.load(f)
+        cfg = self.read_json(".sdlc/config.json")
         self.write(".sdlc/config.json", json.dumps({**cfg, "guards": {"ui_evidence": True}}))
         self.assertEqual(self.state("repo", "feat", "web")[0], 0)
         self.write("web/src/App.tsx", "export const App = () => null\n")
@@ -91,8 +88,7 @@ class WorkbenchUiEvidenceTest(test_workbench.WorkbenchShipCase):
 class WorkbenchOwnGlobsTest(test_workbench.WorkbenchShipCase):
     # AC-002 (2026-11-25-m-ui-evidence-leftovers): an app repo's own areas.ui counts for its files
     def test_an_app_repos_own_ui_glob_counts(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            cfg = json.load(f)
+        cfg = self.read_json(".sdlc/config.json")
         self.write(".sdlc/config.json", json.dumps({**cfg, "guards": {"ui_evidence": True}}))
         self.assertEqual(self.state("repo", "feat", "web")[0], 0)
         self.write("web/.sdlc/config.json", json.dumps({"workbench": "shop-workbench",
@@ -122,13 +118,10 @@ class UiEvidenceGitTest(ProjectTestCase):
 
 class ChecksTest(ProjectTestCase):
     def sc(self, *a):
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *a], capture_output=True,
-                           encoding="utf-8", errors="replace")
-        return p.returncode, p.stdout + p.stderr
+        return scaffold(self.root, *a)
 
     def config(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     # AC-003
     def test_checks_writes_the_solo_or_shared_defaults(self):
@@ -150,13 +143,7 @@ class ChecksTest(ProjectTestCase):
         self.assertEqual(self.config()["approval"], "always")  # shared never lowers a stricter setting
 
 
-def load_tests(loader, tests, pattern):
-    suite = unittest.TestSuite()
-    for cls in (UiEvidenceTest, WorkbenchUiEvidenceTest, WorkbenchOwnGlobsTest, UiEvidenceGitTest, ChecksTest):
-        for name in loader.getTestCaseNames(cls):
-            if name in cls.__dict__:
-                suite.addTest(cls(name))
-    return suite
+load_tests = own_tests(UiEvidenceTest, WorkbenchUiEvidenceTest, WorkbenchOwnGlobsTest, UiEvidenceGitTest, ChecksTest)
 
 
 if __name__ == "__main__":

@@ -6,9 +6,8 @@ import subprocess
 import sys
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase
+from helpers import PLUGIN_ROOT, ProjectTestCase, scaffold
 
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 DOCTOR = os.path.join(PLUGIN_ROOT, "scripts", "doctor.py")
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
 
@@ -17,13 +16,16 @@ class StorybookCase(ProjectTestCase):
     """Helpers only: a test class that subclassed one with tests ran those tests twice."""
 
     def sc(self, *args):
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], capture_output=True,
-                           encoding="utf-8", errors="replace")
-        return p.returncode, p.stdout + p.stderr
+        return scaffold(self.root, *args)
+
+    def doctor(self):
+        """doctor.py's checks on the project, by name."""
+        p = subprocess.run([sys.executable, DOCTOR, "--root", self.root], capture_output=True, encoding="utf-8",
+                           errors="replace", env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
+        return {c["check"]: c for c in json.loads(p.stdout)["checks"]}
 
     def stored(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     def init(self):
         code, out = self.sc("init", "--kind", "greenfield", "--host", "claude-code")
@@ -65,14 +67,10 @@ class StorybookTest(StorybookCase):
         cfg = self.stored()
         cfg["storybook"] = True
         self.write(".sdlc/config.json", json.dumps(cfg))
-        p = subprocess.run([sys.executable, DOCTOR, "--root", self.root], capture_output=True, encoding="utf-8",
-                           errors="replace", env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
-        checks = {c["check"]: c for c in json.loads(p.stdout)["checks"]}
+        checks = self.doctor()
         self.assertEqual(checks["storybook"]["status"], "warn", checks.get("storybook"))
         self.write(".storybook/main.js", "module.exports = {}\n")
-        p = subprocess.run([sys.executable, DOCTOR, "--root", self.root], capture_output=True, encoding="utf-8",
-                           errors="replace", env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
-        checks = {c["check"]: c for c in json.loads(p.stdout)["checks"]}
+        checks = self.doctor()
         self.assertEqual(checks["storybook"]["status"], "ok", checks.get("storybook"))
 
     # AC-004
@@ -144,9 +142,7 @@ class StorybookRound1Test(StorybookCase):
         self.write(".storybook/main.js", "module.exports = {}\n")
         def check(cfg):
             self.write(".sdlc/config.json", json.dumps(cfg))
-            p = subprocess.run([sys.executable, DOCTOR, "--root", self.root], capture_output=True, encoding="utf-8",
-                               errors="replace", env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
-            return {c["check"]: c for c in json.loads(p.stdout)["checks"]}["storybook"]
+            return self.doctor()["storybook"]
         base = self.stored()
         row = check({**base, "storybook": True, "design": "impeccable"})
         self.assertEqual(row["status"], "warn")

@@ -92,6 +92,57 @@ function withEngineFallback(on: On) {
   })
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Kit = any  // the test's `$`
+
+// The engine beneath: the model's response to a step is what the returned function was last given to say
+function answering($: Kit, on: On) {
+  let said = ''
+  on('turn.step', async function* (_, e) {
+    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
+  })
+  return async (answer: string, turnId = 't1') => {
+    said = answer
+    for await (const _ of $.turn.step({ turnId, index: 0, model: 'sonnet', messageCount: 1 })) void _
+  }
+}
+
+// ship.py advances to Stage 4 and sets `Status: done` in the same run, so a feature is never active at Ship
+const SHIPPED = STATE.replace('Status: active', 'Status: done').replace('Stage 2 – Build', 'Stage 4 – Ship')
+const AT_REVIEW = STATE.replace('Stage 2 – Build', 'Stage 3 – Review')
+
+// A repo whose feature (`f` unless named) is at Review, ready to ship, with any other files given
+function reviewRepo(name = 'f', more: Record<string, string> = {}): Record<string, string> {
+  return { '.sdlc/config.json': '{}', [`.sdlc/state/${name}.md`]: AT_REVIEW, ...more }
+}
+
+// ship.py runs on the feature: its state file says shipped, and the call (with anything chained after) is seen
+async function ship($: Kit, files: Record<string, string>, name = 'f', tail = '') {
+  files[`.sdlc/state/${name}.md`] = SHIPPED
+  await $.tool.call({ tool: 'Bash', command: `python3 "/p/scripts/ship.py" ${name}${tail}` })
+}
+
+// What the band shows on a surface: the marks, and whichever of the words, the feature name, the count of
+// drawings, or (`drawing`: instead of the marks) the desktop drawing's alt text and pulse a test asks for
+type Pick = { words?: RegExp; feature?: RegExp; svgs?: boolean; drawing?: boolean }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const look = async ($: Kit, pick: Pick, surface: 'terminal' | 'desktop' = 'terminal'): Promise<any> => {
+  const ui = await $.ui.mount({ ...BAND, surface })
+  const out: Record<string, unknown> = {}
+  if (pick.drawing) {
+    const svg = await ui.find({ type: 'Svg' })
+    out.alt = svg?.props?.alt ?? svg?.alt
+    out.pulse = /animate/.test(svg?.props?.source ?? svg?.source ?? '')
+  } else {
+    out.marks = await marks(ui)
+  }
+  if (pick.svgs) out.svgs = (await ui.findAll({ type: 'Svg' })).length
+  if (pick.words) out.words = (await ui.find({ type: 'Text', text: pick.words }))?.text
+  if (pick.feature) out.feature = (await ui.find({ type: 'Text', text: pick.feature }))?.text
+  await ui.unmount()
+  return out
+}
+
 test('the band names the phase, the part and the step, on every surface that has it', async ($, on) => {
   repo(on, {
     '.sdlc/config.json': '{}',
@@ -135,7 +186,7 @@ test('the band names the phase, the part and the step, on every surface that has
   expect([...new Set(mini.match(/#[0-9a-f]{3,6}/gi) ?? [])].sort()).toEqual(['#2DA44E', '#7C828C', '#fff'])
   expect((await card.find({ type: 'Text', text: 'SDLC' }))?.props.weight).toBe('semibold')  // the title, before the stepper
   expect((await card.find({ type: 'Text', text: '·' }))?.text).toBe('·')  // the dot between the stepper and where it is
-  expect((await card.find({ type: 'Text', text: /B2/ }))?.text).toBe('Build · B2  Title row · failing tests')
+  expect((await card.find({ type: 'Text', text: /B2/ }))?.text).toBe('Build · B2 Title row · failing tests')
   // The words are cut with an ellipsis when too long, and the feature keeps its place at the right
   expect((await card.find({ type: 'Text', text: /B2/ }))?.props.wrap).toBe('truncate-end')
   expect((await card.find({ type: 'Text', text: /2026-11-03-m-github-look/ }))?.props.wrap).toBe('truncate-start')
@@ -150,15 +201,7 @@ test("the bar shows the agent's latest update line, so it says what the transcri
     '.sdlc/state/2026-11-03-m-github-look.md': STATE,
     '.sdlc/state/2026-11-03-m-github-look/backlog.md': BACKLOG,
   })
-  // The engine beneath: the model's response to a step, with whatever it said
-  let said = ''
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
-  })
-  const step = async (answer: string) => {
-    said = answer
-    for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'sonnet', messageCount: 1 })) void _
-  }
+  const step = answering($, on)
   const words = async (surface: 'terminal' | 'desktop') => {
     const ui = await $.ui.mount({ ...BAND, surface })
     const text = (await ui.find({ type: 'Text', text: /^Build · / }))?.text
@@ -167,7 +210,7 @@ test("the bar shows the agent's latest update line, so it says what the transcri
   }
   await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/verify.py" red AC-002' })
-  expect(await words('desktop')).toBe('Build · B2  Title row · failing tests')  // what the last tool said
+  expect(await words('desktop')).toBe('Build · B2 Title row · failing tests')  // what the last tool said
 
   // The agent says something else: the bar says it too, on both surfaces, and a tool it doesn't know changes nothing
   await step('Looking at it.\n**Build · audit · checking where the theme sweep leaks**\nMore text.')
@@ -186,7 +229,7 @@ test("the bar shows the agent's latest update line, so it says what the transcri
 
   // A tool the bar knows is newer than a line: it names the step again
   await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/verify.py"' })
-  expect(await words('desktop')).toBe('Build · B2  Title row · verify')
+  expect(await words('desktop')).toBe('Build · B2 Title row · verify')
 })
 
 test('on the terminal the outline goes when the band is given fewer than 3 rows, so it still shows', async ($, on) => {
@@ -208,57 +251,39 @@ test("a feature still being defined shows from the agent's own lines, then hands
   }
   repo(on, files)
   withEngineFallback(on)
-  let said = ''
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
-  })
-  const step = async (answer: string) => {
-    said = answer
-    for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'sonnet', messageCount: 1 })) void _
-  }
-  const look = async (surface: 'terminal' | 'desktop' = 'terminal') => {
-    const ui = await $.ui.mount({ ...BAND, surface })
-    const out = { marks: await marks(ui), svgs: (await ui.findAll({ type: 'Svg' })).length, words: (await ui.find({ type: 'Text', text: /^(Define|Build) · / }))?.text, feature: (await ui.find({ type: 'Text', text: /\d{4}-\d\d-\d\d|^f$/ }))?.text }
-    await ui.unmount()
-    return out
-  }
+  const step = answering($, on)
+  const at = (surface: 'terminal' | 'desktop' = 'terminal') =>
+    look($, { svgs: true, words: /^(Define|Build) · /, feature: /\d{4}-\d\d-\d\d|^f$/ }, surface)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  expect((await look()).marks).toEqual([])  // no feature, no lines: nothing
+  expect((await at()).marks).toEqual([])  // no feature, no lines: nothing
 
   // The agent starts defining one: the band shows Define from its line, with no feature name yet, on both surfaces
   await step('Define · reading · the brief')
-  expect(await look()).toMatchObject({ marks: ['●', '○', '○', '○'], words: 'Define · reading · the brief', feature: undefined })
-  expect((await look('desktop')).svgs).toBe(1)
+  expect(await at()).toMatchObject({ marks: ['●', '○', '○', '○'], words: 'Define · reading · the brief', feature: undefined })
+  expect((await at('desktop')).svgs).toBe(1)
 
   // A line for another phase, with no feature to belong to, is not a feature being defined
   await step('Build · x')
-  expect((await look()).marks).toEqual([])
+  expect((await at()).marks).toEqual([])
   await step('Define · sizing')
-  expect((await look()).words).toBe('Define · sizing')
+  expect((await at()).words).toBe('Define · sizing')
 
   // The state file appears (the end of Define): the band is the feature's now, named, and the draft is gone
   files['.sdlc/state/f.md'] = STATE
   await $.tool.call({ tool: 'Bash', command: 'ls' })
-  expect(await look()).toMatchObject({ marks: ['✓', '●', '○', '○'], feature: 'f' })
+  expect(await at()).toMatchObject({ marks: ['✓', '●', '○', '○'], feature: 'f' })
 
   // The feature ships: no band, and no Define band left over from before
   files['.sdlc/state/f.md'] = STATE.replace('Status: active', 'Status: done')
   await $.tool.call({ tool: 'Bash', command: 'ls' })
-  expect((await look()).marks).toEqual([])
+  expect((await at()).marks).toEqual([])
 })
 
-// ship.py advances to Stage 4 and sets `Status: done` in the same run, so a feature is never active at Ship
-const SHIPPED = STATE.replace('Status: active', 'Status: done').replace('Stage 2 – Build', 'Stage 4 – Ship')
-
 test('the feature this session ships stays on the bar at Ship, though Ship marks it done', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f && git commit -F msg.txt' })
+  await ship($, files, 'f', ' && git commit -F msg.txt')
   await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await marks(ui)).toEqual(['✓', '✓', '✓', '●'])
@@ -268,113 +293,66 @@ test('the feature this session ships stays on the bar at Ship, though Ship marks
 })
 
 test("the agent's update lines during Ship keep the shipped feature on the bar, a Build line for a CI fix too", async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files)
-  let said = ''
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
-  })
-  const say = async (answer: string) => {
-    said = answer
-    for await (const _ of $.turn.step({ turnId: 't2', index: 0, model: 'sonnet', messageCount: 1 })) void _
-  }
-  const look = async () => {
-    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-    const out = { marks: await marks(ui), words: (await ui.find({ type: 'Text', text: /^Ship/ }))?.text, feature: (await ui.find({ type: 'Text', text: /^f$/ }))?.text }
-    await ui.unmount()
-    return out
-  }
+  const step = answering($, on)
+  const say = (answer: string) => step(answer, 't2')
+  const at = () => look($, { words: /^Ship/, feature: /^f$/ })
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
+  await ship($, files)
   await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
   await say('Ship · PR · opened')
-  expect(await look()).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · PR · opened', feature: 'f' })
+  expect(await at()).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · PR · opened', feature: 'f' })
   await say('Build · fixing the red CI run')
   await $.tool.call({ tool: 'Bash', command: 'ls' })
-  expect((await look()).marks).toEqual(['✓', '✓', '✓', '●'])
+  expect((await at()).marks).toEqual(['✓', '✓', '✓', '●'])
 })
 
 test('merging the PR marks the shipped feature done, and the next prompt clears it', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files)
-  let said = ''
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
-  })
+  const step = answering($, on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
   withEngineFallback(on)
-  const look = async () => {
-    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-    const out = { marks: await marks(ui), words: (await ui.find({ type: 'Text', text: /^(Ship|engine)/ }))?.text }
-    await ui.unmount()
-    return out
-  }
+  const at = () => look($, { words: /^(Ship|engine)/ })
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
+  await ship($, files)
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks 8 --watch' })
   await $.tool.call({ tool: 'Bash', command: 'gh pr merge 8 --squash --delete-branch' })
-  expect(await look()).toEqual({ marks: ['✓', '✓', '✓', '✓'], words: 'Ship · done' })
+  expect(await at()).toEqual({ marks: ['✓', '✓', '✓', '✓'], words: 'Ship · done' })
   // The agent's closing words after the merge keep it done
-  said = 'Ship · merged PR #8'
-  for await (const _ of $.turn.step({ turnId: 't2', index: 0, model: 'sonnet', messageCount: 1 })) void _
-  expect(await look()).toEqual({ marks: ['✓', '✓', '✓', '✓'], words: 'Ship · merged PR #8' })
+  await step('Ship · merged PR #8', 't2')
+  expect(await at()).toEqual({ marks: ['✓', '✓', '✓', '✓'], words: 'Ship · merged PR #8' })
   await $.prompt.submit({ text: 'done?' })
-  expect(await look()).toEqual({ marks: [], words: 'engine' })
+  expect(await at()).toEqual({ marks: [], words: 'engine' })
 })
 
 test('a merge that failed leaves the feature at Ship', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files, {}, /gh pr merge/)
   withEngineFallback(on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
+  await ship($, files)
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks 8 --watch' })
   await $.tool.call({ tool: 'Bash', command: 'gh pr merge 8 --squash --delete-branch' })
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect({ marks: await marks(ui), words: (await ui.find({ type: 'Text', text: /^(Ship|engine)/ }))?.text })
-    .toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · merge failed' })
-  await ui.unmount()
+  expect(await look($, { words: /^(Ship|engine)/ })).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · merge failed' })
 })
 
 test('the desktop stepper shows every stage done once the PR is merged', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files)
   await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
+  await ship($, files)
   await $.tool.call({ tool: 'Bash', command: 'gh pr merge --squash' })
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const svg = (await ui.find({ type: 'Svg' })) as any
-  expect(svg?.props?.alt ?? svg?.alt).toBe('Define: done, Build: done, Review: done, Ship: done')
-  await ui.unmount()
+  expect((await look($, { drawing: true }, 'desktop')).alt).toBe('Define: done, Build: done, Review: done, Ship: done')
 })
 
 test('starting the next feature after a ship shows Define, not the shipped one', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files)
   on('prompt.submit', (_, e) => ({ text: e.text }))
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
+  await ship($, files)
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks --watch' })
   await $.prompt.submit({ text: '/sdlc:start add CSV export' })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
@@ -384,21 +362,13 @@ test('starting the next feature after a ship shows Define, not the shipped one',
 })
 
 test("the next feature's first Define line replaces the shipped one", async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files)
-  let said = ''
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
-  })
+  const step = answering($, on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
+  await ship($, files)
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks --watch' })
-  said = 'Define · reading · the brief'
-  for await (const _ of $.turn.step({ turnId: 't2', index: 0, model: 'sonnet', messageCount: 1 })) void _
+  await step('Define · reading · the brief', 't2')
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await marks(ui)).toEqual(['●', '○', '○', '○'])
   expect((await ui.find({ type: 'Text', text: /^Define/ }))?.text).toBe('Define · reading · the brief')
@@ -407,45 +377,27 @@ test("the next feature's first Define line replaces the shipped one", async ($, 
 })
 
 test('resuming an older active feature after a ship shows that feature, not a Define band', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/a.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-    '.sdlc/state/b.md': STATE,  // still in Build, touched before a
-  }
+  const files = reviewRepo('a', { '.sdlc/state/b.md': STATE })  // b still in Build, touched before a
   repo(on, files, { '.sdlc/state/a.md': 5 })
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  let said = ''
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
-  })
+  const step = answering($, on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/a.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" a' })
+  await ship($, files, 'a')
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks --watch' })
   await $.prompt.submit({ text: '/sdlc:start' })
-  const look = async () => {
-    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-    const out = { marks: await marks(ui), feature: (await ui.find({ type: 'Text', text: /^[ab]$/ }))?.text }
-    await ui.unmount()
-    return out
-  }
-  expect(await look()).toEqual({ marks: ['✓', '●', '○', '○'], feature: 'b' })
-  said = 'Build · resuming'
-  for await (const _ of $.turn.step({ turnId: 't2', index: 0, model: 'sonnet', messageCount: 1 })) void _
-  expect(await look()).toEqual({ marks: ['✓', '●', '○', '○'], feature: 'b' })
+  const at = () => look($, { feature: /^[ab]$/ })
+  expect(await at()).toEqual({ marks: ['✓', '●', '○', '○'], feature: 'b' })
+  await step('Build · resuming', 't2')
+  expect(await at()).toEqual({ marks: ['✓', '●', '○', '○'], feature: 'b' })
 })
 
 test('after /clear the shipped feature is not carried into the new conversation', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files)
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   withEngineFallback(on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
+  await ship($, files)
   await $.tool.call({ tool: 'Bash', command: 'gh pr create --fill' })
   await $.session.end({ reason: 'clear', sessionId: 's1', resume: { id: 's1' } } as never)
   await $.tool.call({ tool: 'Bash', command: 'ls' })
@@ -463,44 +415,32 @@ test('starting sdlc shows the stepper at once, and a start that goes another way
   withEngineFallback(on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }))
-  let said = ''
-  on('turn.step', async function* (_, e) {
-    return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
-  })
-  const step = async (answer: string) => {
-    said = answer
-    for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'sonnet', messageCount: 1 })) void _
-  }
+  const step = answering($, on)
   const endTurn = () => $.turn.complete({ turnId: 't1', answer: 'done' })
-  const look = async () => {
-    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-    const out = { marks: await marks(ui), words: (await ui.find({ type: 'Text', text: /^Define( · .*)?$/ }))?.text }
-    await ui.unmount()
-    return out
-  }
+  const at = () => look($, { words: /^Define( · .*)?$/ })
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
 
   // An ordinary prompt starts nothing
   await $.prompt.submit({ text: 'what does this do?' })
   await endTurn()
-  expect((await look()).marks).toEqual([])
+  expect((await at()).marks).toEqual([])
 
   // /sdlc:start: the stepper is there at once, at Define, before the agent has said anything
   await $.prompt.submit({ text: '/sdlc:start add CSV export' })
-  expect(await look()).toEqual({ marks: ['●', '○', '○', '○'], words: 'Define' })
+  expect(await at()).toEqual({ marks: ['●', '○', '○', '○'], words: 'Define' })
 
   // A start that goes another way (trivial: no Define line, no state file) leaves nothing when its turn ends
   await endTurn()
-  expect((await look()).marks).toEqual([])
+  expect((await at()).marks).toEqual([])
 
   // Defining across turns: the agent's Define lines keep it, and the turn with none lets it go
   await $.prompt.submit({ text: '', command: { name: 'sdlc:start', args: 'fix the login' } })
   await step('Define · reading · the brief')
   await endTurn()
-  expect((await look()).words).toBe('Define · reading · the brief')
+  expect((await at()).words).toBe('Define · reading · the brief')
   await $.prompt.submit({ text: 'ok' })
   await endTurn()
-  expect((await look()).marks).toEqual([])
+  expect((await at()).marks).toEqual([])
 
   // With a feature already active, a start only resumes it: its own band, named, and no draft behind it
   files['.sdlc/state/f.md'] = STATE
@@ -551,7 +491,7 @@ test('a step seen in an earlier phase is not shown in the next one', async ($, o
   repo(on, files)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'git commit -m "feat: B2"' })
-  files['.sdlc/state/f.md'] = STATE.replace('Stage 2 – Build', 'Stage 3 – Review')
+  files['.sdlc/state/f.md'] = AT_REVIEW
   await $.tool.call({ tool: 'Bash', command: 'ls' })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await marks(ui)).toEqual(['✓', '✓', '●', '○'])  // in Review now
@@ -565,7 +505,7 @@ test('a session started above the repos shows the one with the latest active fea
     'api/.sdlc/config.json': '{}',
     'api/.sdlc/state/old.md': STATE.replace('Stage 2 – Build', 'Stage 1 – Define'),
     'worktrees/web/.sdlc/config.json': '{}',
-    'worktrees/web/.sdlc/state/github-look.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
+    'worktrees/web/.sdlc/state/github-look.md': AT_REVIEW,
     'node_modules/x/.sdlc/config.json': '{}',
   }, { 'worktrees/web/.sdlc/state/github-look.md': 5 })
   await $.session.start({ cwd: '/workbench', surface: 'terminal', isInteractive: true })
@@ -576,41 +516,25 @@ test('a session started above the repos shows the one with the latest active fea
 })
 
 test('checks that pass alone at Ship stop the pulse and say so; red or piped checks leave Ship current', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-  }
+  const files = reviewRepo()
   repo(on, files, {}, /gh pr checks 9/)
   await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
-  files['.sdlc/state/f.md'] = SHIPPED
-  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f && git commit -F msg.txt' })
-  const look = async (surface: 'terminal' | 'desktop') => {
-    const ui = await $.ui.mount({ ...BAND, surface })
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const svg = (await ui.find({ type: 'Svg' })) as any
-    const out = surface === 'desktop'
-      ? { alt: svg?.props?.alt ?? svg?.alt, pulse: /animate/.test(svg?.props?.source ?? svg?.source ?? '') }
-      : { marks: await marks(ui), words: (await ui.find({ type: 'Text', text: /^Ship/ }))?.text }
-    await ui.unmount()
-    return out
-  }
+  await ship($, files, 'f', ' && git commit -F msg.txt')
+  const at = (surface: 'terminal' | 'desktop') =>
+    look($, surface === 'desktop' ? { drawing: true } : { words: /^Ship/ }, surface)
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks 9 --watch' })  // red
-  expect(await look('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI' })
+  expect(await at('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI' })
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks 8 --watch 2>&1 | tail -20' })  // piped: exit 0 says nothing
-  expect(await look('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI' })
+  expect(await at('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI' })
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks 8 --watch || true' })
-  expect(await look('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI' })
+  expect(await at('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI' })
   await $.tool.call({ tool: 'Bash', command: 'gh pr checks 8 --watch' })  // green, alone: only the merge is left
-  expect(await look('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI passed' })
-  expect(await look('desktop')).toEqual({ alt: 'Define: done, Build: done, Review: done, Ship: waiting for merge', pulse: false })
+  expect(await at('terminal')).toEqual({ marks: ['✓', '✓', '✓', '●'], words: 'Ship · CI passed' })
+  expect(await at('desktop')).toEqual({ alt: 'Define: done, Build: done, Review: done, Ship: waiting for merge', pulse: false })
 })
 
 test('a feature another session ships gives way to the older active one here', async ($, on) => {
-  const files: Record<string, string> = {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/a.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
-    '.sdlc/state/b.md': STATE,  // still in Build, touched before a
-  }
+  const files = reviewRepo('a', { '.sdlc/state/b.md': STATE })  // b still in Build, touched before a
   repo(on, files, { '.sdlc/state/a.md': 5 })
   await $.session.start({ cwd: '/workbench', surface: 'terminal', isInteractive: true })
   files['.sdlc/state/a.md'] = SHIPPED  // shipped by a parallel session: this one never ran ship.py
@@ -680,4 +604,29 @@ test('a state file read half-written is read again, even when its mtime stays th
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await marks(ui)).toEqual(['✓', '●', '○', '○'])
   await ui.unmount()
+})
+
+test('reserved .sdlc folders are never read as features, and both surfaces say the same words', async ($, on) => {
+  const read: string[] = []
+  const files = new Proxy<Record<string, string>>({
+    '.sdlc/config.json': '{}',
+    '.sdlc/lint/baseline.json': '{}',
+    '.sdlc/capabilities/login.md': '# login',
+    '.sdlc/state/2026-11-03-m-github-look.md': STATE,
+    '.sdlc/state/2026-11-03-m-github-look/backlog.md': BACKLOG.replace('| B2 | Title row |', '| B2 |  |'),
+  }, {
+    get: (t, k) => { if (typeof k === 'string') read.push(k); return t[k as string] },
+    has: (t, k) => { if (typeof k === 'string') read.push(k); return k in t },  // looked for, before a read
+  })
+  repo(on, files, { '.sdlc/lint': 9, '.sdlc/capabilities': 9 })  // newest: looked at first, if at all
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/verify.py" red AC-002' })
+  expect(read.filter(k => /\.sdlc\/(lint|capabilities)\/state\.md$/.test(k))).toEqual([])
+  const words: string[] = []
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    words.push(String((await ui.find({ type: 'Text', text: /B2/ }))?.text))
+    await ui.unmount()
+  }
+  expect(words).toEqual(['Build · B2 · failing tests', 'Build · B2 · failing tests'])  // no `B2  ` on either
 })

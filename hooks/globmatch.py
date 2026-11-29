@@ -108,11 +108,6 @@ def glob_match(pattern, path):
     return accept in states
 
 
-def judgeable(pattern):
-    """Every glob is judged (kept for callers): True."""
-    return True
-
-
 class Glob:
     """A glob with a regex-like `match(path)`, for callers that hold a list of compiled patterns."""
 

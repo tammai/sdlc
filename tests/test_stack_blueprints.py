@@ -4,6 +4,7 @@ import os
 import sys
 import unittest
 
+import helpers
 from helpers import PLUGIN_ROOT, ProjectTestCase, run_hook
 
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
@@ -150,15 +151,13 @@ class CiToolchains(ProjectTestCase):
 
 class Conventions(ProjectTestCase):
     def sc(self, *args, expect=0):
-        code, out, raw, err = run_hook([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py"),
-                                        "--root", self.root, *args], "", self.root)
-        self.assertEqual(code, expect, f"{args}: {raw}{err}")
+        code, out, raw = helpers.scaffold(self.root, *args, json=True)
+        self.assertEqual(code, expect, f"{args}: {raw}")
         return out
 
     def lock(self):
         import json
-        with open(self.path(".sdlc/scaffold.lock.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/scaffold.lock.json")
 
     def test_render_one_area(self):
         import json
@@ -170,8 +169,7 @@ class Conventions(ProjectTestCase):
         out = self.sc("conventions", "node", "layers", "--package", "api")
         dest = ".claude/rules/node-layers.md"
         self.assertEqual(out["rendered"], dest)
-        with open(self.path(dest), encoding="utf-8") as f:
-            text = f.read()
+        text = self.read(dest)
         globs = scaffold.rule_scope(text)
         self.assertTrue(globs and all(g.startswith("apps/api/") for g in globs), globs)
         self.assertNotIn("{{", text)
@@ -199,8 +197,7 @@ class Conventions(ProjectTestCase):
         self.assertIn("exists", refused("node", "layers", "--package", "api"))  # never overwrites
         self.write(".claude/rules/go-auth.md", "mine\n")
         refused("go", "auth", "--package", "api")
-        with open(self.path(".claude/rules/go-auth.md"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "mine\n")
+        self.assertEqual(self.read(".claude/rules/go-auth.md"), "mine\n")
 
     def test_deleted_convention_renders_again(self):
         self.sc("init", "--kind", "greenfield")
@@ -303,10 +300,8 @@ class Hardening(ProjectTestCase):
 
     def test_rules_folder_linked_outside_is_refused(self):
         import shutil
-        import tempfile
         self.sc("init", "--kind", "greenfield")
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         os.makedirs(self.path(".claude"), exist_ok=True)
         if os.path.isdir(self.path(".claude/rules")):
             shutil.rmtree(self.path(".claude/rules"))
@@ -426,12 +421,10 @@ class Hardening(ProjectTestCase):
         import scaffold  # noqa: E402
         self.sc("init", "--kind", "greenfield")
         self.sc("conventions", "node", "layers", "--one-deployable")
-        with open(self.path(".claude/rules/node-layers.md"), encoding="utf-8") as f:
-            globs = scaffold.rule_scope(f.read())
+        globs = scaffold.rule_scope(self.read(".claude/rules/node-layers.md"))
         self.assertTrue(globs and all(g.startswith("backend/") for g in globs), globs)
         self.sc("conventions", "node", "schema", "--one-deployable")
-        with open(self.path(".claude/rules/node-schema.md"), encoding="utf-8") as f:
-            globs = scaffold.rule_scope(f.read())
+        globs = scaffold.rule_scope(self.read(".claude/rules/node-schema.md"))
         self.assertIn("drizzle.config.ts", globs)  # root-level config isn't the web app's
         self.assertFalse([g for g in globs if g.startswith("src/")], globs)
         self.assertIn("backend", self.sc("conventions", "nuxt", "ui", "--one-deployable", expect=2)["refused"])
@@ -470,8 +463,7 @@ class LockSafety(ProjectTestCase):
         lock = self.lock()
         self.assertIn("during.md", lock["declined"])
         self.assertTrue(lock["command_runs"])
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f).get("design"), "builtin")
+        self.assertEqual(self.read_json(".sdlc/config.json").get("design"), "builtin")
 
     def test_killed_fallback_write_leaves_no_partial_file(self):
         import argparse
@@ -515,8 +507,7 @@ class LockSafety(ProjectTestCase):
                 pass
         # the only write is the temp file's, so the cut never lands on the rule: it arrives whole
         self.assertEqual(len(writes), 1, "the rule text should be written once, to the temp file")
-        with open(self.path(".claude/rules/go-auth.md"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), scaffold.convention_text("templates/project/conventions/go/auth.md", "."))
+        self.assertEqual(self.read(".claude/rules/go-auth.md"), scaffold.convention_text("templates/project/conventions/go/auth.md", "."))
 
     def test_every_reader_checks_the_lock(self):
         import json
@@ -625,8 +616,7 @@ class LockMerge(ProjectTestCase):
         self.write(".sdlc/scaffold.lock.json", '{"files": [], "edited": "by hand"}')
         with self.assertRaises(ValueError):
             p.save()
-        with open(self.path(".sdlc/scaffold.lock.json"), encoding="utf-8") as f:
-            self.assertIn("by hand", f.read())
+        self.assertIn("by hand", self.read(".sdlc/scaffold.lock.json"))
         # a write that fails, then a save that works: nothing this command did is dropped
         from unittest import mock
         self.sc("init", "--kind", "greenfield", "--force")
@@ -658,10 +648,8 @@ class LockMerge(ProjectTestCase):
 
     def test_eject_stays_inside_the_repo(self):
         import shutil
-        import tempfile
         self.sc("init", "--kind", "greenfield")
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         with open(os.path.join(outside, "keep.txt"), "w", encoding="utf-8") as f:
             f.write("not the plugin's\n")
         rel_out = os.path.relpath(os.path.join(outside, "keep.txt"), self.root).replace("\\", "/")
@@ -695,8 +683,7 @@ class LockMerge(ProjectTestCase):
         self.sc("conventions", "go", "auth")
         open(self.path(".claude/rules/go-auth.md"), "w").close()  # the interrupted render's empty placeholder
         self.assertEqual(self.sc("conventions", "go", "auth")["rendered"], ".claude/rules/go-auth.md")
-        with open(self.path(".claude/rules/go-auth.md"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), scaffold.convention_text("templates/project/conventions/go/auth.md", "."))
+        self.assertEqual(self.read(".claude/rules/go-auth.md"), scaffold.convention_text("templates/project/conventions/go/auth.md", "."))
 
     def test_config_and_null_lock_are_errors(self):
         import json
@@ -781,8 +768,7 @@ class ConfigAndContainment(ProjectTestCase):
 
     def config(self):
         import json
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     def test_config_saves_merge(self):
         import scaffold  # noqa: E402
@@ -913,13 +899,11 @@ class ConfigAndContainment(ProjectTestCase):
 
     def test_links_out_are_not_followed(self):
         import shutil
-        import tempfile
         from unittest import mock
 
         import scaffold  # noqa: E402
         self.sc("init", "--kind", "greenfield")
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         self.write("keep.txt", "")
         shutil.copy(self.path("keep.txt"), os.path.join(outside, "keep.txt"))
         try:

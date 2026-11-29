@@ -75,10 +75,6 @@ class SpecBackedTest(ProjectTestCase):
         self.assertEqual(code, 0, out)
         self.write("done", "")
 
-    def read(self, rel):
-        with open(self.path(rel), encoding="utf-8") as f:
-            return f.read()
-
     # --- S2: trace ----------------------------------------------------------------------------------------
 
     def test_trace_names_an_id_the_lock_does_not_hold(self):
@@ -157,7 +153,7 @@ class SpecBackedTest(ProjectTestCase):
         self.assertEqual(p.returncode, 0, p.stdout)
         self.assertIn("SQ-0001", p.stdout)
         self.assertIn("rspec", p.stdout)
-        self.assertEqual(json.loads(self.read(found))["question"], "Is the greeting localised?")
+        self.assertEqual(self.read_json(found)["question"], "Is the greeting localised?")
         self.assertIn("| B2 | Sign out | AC-002 | — | S | blocked: spec question SQ-0001 on F-APP-01.AC1 |",
                       self.read(".sdlc/login/backlog.md"))
         code, out = self.run_script("state.py", "question", "login", "F-APP-01.AC1", "Again?")

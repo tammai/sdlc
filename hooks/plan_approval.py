@@ -26,16 +26,49 @@ import verify_freshness as vf  # sibling hook: project root
 
 HEADER = "Approve plan"  # the question tool caps a header at 12 characters
 STORE = os.path.join(".sdlc", ".work", "approvals.json")
-TYPED = re.compile(r"approve(?:\s+([A-Za-z0-9][\w.-]*?))?[.!]?", re.I)
+TYPED = re.compile(r"approve(?:\s+([A-Za-z0-9][\w./-]*?))?[.!]?", re.I)
+
+
+def key(store, repo, feature):
+    """The name `feature` (whose state is in `repo`) is approved under in the store at `store`: its bare name for the
+    store's own repo (3.16 records and typed `approve <name>` keep working), `<nested path>/<name>` for a repo nested
+    inside it, so namesakes in the two repos never share one approval."""
+    try:
+        rel = os.path.relpath(os.path.realpath(repo), os.path.realpath(store))
+    except ValueError:  # another drive
+        return feature
+    if rel == "." or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+        return feature  # the store's own repo, or one outside it (as before): the bare name
+    return rel.replace(os.sep, "/") + "/" + feature  # a folder named `..n` inside the repo is nested too
+
+
+SKIP = {".git", ".sdlc", "node_modules", "vendor", ".venv", "venv", "__pycache__", "dist", "build", "target"}
+
+
+def nested_repos(project):
+    """Repos one or two folders inside `project` that hold `.sdlc` and `.git` (a nested repo, a workbench's app repo).
+    A folder link is never entered, so no state file outside the project is read through one, and the folders that
+    hold dependencies or build output are never listed (this runs on every prompt)."""
+    found = []
+
+    def folders(d):
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            return []
+        return [os.path.join(d, n) for n in names if n not in SKIP and not n.startswith(".")  # .claude/worktrees: its own
+                and not os.path.islink(os.path.join(d, n))
+                and os.path.isdir(os.path.join(d, n))]
+    for first in folders(project):
+        for repo in [first] + folders(first):
+            if os.path.isdir(os.path.join(repo, ".sdlc")) and not os.path.islink(os.path.join(repo, ".sdlc")) \
+                    and os.path.lexists(os.path.join(repo, ".git")):
+                found.append(repo)
+    return found
 
 
 def load(root):
-    try:
-        with sdlc_scopes.open_regular(sdlc_scopes._inside(root, STORE)) as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    return sdlc_scopes.read_record(root, STORE)
 
 
 BY = ("dialog", "typed")
@@ -60,11 +93,9 @@ def forget(root, feature):
 
 def _read(root):
     """The store's entries; None when there is no store; raises when one is there but can't be read as an object."""
-    path = sdlc_scopes._inside(root, STORE)
-    if not os.path.lexists(path):
+    if not os.path.lexists(os.path.join(root, STORE)):
         return None
-    with sdlc_scopes.open_regular(path) as f:
-        data = json.load(f)
+    data = sdlc_scopes.read_repo_json(root, STORE)
     if not isinstance(data, dict):
         raise ValueError(f"{STORE} isn't a JSON object")
     return data
@@ -102,7 +133,8 @@ def main():
     root = (sdlc_scopes.gate_root(project) or project) if project else project  # the store state.py reads
     if not root or event not in ("PostToolUse", "UserPromptSubmit") or sdlc_scopes.advisory_from(root):
         return
-    names = sorted(set(waiting(root)) | set(waiting(project)))
+    names = sorted({key(root, repo, name) for repo in dict.fromkeys([root, project, *nested_repos(project)])
+                    for name in waiting(repo)})
     if not names:
         return
     if event == "PostToolUse":
@@ -111,7 +143,13 @@ def main():
             return
         asked = " ".join(str(q.get("question") or "") for q in (data.get("tool_input") or {}).get("questions") or []
                          if isinstance(q, dict) and (q.get("header") or "").strip().lower() == HEADER.lower())
-        named = [n for n in names if n in re.findall(r"[A-Za-z0-9][\w.-]*[A-Za-z0-9]|[A-Za-z0-9]", asked)]
+        # a nested key counts wherever it stands as a whole name, inside a longer path too (`N/x/state.md`); a bare
+        # name counts inside a path as well, but never when a nested namesake's key is in the question
+        within = lambda n: re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w.-])", asked)  # noqa: E731
+        nested = [n for n in names if "/" in n and within(n)]
+        plain = re.findall(r"[A-Za-z0-9][\w.-]*[A-Za-z0-9]|[A-Za-z0-9]", asked)
+        named = nested + [n for n in names if "/" not in n and n in plain
+                          and not any(k.endswith("/" + n) for k in nested)]
         if len(named) != 1:  # the question must name the one waiting feature it asks about
             return
         if re.sub(r"\s*\(recommended\)\s*$", "", answer, flags=re.I).strip().lower() != "approve":

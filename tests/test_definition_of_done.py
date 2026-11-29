@@ -6,10 +6,9 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 SHIP = os.path.join(PLUGIN_ROOT, "scripts", "ship.py")
 BRIEF = os.path.join(PLUGIN_ROOT, "scripts", "brief.py")
 STATE = ("# Feature: login\nStatus: active\nProcess: 3\nCurrent: Stage 2 – Build\nBase: {base}\n\n## Stages\n"
@@ -25,23 +24,25 @@ class DefinitionOfDoneTest(ProjectTestCase):
                            encoding="utf-8", errors="replace", env={**os.environ, **env})
         return p.returncode, p.stdout + p.stderr
 
+    def sc(self, *args):
+        return scaffold(self.root, *args)
+
     def stored(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     # AC-001
     def test_the_list_is_set_through_scaffold_within_its_limits(self):
-        self.assertEqual(self.run_py(SCAFFOLD, "init", "--kind", "greenfield", "--host", "claude-code")[0], 0)
-        code, out = self.run_py(SCAFFOLD, "done", *DONE)
+        self.assertEqual(self.sc("init", "--kind", "greenfield", "--host", "claude-code")[0], 0)
+        code, out = self.sc("done", *DONE)
         self.assertEqual(code, 0, out)
         self.assertEqual(self.stored()["done"], DONE)
-        self.assertEqual(json.loads(self.run_py(SCAFFOLD, "done")[1])["done"], DONE)
+        self.assertEqual(json.loads(self.sc("done")[1])["done"], DONE)
         for bad in ([""], ["x" * 201], [f"item {i}" for i in range(11)], ["two\nlines"], ["Docs — README"], ["Docs\u2028more"]):
-            code, out = self.run_py(SCAFFOLD, "done", *bad)
+            code, out = self.sc("done", *bad)
             self.assertEqual(code, 2, (bad, out))
         self.assertEqual(self.stored()["done"], DONE)
-        self.assertEqual(self.run_py(SCAFFOLD, "done", "--clear", "x")[0], 2)  # code review DOD11
-        self.assertEqual(self.run_py(SCAFFOLD, "done", "--clear")[0], 0)
+        self.assertEqual(self.sc("done", "--clear", "x")[0], 2)  # code review DOD11
+        self.assertEqual(self.sc("done", "--clear")[0], 0)
         self.assertNotIn("done", self.stored())
 
     # AC-002
@@ -160,7 +161,7 @@ class DefinitionOfDoneTest(ProjectTestCase):
 
     def test_done_needs_a_set_up_repo(self):
         # code review r2 #9
-        code, out = self.run_py(SCAFFOLD, "done", "x")
+        code, out = self.sc("done", "x")
         self.assertNotEqual(code, 0, out)
         self.assertFalse(os.path.exists(self.path(".sdlc/config.json")))
 

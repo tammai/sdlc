@@ -7,11 +7,10 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, ask_user_question
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 STATE_PY = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 HOOK = lambda name: [sys.executable, os.path.join(HOOKS, name)]  # noqa: E731  (as hooks.json runs them)
 UTF8 = {"PYTHONUTF8": "1"}
 
@@ -137,14 +136,13 @@ class ApprovalTest(ApprovalBase):
 
     # AC-007
     def test_scaffold_sets_it_and_the_status_line_shows_it(self):
-        code, out = self.run_py(SCAFFOLD, "init", "--kind", "greenfield", "--host", "claude-code")
+        code, out = scaffold(self.root, "init", "--kind", "greenfield", "--host", "claude-code")
         self.assertEqual(code, 0, out)
-        code, out = self.run_py(SCAFFOLD, "approval", "sometimes")
+        code, out = scaffold(self.root, "approval", "sometimes")
         self.assertNotEqual(code, 0, out)
-        code, out = self.run_py(SCAFFOLD, "approval", "ml")
+        code, out = scaffold(self.root, "approval", "ml")
         self.assertEqual(code, 0, out)
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["approval"], "ml")
+        self.assertEqual(self.read_json(".sdlc/config.json")["approval"], "ml")
         start = {"hook_event_name": "SessionStart", "cwd": self.root, "source": "startup"}
         _, _, raw, _ = run_hook(HOOK("session_status.py"), start, self.root, UTF8)
         self.assertIn("approval ml", raw)
@@ -163,11 +161,9 @@ class HardeningHelpers:
 
     def report(self, root, project, *args):
         """scaffold.py approval's JSON report for `root`, from a session whose project is `project`."""
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": project, **UTF8}
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", root, "approval", *args], capture_output=True,
-                           encoding="utf-8", errors="replace", env=env)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        return json.loads(p.stdout)
+        code, report, out = scaffold(root, "approval", *args, env={"CLAUDE_PROJECT_DIR": project, **UTF8}, json=True)
+        self.assertEqual(code, 0, out)
+        return report
 
     def hand_edit_track(self, track, name="login", root=None):
         import sdlc_layout

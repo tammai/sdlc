@@ -2,36 +2,32 @@
 guard and the model router, and the orchestrator as their coordinator."""
 import json
 import os
-import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, run_hook, scaffold
 
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
-ROLE_GUARD = ["python3", os.path.join(HOOKS, "role_guard.py")]
-ROUTER = ["python3", os.path.join(HOOKS, "model_router.py")]
 
 
 class TeamModeTest(ProjectTestCase):
     def sc(self, *args):
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], capture_output=True,
-                           encoding="utf-8", errors="replace")
-        return p.returncode, p.stdout + p.stderr
+        return scaffold(self.root, *args)
 
     def write_as(self, agent, rel):
-        payload = {"hook_event_name": "PreToolUse", "cwd": self.root, "agent_type": f"sdlc:{agent}",
-                   "tool_name": "Write", "tool_input": {"file_path": self.path(rel), "content": "x"}}
-        _, out, raw, _ = run_hook(ROLE_GUARD, payload, self.root)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision("role_guard.py", "Write", {"file_path": self.path(rel), "content": "x"}, self.root,
+                        agent=f"sdlc:{agent}")
+
+    def dispatch(self, agent, model):
+        """model_router.py's decision on dispatching sdlc:`agent` on `model`."""
+        return decision("model_router.py", "Agent", {"subagent_type": f"sdlc:{agent}", "model": model,
+                                                     "description": "d", "prompt": "p"}, self.root)
 
     # AC-001
     def test_team_is_set_through_scaffold_in_full_mode_only(self):
         self.assertNotEqual(self.sc("team", "on")[0], 0)  # before setup
         self.assertEqual(self.sc("init", "--kind", "greenfield", "--host", "claude-code")[0], 0)
         self.assertEqual(self.sc("team", "on")[0], 0)
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            self.assertIs(json.load(f)["team"], True)
+        self.assertIs(self.read_json(".sdlc/config.json")["team"], True)
         self.assertTrue(json.loads(self.sc("team")[1])["team"])
         def status():
             start = {"hook_event_name": "SessionStart", "cwd": self.root, "source": "startup"}
@@ -40,13 +36,11 @@ class TeamModeTest(ProjectTestCase):
         self.assertIn("team (role agents", status())
         self.assertEqual(self.sc("team", "maybe")[0], 2)
         self.assertEqual(self.sc("team", "off")[0], 0)
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            self.assertNotIn("team", json.load(f))
+        self.assertNotIn("team", self.read_json(".sdlc/config.json"))
         self.assertNotIn("team (role agents", status())
         self.assertEqual(self.sc("team", "on")[0], 0)
         self.assertEqual(self.sc("mode", "advisory")[0], 0)
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            self.assertNotIn("team", json.load(f))  # advisory drops it: back to full doesn't turn it on unasked
+        self.assertNotIn("team", self.read_json(".sdlc/config.json"))  # advisory drops it: back to full doesn't turn it on unasked
         self.assertNotIn("team (role agents", status())
         self.assertEqual(self.sc("team", "on")[0], 2)  # advisory runs no flow
 
@@ -159,30 +153,18 @@ class TeamModeTest(ProjectTestCase):
     # AC-005
     def test_the_analyst_runs_on_the_top_tier(self):
         self.write(".sdlc/login/state.md", "# login\nStatus: active\nProcess: 3\nTrack: M\nRisk: low\nTop model: opus\n")
-        def dispatch(model):
-            payload = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Agent",
-                       "tool_input": {"subagent_type": "sdlc:analyst", "model": model, "description": "d",
-                                      "prompt": "p"}}
-            _, out, raw, _ = run_hook(ROUTER, payload, self.root)
-            return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
-        self.assertEqual(dispatch("sonnet"), "deny")
-        self.assertIsNone(dispatch("opus"))
+        self.assertEqual(self.dispatch("analyst", "sonnet"), "deny")
+        self.assertIsNone(self.dispatch("analyst", "opus"))
 
     # AC-005, before Define's state file exists: team mode's config holds it
     def test_the_analyst_runs_on_the_top_tier_before_any_state(self):
-        def dispatch(agent, model):
-            payload = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Agent",
-                       "tool_input": {"subagent_type": f"sdlc:{agent}", "model": model, "description": "d",
-                                      "prompt": "p"}}
-            _, out, raw, _ = run_hook(ROUTER, payload, self.root)
-            return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
         self.write(".sdlc/config.json", json.dumps({}))
-        self.assertIsNone(dispatch("analyst", "sonnet"))  # no team, no feature: silent as before
+        self.assertIsNone(self.dispatch("analyst", "sonnet"))  # no team, no feature: silent as before
         self.write(".sdlc/config.json", json.dumps({"team": True}))
-        self.assertEqual(dispatch("analyst", "sonnet"), "deny")
-        self.assertIsNone(dispatch("analyst", "opus"))
-        self.assertEqual(dispatch("analyst", "fable"), "deny")  # fable is the user's call, set in a state file
-        self.assertIsNone(dispatch("builder", "sonnet"))
+        self.assertEqual(self.dispatch("analyst", "sonnet"), "deny")
+        self.assertIsNone(self.dispatch("analyst", "opus"))
+        self.assertEqual(self.dispatch("analyst", "fable"), "deny")  # fable is the user's call, set in a state file
+        self.assertIsNone(self.dispatch("builder", "sonnet"))
 
     # AC-006
     def test_the_agents_and_the_flow_describe_team_mode(self):

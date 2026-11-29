@@ -6,7 +6,8 @@ import os
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, rmtree, git, git_out
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, rmtree, git, git_out
+from helpers import scaffold as run_scaffold_py
 
 sys.path.insert(0, HOOKS)
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
@@ -81,9 +82,7 @@ class WorkbenchTestCase(ProjectTestCase):
 
     def origin(self, name, config=None):
         """A bare-able source repo outside the workbench to clone from; returns its file URL."""
-        import tempfile
-        src = os.path.realpath(tempfile.mkdtemp(prefix=f"sdlc-origin-{name}-"))
-        self.addCleanup(__import__("shutil").rmtree, src, ignore_errors=True)
+        src = self.outside_dir(f"sdlc-origin-{name}-")
         git(src, "init", "-q")
         if config is not None:
             os.makedirs(os.path.join(src, ".sdlc"))
@@ -96,10 +95,9 @@ class WorkbenchTestCase(ProjectTestCase):
         return src
 
     def run_scaffold(self, *args):
-        import subprocess
-        p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py"), "--root", self.root,
-                            *args], capture_output=True, encoding="utf-8", errors="replace")
-        return p.returncode, (json.loads(p.stdout) if p.stdout.strip().startswith("{") else p.stdout), p.stderr
+        """(exit code, scaffold.py's JSON report, else its output, its whole output)."""
+        code, data, out = run_scaffold_py(self.root, *args, json=True)
+        return code, data if isinstance(data, dict) else out, out
 
     def gitignore(self):
         try:
@@ -143,10 +141,8 @@ class WorkbenchManifest(WorkbenchTestCase):
 
     def test_workbench_add_and_remove_refuse_a_linked_gitignore(self):
         # R2-M2 of 2026-11-22-s-fixed-writers-refuse-links: the .gitignore rewrites and the clone's rollback
-        import tempfile
         url = self.origin("api", {"commands": {"test": "true"}})
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-outside-"))
-        self.addCleanup(rmtree, outside)
+        outside = self.outside_dir("sdlc-outside-")
         target = os.path.join(outside, "gitignore")
         with open(target, "w", encoding="utf-8") as f:
             f.write("theirs\n")
@@ -270,21 +266,12 @@ class WorkbenchGuardsCase(WorkbenchTestCase):
         self.write("specs/a.md", "spec\n")
 
     def pre(self, tool, cwd=None, **tool_input):
-        from helpers import run_hook
-        payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input,
-                   "cwd": cwd or self.root}
-        code, out, raw, err = run_hook(["python3", os.path.join(HOOKS, "pretooluse.py")], payload, self.root)
-        self.assertEqual(code, 0, err)
-        hso = (out or {}).get("hookSpecificOutput", {})
-        return hso.get("permissionDecisionReason", "") if hso.get("permissionDecision") == "deny" else None
+        """The deny reason pretooluse.py gives this call, else None."""
+        got, reason = decision("pretooluse.py", tool, tool_input, self.root, cwd=cwd, reason=True)
+        return reason if got == "deny" else None
 
     def guard(self, path, agent):
-        from helpers import run_hook
-        payload = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Write",
-                   "tool_input": {"file_path": path}, "agent_type": agent}
-        code, out, raw, err = run_hook(["python3", os.path.join(HOOKS, "role_guard.py")], payload, self.root)
-        self.assertEqual(code, 0, err)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision("role_guard.py", "Write", {"file_path": path}, self.root, agent=agent)
 
 
 
@@ -333,12 +320,8 @@ class WorkbenchGuards(WorkbenchGuardsCase):
 
     def test_the_monitor_deny_holds_when_the_review_hook_cannot_load(self):
         # end review SP-M1: a bad env value broke the review hook's import, and the deny turned itself off
-        from helpers import run_hook
-        payload = {"hook_event_name": "PreToolUse", "tool_name": "Monitor", "cwd": self.root,
-                   "tool_input": {"command": "git -C api commit -m x", "description": "d"}}
-        _, out, _, _ = run_hook(["python3", os.path.join(HOOKS, "pretooluse.py")], payload, self.root,
-                                {"MAX_DIFF_FILES": "x", "MAX_COMMIT_REVIEWS_PER_HOUR": "x"})
-        self.assertEqual((out or {}).get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
+        self.assertEqual(decision("pretooluse.py", "Monitor", {"command": "git -C api commit -m x", "description": "d"},
+                                  self.root, env={"MAX_DIFF_FILES": "x", "MAX_COMMIT_REVIEWS_PER_HOUR": "x"}), "deny")
 
     def test_hooks_json_sends_monitor_to_the_read_only_guard(self):
         # AC-002: the PreToolUse entry that runs pretooluse.py matches the Monitor tool, and keeps the others
@@ -413,23 +396,39 @@ class WorkbenchFeatureCase(WorkbenchTestCase):
     """A workbench on branch feat-x with a feature `feat`; api/ and web/ are writable app repos on main, specs/ a
     read-only repo.
 
-    The tree (four git repos, five commits and a `state.py new`) is built once per class and copied into each
-    test's own folder: building it per test was most of this file's run time."""
+    The tree (four git repos, five commits and a `state.py new`) is built once per module, the first time a test
+    needs it, and copied into each test's own folder: building it per test, then per class, was most of this
+    file's run time."""
+
+    _template = None  # shared by every subclass: set on WorkbenchFeatureCase itself
 
     @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        import tempfile
-        cls._template = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-wb-template-"))
-        cls.addClassCleanup(rmtree, cls._template)
-        builder = cls("__init__")  # an instance only for its helpers, pointed at the template
-        builder.root = cls._template
-        builder._build_feature_tree()
+    def template(cls):
+        if WorkbenchFeatureCase._template is None:
+            import tempfile
+            made = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-wb-template-"))
+            builder = WorkbenchFeatureCase("__init__")  # an instance only for its helpers, pointed at the template
+            builder.root = made
+            try:
+                builder._build_feature_tree()
+            except BaseException:
+                rmtree(made)
+                raise
+            WorkbenchFeatureCase._template = made
+            unittest.addModuleCleanup(WorkbenchFeatureCase.drop_template)
+        return WorkbenchFeatureCase._template
+
+    @staticmethod
+    def drop_template():
+        """The module's cleanup: remove the template, and forget it, so a later run in this process builds anew."""
+        made, WorkbenchFeatureCase._template = WorkbenchFeatureCase._template, None
+        if made:
+            rmtree(made)
 
     def setUp(self):
         ProjectTestCase.setUp(self)  # the template already holds WorkbenchTestCase's repo and config
         import shutil
-        shutil.copytree(self._template, self.root, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(self.template(), self.root, symlinks=True, dirs_exist_ok=True)
 
     def _build_feature_tree(self):
         git(self.root, "init", "-q")
@@ -799,13 +798,9 @@ class WorkbenchShip(WorkbenchShipCase):
 
 
 def pre_hook(case, tool, cwd=None, env=None, **tool_input):
-    """The deny reason pretooluse.py gives this call, else None."""
-    from helpers import run_hook
-    payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input, "cwd": cwd or case.root}
-    code, out, raw, err = run_hook(["python3", os.path.join(HOOKS, "pretooluse.py")], payload, cwd or case.root, env)
-    case.assertEqual(code, 0, err)
-    hso = (out or {}).get("hookSpecificOutput", {})
-    return hso.get("permissionDecisionReason", "") if hso.get("permissionDecision") == "deny" else None
+    """The deny reason pretooluse.py gives this call (run in `cwd`, the project by default), else None."""
+    got, reason = decision("pretooluse.py", tool, tool_input, cwd or case.root, env=env, reason=True)
+    return reason if got == "deny" else None
 
 
 class ReviewRound1Guards(WorkbenchGuardsCase):
@@ -1291,9 +1286,7 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
 
     def setUp(self):
         super().setUp()
-        import tempfile
-        self.data = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-data-"))
-        self.addCleanup(rmtree, self.data)
+        self.data = self.outside_dir("sdlc-data-")
 
     def watch(self, event, session="s1", tool="Bash", **extra):
         from helpers import run_hook
@@ -1366,34 +1359,8 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
         self.write_json("workbench.json", {"repos": [r for r in manifest["repos"] if r["name"] != "api"]})
         self.assertEqual(gate._workbench_feature(self.path("api")), (True, ""))  # the real baseline held api
 
-    def test_a_write_true_round_trip_is_reported_until_accepted(self):
-        # end-of-push review r2 R2-H3: from a clean first look, writable, a commit made to look pushed, read-only
-        # again: still reported, until the user accepts
-        import sdlc_scopes
-        self.assertEqual(self.watch("SessionStart"), {})
-        manifest = sdlc_scopes.read_repo_json(self.root, "workbench.json")
-        specs = self.path("specs")
-        self.write_json("workbench.json", {"repos": [dict(r, write=True) if r["name"] == "specs" else r
-                                                     for r in manifest["repos"]]})
-        self.watch("PostToolUse")
-        git(specs, "commit", "-q", "--allow-empty", "-m", "sneaky")
-        git(specs, "update-ref", "refs/remotes/origin/main", "HEAD")
-        self.write_json("workbench.json", manifest)
-        out = self.watch("Stop")
-        self.assertEqual(out.get("decision"), "block", out)
-        self.assertIn("specs", out["reason"])
-        self.accept()
-        self.assertEqual(self.watch("Stop"), {})
-        # R2-L1: a damaged list in the baseline is reported, not rebuilt silently
-        with open(self.baseline_file(), encoding="utf-8") as f:
-            data = json.load(f)
-        data["read_only"] = "specs"
-        with open(self.baseline_file(), "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        self.assertEqual(self.watch("Stop").get("decision"), "block")
-
     def test_control_file_round_trips_and_damage_are_still_seen(self):
-        # end-of-push review r1 of 2026-11-22-todo-fixes
+        # end-of-push review r1 of 2026-11-22-todo-fixes; r2 R2-H3 and R2-L1 (once a test of their own)
         import sdlc_scopes
         import sdlc_review_gate as gate
         self.write("specs/x.md", "first\n")  # dirty at the first look (SH-M1)
@@ -1409,8 +1376,21 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
         git(specs, "commit", "-q", "--allow-empty", "-m", "sneaky")
         git(specs, "update-ref", "refs/remotes/origin/main", "HEAD")
         self.write_json("workbench.json", manifest)  # a clean tree at refs that look pushed
-        self.assertEqual(self.watch("Stop").get("decision"), "block")
+        out = self.watch("Stop")  # (R2-H3: reported until the user accepts)
+        self.assertEqual(out.get("decision"), "block", out)
+        self.assertIn("specs", out["reason"])
         self.accept()
+        self.assertEqual(self.watch("Stop"), {})
+        # R2-L1: a damaged list in the baseline is reported, not rebuilt silently
+        with open(self.baseline_file(), encoding="utf-8") as f:
+            kept = f.read()
+        data = json.loads(kept)
+        data["read_only"] = "specs"
+        with open(self.baseline_file(), "w", encoding="utf-8") as f:
+            json.dump(data, f)
+        self.assertEqual(self.watch("Stop").get("decision"), "block")
+        with open(self.baseline_file(), "w", encoding="utf-8") as f:
+            f.write(kept)
         self.assertEqual(self.watch("Stop"), {})
         # SH-M1: back to a dirty first look by name, but with new bytes: reported, not taken silently
         self.write("specs/x.md", "rewritten by the agent\n")
@@ -1445,13 +1425,18 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
         note = self.accept()["systemMessage"]
         self.assertIn("as they are now: specs", note)  # taken as it is
         self.assertNotIn("stopped watching", note)
+        writable = [dict(r, write=True) if r["name"] == "specs" else r for r in manifest["repos"]]
         for repos, names, gone in (([r for r in manifest["repos"] if r["name"] != "specs"], (), "specs"),  # dropped
-                                   ([dict(r, write=True) if r["name"] == "specs" else r for r in manifest["repos"]],
-                                    ("specs",), "specs"),  # made writable, accepted by name
+                                   (writable, (), "specs"),  # made writable, accepted as a whole
+                                   (writable, ("specs",), "specs"),  # made writable, accepted by name
                                    ([r for r in manifest["repos"] if r["name"] != "api"], ("api",), "api")):
             # (a writable repo dropped from the manifest is reported too, and named when cleared)
             self.write_json("workbench.json", {"repos": repos})
-            self.assertEqual(self.watch("PostToolUse").get("decision"), "block")
+            out = self.watch("PostToolUse")
+            self.assertEqual(out.get("decision"), "block", out)
+            if gone == "specs":  # .sdlc/2026-11-22-s-workbench-control-files AC-001: a reported difference
+                self.assertIn("made writable or removed", out["reason"])
+            self.assertEqual(self.watch("Stop").get("decision"), "block")  # until accepted
             note = self.accept(*names)["systemMessage"]
             self.assertNotIn("none found", note)
             self.assertIn("stopped watching", note)
@@ -1465,13 +1450,9 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
 
     def write_reason(self, data=None):
         """pretooluse.py's deny reason for a Write into specs/, '' when allowed; the host's data folder is `data`."""
-        from helpers import run_hook
-        _, out, _, _ = run_hook(["python3", os.path.join(HOOKS, "pretooluse.py")], {
-            "hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": self.root,
-            "tool_input": {"file_path": self.path("specs/b.md"), "content": "x"}}, self.root,
-            {"CLAUDE_PLUGIN_DATA": data or self.data})
-        hso = (out or {}).get("hookSpecificOutput", {})
-        return hso.get("permissionDecisionReason", "") if hso.get("permissionDecision") == "deny" else ""
+        got, reason = decision("pretooluse.py", "Write", {"file_path": self.path("specs/b.md"), "content": "x"},
+                               self.root, env={"CLAUDE_PLUGIN_DATA": data or self.data}, reason=True)
+        return reason if got == "deny" else ""
 
     def make_specs_writable(self):
         import sdlc_scopes
@@ -1506,9 +1487,7 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
 
     def test_an_accept_under_another_hosts_data_folder_clears_this_hosts_record(self):
         # security review SR1-M2: this host's own baseline kept denying a repo the user had accepted elsewhere
-        import tempfile
-        other = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-data-"))
-        self.addCleanup(rmtree, other)
+        other = self.outside_dir("sdlc-data-")
         self.assertEqual(self.watch("SessionStart"), {})  # this host seeds, in self.data
         os.remove(self.path(".sdlc/.work/read-only-seeded"))
         from helpers import run_hook
@@ -1525,20 +1504,8 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
         # .sdlc/2026-11-22-s-workbench-control-files (security-r7 SR7-M3)
         import sdlc_scopes
         self.assertEqual(self.watch("SessionStart"), {})
-        manifest = sdlc_scopes.read_repo_json(self.root, "workbench.json")
-        # AC-001: a read-only repo made writable, or dropped from the manifest, is a reported difference until accepted
-        for repos in ([dict(r, write=True) if r["name"] == "specs" else r for r in manifest["repos"]],
-                      [r for r in manifest["repos"] if r["name"] != "specs"]):
-            self.write_json("workbench.json", {"repos": repos})
-            out = self.watch("PostToolUse")
-            self.assertEqual(out.get("decision"), "block", out)
-            self.assertIn("made writable or removed", out["reason"])
-            self.assertEqual(self.watch("Stop").get("decision"), "block")
-            self.accept()
-            self.assertEqual(self.watch("Stop"), {})
-            self.write_json("workbench.json", manifest)
-            self.watch("PostToolUse")
-            self.accept()
+        # AC-001 (a read-only repo made writable, or dropped, is a reported difference until accepted): in
+        # test_an_accept_names_the_dropped_repos_it_clears
         # AC-002: `"workbench": false` once the watch has seeded leaves the workbench guarded
         config = sdlc_scopes.read_repo_json(self.root, ".sdlc/config.json")
         self.write_json(".sdlc/config.json", dict(config, workbench=False))
@@ -1546,10 +1513,8 @@ class ReadOnlyBackstop(WorkbenchFeatureCase):
         from helpers import run_hook
         import sdlc_review_gate as gate
         # the write guard still denies a write into specs/
-        _, out, _, _ = run_hook(["python3", os.path.join(HOOKS, "pretooluse.py")], {
-            "hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": self.root,
-            "tool_input": {"file_path": self.path("specs/b.md"), "content": "x"}}, self.root)
-        self.assertEqual((out or {}).get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
+        self.assertEqual(decision("pretooluse.py", "Write", {"file_path": self.path("specs/b.md"), "content": "x"},
+                                  self.root), "deny")
         self.assertTrue(gate._workbench_feature(self.path("api"))[0])  # the app review still sees a member repo
         self.write("specs/b.md", "x")
         self.assertEqual(self.watch("PostToolUse").get("decision"), "block")
@@ -1775,9 +1740,8 @@ class PluginReviewWorkbench(WorkbenchFeatureCase):
         # .sdlc/2026-11-22-s-done-feature-owns-its-branch AC-001: a recorded PR (real or not) doesn't end it (SR7-M4)
         self.assertEqual(self.state("pr", "feat", "api", "https://example.com/api/pull/1")[0], 0)
         self.assertFalse(gate.decide(api, [sha], set()).get("off"))
-        # Off the feature's branch it still owns them, PR or not, until the branch is merged (SR7-L2, SH-M3)
-        git(api, "switch", "-q", "-c", "next-thing")
-        self.assertFalse(gate.decide(api, [sha], set()).get("off"))
+        # Off the feature's branch it still owns them, PR or not, until the branch is merged (SR7-L2, SH-M3):
+        # test_a_done_feature_owns_its_app_repo_until_its_branch_is_merged
 
     def test_the_turn_end_review_sees_an_app_repos_uncommitted_change(self):
         # .sdlc/2026-11-22-s-stop-review-app-repos AC-001: the Stop review asks the workbench's feature, as decide does
@@ -1829,37 +1793,23 @@ class PluginReviewWorkbench(WorkbenchFeatureCase):
         import sdlc_review_gate as gate
         return not gate.decide(self.path("api"), [sha], set()).get("off")
 
-    def test_a_done_feature_keeps_a_detached_repo_until_its_branch_is_merged(self):
-        # .sdlc/2026-11-22-s-done-feature-detached AC-001, widened (SR7-L2): off the branch, a recorded PR or not,
-        # still owned while the feature's branch isn't merged
-        import sdlc_review_gate as gate
-        api = self.path("api")
-        self.assertEqual(self.state("repo", "feat", "api")[0], 0)
-        self.assertEqual(self.state("set", "feat", "Status", "done")[0], 0)
-        self.assertEqual(self.state("pr", "feat", "api", "https://example.com/api/pull/1")[0], 0)
-        git(api, "checkout", "-q", "--detach")
-        self.write("api/a.py", "x = 1\n")
-        git(api, "add", "-A")
-        git(api, "commit", "-q", "-m", "x")
-        sha = git_out(api, "rev-parse", "HEAD")
-        self.assertFalse(gate.decide(api, [sha], set()).get("off"))
-
     def test_a_done_feature_owns_its_app_repo_until_its_branch_is_merged(self):
-        # SR7-L2, SH-M3: neither a recorded PR nor a branch switch (state-file writes and checkouts) ends ownership;
-        # the feature's branch merged into the remote's default branch does
-        import sdlc_review_gate as gate
+        # SR7-L2, SH-M3: neither a recorded PR nor a branch switch or detached HEAD (state-file writes and
+        # checkouts) ends ownership; the feature's branch merged into the remote's default branch does
+        # (.sdlc/2026-11-22-s-done-feature-detached AC-001, widened)
         api = self.path("api")
         self.add_origin()
         commit, owned = self.commit_in_api, self.owned
 
         self.assertEqual(self.state("repo", "feat", "api")[0], 0)
         self.assertEqual(self.state("set", "feat", "Status", "done")[0], 0)
-        # the branch still at its base is trivially in origin's main: not merged work, so still owned
+        self.assertEqual(self.state("pr", "feat", "api", "https://example.com/api/pull/1")[0], 0)
+        # detached, with a PR recorded; the branch still at its base is trivially in origin's main: not merged
+        # work, so still owned
         git(api, "checkout", "-q", "--detach")
         self.assertTrue(owned(commit("a")))
         git(api, "switch", "-q", "feat-x")
         work = commit("b")
-        self.assertEqual(self.state("pr", "feat", "api", "https://example.com/api/pull/1")[0], 0)
         git(api, "switch", "-q", "-c", "next-thing")
         self.assertTrue(owned(commit("c")))  # a recorded PR plus a branch switch (SH-M3)
         git(api, "switch", "-q", "main")
@@ -2005,9 +1955,7 @@ class PluginReviewWorkbench(WorkbenchFeatureCase):
 
     def test_a_repo_outside_any_workbench_keeps_the_old_gate(self):
         import sdlc_review_gate as gate
-        import tempfile
-        lone = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-lone-"))
-        self.addCleanup(rmtree, lone)
+        lone = self.outside_dir("sdlc-lone-")
         git(lone, "init", "-q")
         self.write_json(os.path.join(lone, "a.json"), {})
         git(lone, "add", "-A")
@@ -2238,9 +2186,7 @@ class StopReviewRepo(WorkbenchFeatureCase):
     def test_the_root_keeps_steering_edits_through_a_linked_path(self):
         # end review r2 R2-M1: a path spelled through a link to the root, or in another case, still steers
         import reporesolve as rr
-        import tempfile
-        away = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-away-"))
-        self.addCleanup(rmtree, away)
+        away = self.outside_dir("sdlc-away-")
         link = os.path.join(away, "wb")
         try:
             os.symlink(self.root, link, target_is_directory=True)
@@ -2253,9 +2199,7 @@ class StopReviewRepo(WorkbenchFeatureCase):
 
     def test_a_plain_repo_with_a_nested_repo_keeps_the_old_resolution(self):
         import reporesolve as rr
-        import tempfile
-        lone = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-lone-"))
-        self.addCleanup(rmtree, lone)
+        lone = self.outside_dir("sdlc-lone-")
         git(lone, "init", "-q")
         git(lone, "init", "-q", "inner")
         self.assertEqual(rr.resolve_repo_root(lone, touched_paths=[os.path.join(lone, "inner", "a.py")]),
@@ -2533,9 +2477,7 @@ class StopReviewEveryRepo(WorkbenchFeatureCase):
 
     def test_a_subagent_stop_in_a_repo_outside_the_workbench_still_skips(self):
         # security review S-2: the session is the workbench root, the subagent works in a repo outside it
-        import tempfile
-        lone = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-lone-"))
-        self.addCleanup(rmtree, lone)
+        lone = self.outside_dir("sdlc-lone-")
         git(lone, "init", "-q")
         self.env["CLAUDE_PROJECT_DIR"] = self.root
         self.hook({"hook_event_name": "UserPromptSubmit", "prompt": "edit"}, lone)
@@ -2630,9 +2572,7 @@ class StopReviewEveryRepoNoServer(WorkbenchFeatureCase):
     def test_a_plain_repo_with_a_nested_repo_adds_nothing(self):
         sys.path.insert(0, HOOKS)
         import stop_repos
-        import tempfile
-        lone = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-lone-"))
-        self.addCleanup(rmtree, lone)
+        lone = self.outside_dir("sdlc-lone-")
         git(lone, "init", "-q")
         git(lone, "init", "-q", "inner")
         self.assertEqual(stop_repos.other_repos(lone, [os.path.join(lone, "inner", "a.py")], lone), [])

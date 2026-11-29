@@ -166,6 +166,28 @@ def stage_of(text, exact=False):
     return int(m.group(1)) if m else None
 
 
+ACTIVE_RE = re.compile(r"^Status:\s*active\b", re.M | re.I)
+DONE_RE = re.compile(r"^Status:\s*done\b", re.M | re.I)
+BASE_RE = re.compile(r"^Base:\s*`?([0-9a-f]{7,40})\b", re.M)
+
+
+def is_active(text):
+    """A state file's text says `Status: active` (any suffix, as `active - paused`): the one active rule the guards,
+    the commit-review gate and the trust anchor share (CH-1 of the second code-health report)."""
+    return bool(ACTIVE_RE.search(text or ""))
+
+
+def is_done(text):
+    """A state file's text says `Status: done`."""
+    return bool(DONE_RE.search(text or ""))
+
+
+def base_of(text):
+    """The commit on a state file's `Base:` line, or None."""
+    m = BASE_RE.search(text or "")
+    return m.group(1) if m else None
+
+
 def active_at(root, *stages):
     """(name, state text) for each active feature (active()) at one of `stages`."""
     for name, text in active(root):
@@ -184,5 +206,5 @@ def active(root):
                 text = fh.read()
         except (OSError, UnicodeDecodeError):
             continue
-        if re.search(r"^Status:\s*active\b", text, re.M | re.I) and PROCESS_RE.search(text):
+        if is_active(text) and PROCESS_RE.search(text):
             yield name, text

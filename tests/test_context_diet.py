@@ -55,10 +55,7 @@ class ContextDietTest(ProjectTestCase):
 
     def test_a_settings_layer_linked_out_of_the_repo_is_skipped(self):
         # R2-M2 of 2026-11-22-s-fixed-writers-refuse-links: a linked project layer never decides what's on
-        import shutil
-        import tempfile
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         with open(os.path.join(outside, "settings.json"), "w", encoding="utf-8") as f:
             json.dump({"enabledPlugins": {"figma@claude-plugins-official": True}}, f)
         os.makedirs(self.path("project/.claude"))

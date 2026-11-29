@@ -1,6 +1,6 @@
 # Specs
 
-What the plugin does, one capability per file, extracted from the code, skills, agents and tests at v1.3.0. The product view is the [PRD](../prd.md); why things are built this way is in the [ADRs](../adr/README.md).
+What the plugin does, one capability per file, drawn from the code, skills, agents and tests and kept current with them. The product view is the [PRD](../prd.md); why things are built this way is in the [ADRs](../adr/README.md).
 
 Numbered in the order you meet them: setup first, then the lifecycle and its phases, then what runs across all of them.
 

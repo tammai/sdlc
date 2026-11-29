@@ -9,7 +9,6 @@ Used by verify.py (trace), state.py (cite, question, questions) and brief.py. St
 import json
 import os
 import re
-import subprocess
 
 CRITERION_ID = re.compile(r"\bF-[A-Z][A-Z0-9]*-[0-9]+\.AC[0-9]+\b")
 # `- **AC-003** → F-ISS-01.AC2, F-ISS-01.AC3`: the IDs after the arrow

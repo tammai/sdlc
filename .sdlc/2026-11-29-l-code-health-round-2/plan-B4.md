@@ -1,0 +1,5 @@
+# B4 plan: cleanups
+
+- AC-011 (CH-3, CH-4): unused `import subprocess` in nine scripts, doctor's `import fnmatch`, ship's `import posixpath` and state.py's inner `import sdlc_scopes` gone; `_active_feature` (B1), `globmatch.judgeable`, llm's `_ADAPTIVE_THINKING_MODELS` and the test helper `slice_in_one_turn` deleted; NOTICE.md says `review_api.filter_by_severity` is kept for upstream parity.
+- AC-012 (CH-5, CH-9): the stepper skips `.sdlc/lint` and `.sdlc/capabilities` (RESERVED, as role_guard), and both surfaces' words come from `statusText` (no `B2  ` for an untitled part); `draftView()` builds the draft.
+- AC-013 (CH-6, CH-10, CH-11): `verify.ac_entries = spec_lock.entries`, objects reads its section with `verify.section`; ensure_agent_sdk uses `_base._read_plugin_version_int`; llm has one `_PROVIDER_ENV_VARS`; doctor uses `scaffold.rule_scope`; `scaffold.claude_config_dir()` is the scripts' one resolver; Ship's `to_stage` uses `changed_since` and `done_key` replaces two `norm` lambdas; `sdlc_scopes.read_record()` reads the JSON records.

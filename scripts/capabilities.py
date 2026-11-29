@@ -34,7 +34,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -97,9 +96,14 @@ def requirement(feature, ac, text, row):
 def committed(root, rel):
     """The file as HEAD has it (None when HEAD hasn't it), so applying a change twice, as a rerun of Ship does before
     its commit, gives the same file; outside a git repo, the file on disk."""
-    if gitq.run(root, "rev-parse", "--verify", "--quiet", "HEAD")[0]:
+    code = gitq.run(root, "rev-parse", "--verify", "--quiet", "HEAD")[0]
+    if code == -1:  # git couldn't run (missing, timed out): the disk file may not be HEAD's, so stop (CR-4)
+        raise ValueError("git couldn't run to read the living spec as HEAD has it")
+    if code:
         return verify.read(os.path.join(root, rel))
     code, out, _ = gitq.run(root, "show", f"HEAD:{rel}")
+    if code == -1:
+        raise ValueError(f"git couldn't run to read {rel} as HEAD has it")
     return out if code == 0 else None
 
 

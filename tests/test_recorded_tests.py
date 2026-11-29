@@ -8,21 +8,8 @@ import sys
 import time
 import unittest
 
-from helpers import PLUGIN_ROOT
+from helpers import PLUGIN_ROOT, own_tests
 import test_verify
-
-
-class VerifyBase(test_verify.VerifyTest):
-    """3.4.0's verify fixture; its own tests run in test_verify.py, not again here (load_tests)."""
-
-    def read_state(self):
-        with open(self.path(".sdlc/login/state.md"), encoding="utf-8") as f:
-            return f.read()
-
-
-class TestLockTest:
-    RUN = ("python3 -c \"import os, sys; sys.exit(0 if 'weak' in open('tests/t.py').read() "
-           "or os.path.exists('done') else 1)\"")
 
 
 SERVER = """import http.server, json, os, sys
@@ -42,7 +29,7 @@ HTTP_TEST = ("criterion: F-APP-01.AC1\nsteps:\n  - request: {method: GET, path: 
              "    expect: {status: 200, json: [{pointer: /pong, equals: \"yes\"}]}\n")
 
 
-class AcceptanceBundleTest(VerifyBase):
+class AcceptanceBundleTest(test_verify.VerifyTest):
     """Spec 03 S3: a row bound to an open recorded test runs it against the build verify.py starts."""
 
     def bundle(self, visibility="open", runner="http", sha=None):
@@ -173,7 +160,7 @@ class AcceptanceBundleTest(VerifyBase):
 
     def test_a_folder_named_acceptance_without_a_manifest_is_an_ordinary_test(self):
         self.spec("AC-001")
-        self.plan([("AC-001", "acceptance/test_login.py › ok", TestLockTest.RUN.replace("tests/t.py",
+        self.plan([("AC-001", "acceptance/test_login.py › ok", self.RUN.replace("tests/t.py",
                                                                                        "acceptance/test_login.py"))],
                   tasks=["1. t `acceptance/test_login.py` `done`"])
         self.write("acceptance/test_login.py", "x = 1\n")
@@ -238,22 +225,15 @@ class AcceptanceBundleTest(VerifyBase):
                 self.assertIn(word, out)
 
 
-from helpers import HOOKS, ProjectTestCase, run_hook  # noqa: E402
+from helpers import ProjectTestCase, decision  # noqa: E402
 
 # The read-only rule runs in the hookify PreToolUse hook, which already runs on exactly these tools for every host
-HOOK = ["python3", os.path.join(HOOKS, "pretooluse.py")]
 ADAPTER = ["python3", os.path.join(PLUGIN_ROOT, "hosts", "hook.py")]
 
 
 class RecordedTestGuardTest(ProjectTestCase):
     def call(self, tool, rel, agent=None):
-        payload = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": tool,
-                   "tool_input": {"file_path": self.path(rel)}}
-        if agent:
-            payload["agent_type"] = agent
-        code, out, raw, err = run_hook(HOOK, payload, self.root)
-        self.assertEqual(code, 0, err)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision("pretooluse.py", tool, {"file_path": self.path(rel)}, self.root, agent=agent)
 
     def bundle(self):
         self.write("acceptance/manifest.json", '{"contracts": "1.0.0", "tests": [{"criterion": "F-APP-01.AC1", '
@@ -261,11 +241,7 @@ class RecordedTestGuardTest(ProjectTestCase):
         self.write("acceptance/http/F-APP-01.AC1.yaml", "criterion: F-APP-01.AC1\n")
 
     def bash(self, command, tool="Bash"):
-        payload = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": tool,
-                   "tool_input": {"command": command}}
-        code, out, raw, err = run_hook(HOOK, payload, self.root)
-        self.assertEqual(code, 0, err)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision("pretooluse.py", tool, {"command": command}, self.root)
 
     def test_recorded_tests_are_read_only_for_file_tools(self):
         self.assertIsNone(self.call("Edit", "acceptance/http/F-APP-01.AC1.yaml"))  # no manifest: not a bundle
@@ -331,11 +307,8 @@ class RecordedTestGuardTest(ProjectTestCase):
             self.assertEqual(self.call("Write", "ACCEPTANCE/Manifest.json"), "deny")
 
     def test_another_agent_is_held_to_it_too(self):
-        def codex(**fields):
-            code, out, raw, err = run_hook(ADAPTER + ["codex", "PreToolUse"], dict(
-                {"hook_event_name": "PreToolUse", "cwd": self.root, "session_id": "s"}, **fields), self.root)
-            self.assertEqual(code, 0, err)
-            return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        def codex(tool_name, tool_input):
+            return decision(ADAPTER + ["codex", "PreToolUse"], tool_name, tool_input, self.root, session_id="s")
         patch = ("*** Begin Patch\n*** Update File: acceptance/http/F-APP-01.AC1.yaml\n@@\n-criterion: F-APP-01.AC1\n"
                  "+criterion: F-APP-01.AC9\n*** End Patch")
         self.write("acceptance/http/F-APP-01.AC1.yaml", "criterion: F-APP-01.AC1\n")
@@ -357,7 +330,7 @@ class DepartureTest(AcceptanceBundleTest):
         self.bundle()
         self.departures()
         self.table([("AC-001", "departure D-004", "acceptance/http/F-APP-01.AC1.yaml"),
-                   ("AC-001", "tests/t.py › ping", TestLockTest.RUN)])
+                   ("AC-001", "tests/t.py › ping", self.RUN)])
         self.write("tests/t.py", "assert answer == 42\n")
 
     def departures(self, criterion="F-APP-01.AC1", extra='  decided_by: "Tam Mai, ADR approval 2026-11-16"\n'):
@@ -384,15 +357,15 @@ class DepartureTest(AcceptanceBundleTest):
             (lambda: self.departures(extra="  status: proposed\n"), "is proposed"),
             (lambda: self.departures(criterion="F-APP-02.AC1"), "doesn't cover F-APP-01.AC1"),
             (lambda: self.table([("AC-001", "departure D-009", "acceptance/http/F-APP-01.AC1.yaml"),
-                                ("AC-001", "tests/t.py › ping", TestLockTest.RUN)]), "D-009 isn't in docs/departures.yaml"),
+                                ("AC-001", "tests/t.py › ping", self.RUN)]), "D-009 isn't in docs/departures.yaml"),
             (lambda: self.table([("AC-001", "departure D-004", "tests/t.py"),
-                                ("AC-001", "tests/t.py › ping", TestLockTest.RUN)]), "must name the recorded test"),
+                                ("AC-001", "tests/t.py › ping", self.RUN)]), "must name the recorded test"),
         ]
         for change, message in cases:
             with self.subTest(message):
                 self.departures()
                 self.table([("AC-001", "departure D-004", "acceptance/http/F-APP-01.AC1.yaml"),
-                           ("AC-001", "tests/t.py › ping", TestLockTest.RUN)])
+                           ("AC-001", "tests/t.py › ping", self.RUN)])
                 change()
                 code, out, _ = self.verify()
                 self.assertEqual(code, 1, out)
@@ -408,14 +381,7 @@ class DepartureTest(AcceptanceBundleTest):
         self.assertIn("needs a builder test row", out)
 
 
-def load_tests(loader, tests, pattern):
-    """Only the tests this file defines: the fixture classes it extends run in their own files."""
-    suite = unittest.TestSuite()
-    for cls in (AcceptanceBundleTest, RecordedTestGuardTest, DepartureTest):
-        for name in loader.getTestCaseNames(cls):
-            if name in vars(cls):
-                suite.addTest(cls(name))
-    return suite
+load_tests = own_tests(AcceptanceBundleTest, RecordedTestGuardTest, DepartureTest)
 
 
 if __name__ == "__main__":

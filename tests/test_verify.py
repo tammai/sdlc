@@ -12,6 +12,11 @@ STATE = "# Feature: login\nStatus: active\nProcess: 3\nCurrent: Stage 2 – Buil
 
 
 class VerifyTest(ProjectTestCase):
+    # An AC's Run command for the files that extend this fixture: fails until `done` exists (the feature's code), or
+    # always passes once the test file says "weak"
+    RUN = ("python3 -c \"import os, sys; sys.exit(0 if 'weak' in open('tests/t.py').read() "
+           "or os.path.exists('done') else 1)\"")
+
     def setUp(self):
         super().setUp()
         self.git("init", "-q", "-b", "main")
@@ -19,11 +24,12 @@ class VerifyTest(ProjectTestCase):
         self.write(".sdlc/config.json", json.dumps({"commands": {"test": "python3 -c \"print('ok')\""}}))
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "base")
-        base = subprocess.run(["git", "-C", self.root, "rev-parse", "HEAD"], capture_output=True,
-                              encoding="utf-8").stdout.strip()
-        self.state = STATE.format(base=base)
+        self.state = STATE.format(base=self.git("rev-parse", "HEAD"))
         self.write(".sdlc/login/state.md", self.state)
         self.acs, self.rows = (), ()
+
+    def read_state(self):
+        return self.read(".sdlc/login/state.md")
 
     def change(self):
         """change.md, the human record: the criteria and the table naming each one's test."""

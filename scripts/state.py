@@ -36,7 +36,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import time
@@ -354,7 +353,9 @@ def plan_approval_by(root, feature, text):
     track = (re.search(r"^Track:\s*(\S+)", text, re.M) or [None, ""])[1].upper()
     if not (sdlc_scopes.needs_approval(policy, track) or sdlc_scopes.needs_approval(policy, approval_floor(text))):
         return None
-    by = plan_approval.approved(approval_store(root), feature)
+    store = approval_store(root)
+    feature = plan_approval.key(store, root, feature)  # `<nested path>/<name>` for a nested repo's feature
+    by = plan_approval.approved(store, feature)
     if by:
         return by
     raise Refused(f"plan approval needed (config approval: {policy}): show the plan, then ask the user with "
@@ -568,7 +569,12 @@ def apply(a, text, backlog_raw):
                 if floor and new_track in TRACKS:
                     text = set_floor(text, new_track)  # the approved downsize: the plan the user saw is the new size
             elif new_track in TRACKS:
-                if policy != "high-risk":  # no floor yet: the track as it stood
+                if (stage == 1 and floor and sdlc_scopes.needs_approval(policy, new_track)
+                        and TRACKS.index(new_track) < TRACKS.index(floor)):
+                    # a downsize the policy still covers (L→M under ml): the plan still waits, at its new size, so a
+                    # policy relaxed later judges that size, not the old one (approval review r7)
+                    text = set_floor(text, new_track)
+                elif policy != "high-risk":  # no floor yet: the track as it stood
                     text = with_floor(with_floor(text, floor or old), new_track)
                 if stage == 1 and judged in TRACKS and TRACKS.index(new_track) > TRACKS.index(judged):
                     forget = a.feature  # a bigger plan than any approval recorded (under any policy) covered
@@ -801,7 +807,8 @@ def create(a):
     rel, text = new_state(a)
     import plan_approval  # noqa: PLC0415  (ADR 0031: no approval from a namesake, under any policy)
     store, policy = approval_store(a.root), approval_policy(a.root)
-    if not plan_approval.started(store, a.feature) and policy != "high-risk":  # the default never reads it
+    named = plan_approval.key(store, a.root, a.feature)  # `<nested path>/<name>` for a nested repo's feature
+    if not plan_approval.started(store, named) and policy != "high-risk":  # the default never reads it
         raise Refused(f"couldn't clear an earlier approval under the name {a.feature} in "
                       f"{os.path.join(store, plan_approval.STORE)}: it (or the folder holding it) can't be read or "
                       "written. Fix or remove it, then run new again")
@@ -856,6 +863,8 @@ def run(a):
     written, findings = [], []
     try:
         for rel, data in effects.get("_write", {}).items():  # a spec question's finding, before the state naming it
+            import sdlc_scopes  # noqa: PLC0415  (.sdlc/.work ignores itself, whoever makes it)
+            sdlc_scopes.ensure_work_dir(a.root)
             dest = os.path.join(a.root, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             write_atomic(dest, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
@@ -885,8 +894,8 @@ def run(a):
         raise Refused(f"{type(e).__name__}: {e}{done}")
     if effects.get("_forget"):  # the approval the move used, only once the move is written
         import plan_approval  # noqa: PLC0415
-        import sdlc_scopes  # noqa: PLC0415
-        if not plan_approval.forget(approval_store(a.root), effects["_forget"]):
+        store = approval_store(a.root)
+        if not plan_approval.forget(store, plan_approval.key(store, a.root, effects["_forget"])):
             raise Refused(f"state written, but {effects['_forget']}'s plan approval couldn't be taken back in "
                           f"{os.path.join(approval_store(a.root), plan_approval.STORE)} (it can't be written): remove "
                           "that entry before the feature is back at Define, or an old approval would pass a new plan")

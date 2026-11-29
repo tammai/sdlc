@@ -107,22 +107,22 @@ ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 # OAuth access token — Claude Code passes this for /login users.
 # The Anthropic API accepts it as `Authorization: Bearer <token>` instead of `x-api-key`.
 ANTHROPIC_AUTH_TOKEN = os.environ.get("ANTHROPIC_AUTH_TOKEN", "")
+_PROVIDER_ENV_VARS = (
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX",
+    "CLAUDE_CODE_USE_FOUNDRY",
+    "CLAUDE_CODE_USE_MANTLE",
+    "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+)
+
+
 # On 3P providers (Bedrock/Vertex/Foundry/Mantle), credentials live in the
 # provider env (AWS_PROFILE, GOOGLE_APPLICATION_CREDENTIALS, etc.) — not in
 # ANTHROPIC_*. Treat presence of any 3P provider flag as "has credentials"
 # so the Stop-hook / commit-review entry gates don't short-circuit before
-# _call_claude can route to the SDK path. Same env-var list as
-# _is_3p_provider() below; duplicated inline to avoid a forward reference
-# at module-load time.
+# _call_claude can route to the SDK path. The one list, _is_3p_provider() reads it too.
 _HAS_3P_PROVIDER_AT_LOAD = any(
-    os.environ.get(v, "").strip().lower() in ("1", "true", "yes", "on")
-    for v in (
-        "CLAUDE_CODE_USE_BEDROCK",
-        "CLAUDE_CODE_USE_VERTEX",
-        "CLAUDE_CODE_USE_FOUNDRY",
-        "CLAUDE_CODE_USE_MANTLE",
-        "CLAUDE_CODE_USE_ANTHROPIC_AWS",
-    )
+    os.environ.get(v, "").strip().lower() in ("1", "true", "yes", "on") for v in _PROVIDER_ENV_VARS
 )
 HAS_API_CREDENTIALS = bool(
     ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN or _HAS_3P_PROVIDER_AT_LOAD
@@ -442,14 +442,6 @@ def _build_auth_headers(use_token, betas=("structured-outputs-2025-11-13",)):
 # require the legacy budget_tokens form. Sending the wrong one returns a 400.
 # Mirrors Claude Code's adaptive-thinking model support; keep in sync
 # when new model families ship.
-_ADAPTIVE_THINKING_MODELS = (
-    "claude-opus-4-6",
-    "claude-opus-4-7",
-    "claude-opus-4-8",
-    "claude-opus-5",
-    "claude-sonnet-4-6",
-    "claude-sonnet-5",
-)
 _LEGACY_THINKING_MODELS = (
     "claude-3-",
     "claude-opus-4-0",
@@ -470,8 +462,6 @@ def _model_supports_adaptive_thinking(model: str) -> bool:
             name = name[len(prefix):]
     if any(name.startswith(p) or p in name for p in _LEGACY_THINKING_MODELS):
         return False
-    if any(name.startswith(p) or p in name for p in _ADAPTIVE_THINKING_MODELS):
-        return True
     # Default to adaptive for unknown future models — newer models are
     # adaptive-trained and the 400 from a wrong guess is recoverable
     # (the dual_or fallback retries with sonnet).
@@ -486,14 +476,6 @@ def _model_supports_adaptive_thinking(model: str) -> bool:
 # provider config (AWS_PROFILE, GOOGLE_APPLICATION_CREDENTIALS, etc.) and
 # dispatches to the right endpoint. SDK overhead is ~1-2s/call but only
 # 3P users pay it; 1P stays on the direct-HTTP fast path.
-
-_PROVIDER_ENV_VARS = (
-    "CLAUDE_CODE_USE_BEDROCK",
-    "CLAUDE_CODE_USE_VERTEX",
-    "CLAUDE_CODE_USE_FOUNDRY",
-    "CLAUDE_CODE_USE_MANTLE",
-    "CLAUDE_CODE_USE_ANTHROPIC_AWS",
-)
 
 
 def _is_3p_provider() -> bool:

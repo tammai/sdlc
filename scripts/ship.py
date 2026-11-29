@@ -40,7 +40,6 @@ Exit 0 ready to commit, 1 refused or verify failed, 2 usage. Stdlib only, Python
 import argparse
 import json
 import os
-import posixpath
 import re
 import shlex
 import subprocess
@@ -98,29 +97,8 @@ def add_review(root, change, text):
     return True
 
 
-DEFAULT_BASELINE = ".sdlc/baseline.md"
-
-
-def configured_baseline(root, cfg):
-    """Config's `baseline` (a non-blank string), else .sdlc/baseline.md, spelled one way (`./`, `//` and `..` folded,
-    an absolute path in the repo made relative, by its text). CI's invariants.py (`baseline_path`) reads the same
-    value by the same rules; both read only inside the repo, never through a link."""
-    path = cfg.get("baseline") if isinstance(cfg, dict) else None
-    if not isinstance(path, str) or not path.strip():
-        return DEFAULT_BASELINE
-    path = path.replace("\\", "/")
-    if sdlc_scopes.odd_name(path):
-        return path  # refused by baseline_failures before any filesystem call sees it
-    if os.path.isabs(path) or path.startswith("//") or re.match(r"[A-Za-z]:", path):
-        # by its text: resolving a value out of the repo would open it (a UNC path: a remote share)
-        for prefix in (os.path.abspath(root), os.path.realpath(root)):
-            prefix = prefix.replace("\\", "/").rstrip("/") + "/"
-            if os.path.normcase(path).startswith(os.path.normcase(prefix)):
-                path = path[len(prefix):]
-                break
-        else:
-            return path  # refused by baseline_failures before any filesystem call sees it
-    return posixpath.normpath(path)
+DEFAULT_BASELINE = sdlc_scopes.DEFAULT_BASELINE
+configured_baseline = sdlc_scopes.configured_baseline
 
 
 def in_repo(root, path):
@@ -137,15 +115,8 @@ def baseline_path(root):
 
 
 def baseline_rows(text):
-    """The Failing tests rows' Test cells, not the template's 'none' row."""
-    section = re.search(r"^## Failing tests\s*$(.*?)(?=^## |\Z)", text or "", re.M | re.S)
-    listed = []
-    for line in (section.group(1) if section else "").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) >= 2 and not set(cells[0]) <= set("-: ") \
-                and cells[0] not in ("Package", "—", "-") and cells[1].lower() != "none":
-            listed.append(cells[1])
-    return listed
+    """The Failing tests rows' Test cells (sdlc_scopes.baseline_tests)."""
+    return [test for _, test in sdlc_scopes.baseline_tests(text)]
 
 
 def baseline_failures(root, path, base=None):
@@ -299,14 +270,32 @@ def leaves(name):
     return out
 
 
+# A failure in the test step that isn't a test (a coverage threshold): no baseline row can waive it. CI's
+# invariants.py keeps the same pattern (parity-tested)
+NON_TEST = re.compile(r"Required test coverage of [^\n]* not reached|coverage threshold for [^\n]* not met|"
+                      r"ERROR: Coverage for [^\n]* does not meet", re.I)
+
+
+def baseline_listed(name, listed):
+    """A failing test's name is in the baseline: by its full name (`::`, ` › ` and ` > ` alike), or by a shorter form
+    that matches exactly one listed test (a leaf matching two waives neither). CI's invariants.py keeps the same rule."""
+    full = lambda n: re.sub(r"\s*(?:›|>)\s*", "::", n.strip())  # noqa: E731
+    if full(name) in {full(cell) for cell in listed}:
+        return True
+    return len([cell for cell in listed if leaves(name) & leaves(cell)]) == 1
+
+
 def baseline_match(last, listed, where=".sdlc/baseline.md"):
     """(problem, None) when a failing test isn't in the baseline or the failures can't be named; else (None, names).
     Each failing test step's output (verify.json `last.test_output`) must name as many tests as its summary counts."""
     outputs = last.get("test_output") or {}
-    listed_leaves = set().union(*(leaves(cell) for cell in listed))
     names = []
     for failure in last["failures"]:
         step = failure.split(": exit", 1)[0]
+        other = NON_TEST.search(outputs.get(step) or "")
+        if other:
+            return (f"--waive-baseline refused: {step} failed on something besides tests ({other.group(0)}), which "
+                    "no baseline waives. Fix it, or lower the threshold with the user's OK"), None
         found, count = failing_tests(outputs.get(step) or "")
         if not found or count != len(found):
             counted = "no summary count" if count is None else f"its summary counts {count}"
@@ -314,7 +303,7 @@ def baseline_match(last, listed, where=".sdlc/baseline.md"):
                     f"{len(found)} failing test(s) and {counted}. Fix them, or, with the user's OK, rerun the tests "
                     "with a runner whose report names each failure"), None
         names += found
-    unlisted = [n for n in names if not leaves(n) & listed_leaves]
+    unlisted = [n for n in names if not baseline_listed(n, listed)]
     if unlisted:
         return (f"--waive-baseline refused: failing tests not in {where}: {', '.join(unlisted)}. Fix them; "
                 "adding one to the baseline needs the user's OK and a Deviations line"), None
@@ -340,15 +329,18 @@ def on_default_branch(root):
     return current == default if default else current in ("main", "master")
 
 
+def done_key(item):
+    """A Definition of Done item compared by its words: spacing and case folded."""
+    return " ".join(item.split()).casefold()
+
+
 def commits(f):
     """Whether Ship commits this changed file (not its working files, the contract, or what a build generates)."""
     return bool(f) and not f.startswith(".sdlc/.work/") and not CONTRACT.search(f) and not verify.GENERATED.search(f)
 
 
 def to_stage(root):
-    tracked = git(root, "diff", "-z", "--name-only", "HEAD").split("\0")
-    untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
-    return sorted({f for f in tracked + untracked if commits(f)})
+    return sorted(set(changed_since(root, "HEAD")))
 
 
 def ship(root, feature, message, review=None, note=None, timeout=1800, waive_baseline=False):
@@ -388,7 +380,7 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
     files = to_stage(root)
     if files:
         git(root, "add", "-A", "--", *files)
-    os.makedirs(os.path.join(root, ".sdlc", ".work"), exist_ok=True)
+    sdlc_scopes.ensure_work_dir(root)  # the folder ignores itself, whoever makes it
     with open(os.path.join(root, MESSAGE), "w", encoding="utf-8", newline="\n") as f:
         f.write(f"{message}\n\nRecord: {paths['change']}\n" + (f"\nUI evidence:\n{evidence}\n" if evidence else ""))
     out = {"ok": True, "head": head, "tree": tree, "branch": branch, "staged": files, "message": MESSAGE}
@@ -428,6 +420,8 @@ def ui_globs(root):
     import scaffold  # noqa: PLC0415
     globs = list(scaffold.effective_config({}).get("areas", {}).get("ui", []))
     cfg, why = sdlc_scopes.repo_config(root, missing=None)
+    if why and (sdlc_scopes.read_repo_text(root, sdlc_scopes.CONFIG) or "").strip() == "null":
+        cfg, why = {}, None  # a `null` config adds no areas: the plugin's, as before (CR-6)
     if why:
         raise ValueError(why)
     if cfg is None:
@@ -499,8 +493,7 @@ def accepted_done(root, feature, base):
     commands record (`commands_ok`, written when the user replied to its notice), else the list at the feature's
     Base. None when neither holds one."""
     try:
-        with sdlc_scopes.open_regular(sdlc_scopes._inside(root, ".sdlc/.work/trust-anchor.json")) as f:
-            ok = (json.load(f).get(feature) or {}).get("commands_ok")
+        ok = (sdlc_scopes.read_record(root, ".sdlc/.work/trust-anchor.json").get(feature) or {}).get("commands_ok")
         if isinstance(ok, str):
             return json.loads(ok).get("done")
     except (OSError, ValueError, AttributeError):
@@ -521,11 +514,10 @@ def done_items(root, base, feature):
         raise Refused(f"the Definition of Done in .sdlc/config.json isn't valid: {problem}", "definition_of_done_invalid",
                       fix="fix it with scaffold.py done (or /sdlc:setup done)")
     earlier = accepted_done(root, feature, base)
-    norm = lambda s: " ".join(s.split()).casefold()  # noqa: E731
-    have = {norm(x) for x in items}
+    have = {done_key(x) for x in items}
     held = []
     if isinstance(earlier, list) and earlier and sdlc_scopes.done_problem(earlier) is None:
-        held = [x.strip() for x in earlier if norm(x) not in have]
+        held = [x.strip() for x in earlier if done_key(x) not in have]
     return items + held, held
 
 
@@ -538,12 +530,11 @@ def check_done(root, change, base, feature):
         return
     text = verify.read(os.path.join(root, change)) or ""
     m = re.search(sdlc_scopes.DONE_HEADING + r"(.*?)(?=^##\s|\Z)", text, re.M | re.S)
-    norm = lambda s: " ".join(s.split()).casefold()  # noqa: E731
-    lines = [(hit.group(1) != " ", norm(hit.group(2))) for hit in map(DONE_LINE.match, (m.group(1) if m else "").splitlines())
+    lines = [(hit.group(1) != " ", done_key(hit.group(2))) for hit in map(DONE_LINE.match, (m.group(1) if m else "").splitlines())
              if hit]
 
     def met(item):
-        key = norm(item) + " — "
+        key = done_key(item) + " — "
         for ticked, body in lines:
             if not ticked or not body.startswith(key):
                 continue

@@ -27,15 +27,11 @@ class HostsTest(ProjectTestCase):
         p = subprocess.run([sys.executable, SCRIPT, "--root", self.root, cmd], capture_output=True, encoding="utf-8")
         return p.returncode, json.loads(p.stdout)
 
-    def read(self, rel):
-        with open(self.path(rel), encoding="utf-8") as f:
-            return f.read()
-
     def test_build_writes_every_host_and_check_catches_drift(self):
         self.assertEqual(self.hosts("build")[0], 0)
         self.assertEqual(self.hosts("check"), (0, {"stale": []}))
         for manifest in (".codex-plugin/plugin.json", ".cursor-plugin/plugin.json", "plugin.json"):
-            self.assertEqual(json.loads(self.read(manifest))["version"], "2.0.0", manifest)
+            self.assertEqual(self.read_json(manifest)["version"], "2.0.0", manifest)
         self.assertEqual(self.read("hosts/cursor/agents/reviewer.md"),
                          "---\nname: reviewer\ndescription: Reviews.\nmodel: inherit\nreadonly: true\n---\nReview it.\n")
         self.assertNotIn("readonly", self.read("hosts/cursor/agents/qa-tester.md"))  # it writes its report
@@ -55,10 +51,10 @@ class HostsTest(ProjectTestCase):
                          "---\nname: start\ndescription: Start a feature.\n---\n"
                          "Status: run `git status`\n\nRequest: <the user's request>\n")
         self.assertFalse(os.path.exists(self.path("hosts/skills/ralph-loop")))
-        codex = json.loads(self.read(".codex-plugin/plugin.json"))
+        codex = self.read_json(".codex-plugin/plugin.json")
         self.assertIn("./hosts/skills/", codex["skills"])
         self.assertNotEqual(codex["commands"], "./commands/")  # else Codex adds its own copies of some
-        self.assertEqual(json.loads(self.read("plugin.json"))["skills"], "./hosts/skills/")
+        self.assertEqual(self.read_json("plugin.json")["skills"], "./hosts/skills/")
 
     def test_stray_file_in_hosts_skills_is_ignored(self):
         # macOS writes .DS_Store into any folder Finder opens

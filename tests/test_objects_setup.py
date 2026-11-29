@@ -2,39 +2,56 @@
 import json
 import os
 import shutil
-import subprocess
-import sys
+import tempfile
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase
+from helpers import PLUGIN_ROOT, ProjectTestCase, git, rmtree, scaffold
 
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 TEMPLATE = os.path.join(PLUGIN_ROOT, "templates", "objects-template.md")
 FILE = "docs/sdlc/objects.md"
 
 
 class ObjectsSetupTest(ProjectTestCase):
-    def sc(self, *args, expect=0):
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], capture_output=True,
-                           encoding="utf-8", errors="replace", env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
-        self.assertNotIn("Traceback", p.stderr)
-        self.assertEqual(p.returncode, expect, p.stdout + p.stderr)
-        return json.loads(p.stdout)
+    """Also the fixture of test_objects_setup_review.py."""
 
-    def set_up_repo(self):
-        subprocess.run(["git", "init", "-q", self.root], check=True)
-        self.sc("init", "--kind", "brownfield", "--docs-dir", "docs/sdlc", "--host", "claude-code")
-        self.sc("step-done", "finalize", "--complete")
-        cfg = self.config()
-        cfg["commands"] = {"test": "npm test"}
-        self.write(".sdlc/config.json", json.dumps(cfg))
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._set_up = None  # a set-up repo, built once for the class (code health CH-14)
+
+    def sc(self, *args, expect=0):
+        """scaffold.py's JSON report on the project; it exits `expect` and never crashes."""
+        code, data, out = scaffold(self.root, *args, json=True)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(code, expect, out)
+        self.assertIsNotNone(data, out)
+        return data
+
+    def set_up_repo(self, **extra):
+        """A git repo set up by scaffold.py (brownfield, finalized), with a test command and `extra` config: the set-up
+        repo is built once per class and copied into the test's project (init and finalize write no absolute path)."""
+        cls = type(self)
+        if cls._set_up is None:
+            made = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-objects-setup-"))
+            cls._set_up = made
+            cls.addClassCleanup(rmtree, made)
+            git(made, "init", "-q")
+            for args in (["init", "--kind", "brownfield", "--docs-dir", "docs/sdlc", "--host", "claude-code"],
+                         ["step-done", "finalize", "--complete"]):
+                code, out = scaffold(made, *args)
+                self.assertEqual(code, 0, out)
+        shutil.copytree(cls._set_up, self.root, symlinks=True, dirs_exist_ok=True)
+        self.configure(**extra)
+
+    def configure(self, **extra):
+        """Merge a test command and `extra` into the project's config."""
+        self.write(".sdlc/config.json", json.dumps({**self.config(), "commands": {"test": "npm test"}, **extra}))
 
     def config(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     def git_add(self):
-        subprocess.run(["git", "-C", self.root, "add", "-A"], check=True)
+        self.git("add", "-A")
 
     def test_enable_turns_the_switch_on_and_keeps_the_config(self):
         self.set_up_repo()

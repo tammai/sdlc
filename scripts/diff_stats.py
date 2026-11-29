@@ -14,7 +14,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
@@ -186,12 +185,29 @@ def read_lines(root, path):
 
 # --- references ----------------------------------------------------------------------------
 
-def count_refs(root, name, def_path):
-    """Caller files (non-test, other than def_path), test files, and uses inside def_path itself."""
-    out = git(root, "grep", "-n", "-w", "--untracked", "-I", "-e", name, check=False) or ""
+def grep_words(root, names):
+    """{name: [`path:line:text` hits]} for each name, from one `git grep -w` for all of them (CH-12: a whole-repo grep
+    per new definition was hundreds of git processes on a big diff). A hit counts for each name it holds as a word."""
+    names = sorted(set(names))
+    found = {n: [] for n in names}
+    if not names:
+        return found
+    args = [a for n in names for a in ("-e", n)]
+    out = git(root, "grep", "-n", "-w", "--untracked", "-I", *args, check=False) or ""
+    for hit in out.splitlines():
+        text = hit.split(":", 2)[2] if hit.count(":") >= 2 else ""
+        for word in set(re.findall(r"[\w$]+", text)) & found.keys():
+            found[word].append(hit)
+    return found
+
+
+def count_refs(root, name, def_path, hits=None):
+    """Caller files (non-test, other than def_path), test files, and uses inside def_path itself. `hits`: the name's
+    grep_words hits, when the caller grepped every name at once."""
+    hits = grep_words(root, [name])[name] if hits is None else hits
     callers, tests, internal = set(), set(), 0
     defined = False
-    for hit in out.splitlines():
+    for hit in hits:
         path, _, rest = hit.partition(":")
         text = rest.partition(":")[2]
         pattern = EXPORT_PATTERNS.get(lang(path) or "", None)
@@ -207,12 +223,12 @@ def count_refs(root, name, def_path):
     return len(callers), len(tests), internal
 
 
-def implementations(root, name):
+def implementations(root, name, hits=None):
     # Word-grep in git, regex in Python: git's -E engine varies by platform (\s, \b unreliable on macOS)
-    out = git(root, "grep", "-n", "-w", "--untracked", "-I", "-e", name, check=False) or ""
+    hits = grep_words(root, [name])[name] if hits is None else hits
     uses = re.compile(rf"\b(implements|extends)\b[^{{]*\b{re.escape(name)}\b")
     declares = re.compile(rf"\b(interface|class)\s+{re.escape(name)}\b")
-    return sum(1 for hit in out.splitlines() if uses.search(hit) and not declares.search(hit))
+    return sum(1 for hit in hits if uses.search(hit) and not declares.search(hit))
 
 
 # --- dependencies -----------------------------------------------------------------------------
@@ -319,6 +335,7 @@ def collect(root, base, plans=()):
         new_set |= {prefix + n for n in new}
         changed_set |= {prefix + n for n in changed}
         deps += [dict(d, file=prefix + d["file"]) for d in repo_deps]
+        pending = []  # (kind, name, path) found in this repo; their references are grepped once, together
         for path, lines in sorted(added.items()):
             ext = os.path.splitext(path)[1]
             if ext not in SOURCE:
@@ -344,13 +361,19 @@ def collect(root, base, plans=()):
             for line in (l for l in lines if l is not None):
                 m = pattern.match(line) if pattern else None
                 if m and not (lang(path) == "py" and line[:1].isspace()):
-                    callers, tests, internal = count_refs(repo, m.group(1), path)
-                    exports.append({"name": m.group(1), "file": prefix + path, "caller_files": callers,
-                                    "test_files": tests, "internal_uses": internal})
+                    pending.append(("export", m.group(1), path))
                 im = INTERFACE.match(line) if lang(path) == "js" else None
                 if im:
-                    interfaces.append({"name": im.group(1), "file": prefix + path,
-                                       "implementations": implementations(repo, im.group(1))})
+                    pending.append(("interface", im.group(1), path))
+        hits = grep_words(repo, [name for _, name, _ in pending])
+        for kind, name, path in pending:
+            if kind == "export":
+                callers, tests, internal = count_refs(repo, name, path, hits[name])
+                exports.append({"name": name, "file": prefix + path, "caller_files": callers,
+                                "test_files": tests, "internal_uses": internal})
+            else:
+                interfaces.append({"name": name, "file": prefix + path,
+                                   "implementations": implementations(repo, name, hits[name])})
     new_files, changed_files = sorted(new_set), sorted(changed_set)
     src = [f for f in files if not f["test"]]
     code_total = sum(f["added_code"] for f in src)

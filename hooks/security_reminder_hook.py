@@ -16,9 +16,8 @@ The plugin has two layers:
 
 2. **Stop hook (final review)**: When Claude finishes, uses `git diff` against a
    baseline SHA (captured at UserPromptSubmit) to get only the code changed during the
-   session. Runs two Haiku analyses on the diff:
-   a) Concrete vulnerability scan with severity ratings
-   b) Areas-of-concern analysis identifying categories to investigate
+   session. Runs one model review of the diff: a concrete vulnerability scan with
+   severity ratings (the areas-of-concern pass was removed).
    Exits with code 2 to force Claude to continue and address findings.
 
 ## How the git baseline works

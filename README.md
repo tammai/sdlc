@@ -82,6 +82,11 @@ Run `/sdlc:start` with no argument in a new session to resume where you left off
 | `/sdlc:deploy` | Deploy a shipped feature, with your go-ahead |
 | `/sdlc:review-pr`, `/sdlc:code-review` | Review a local diff, or a GitHub PR |
 | `/sdlc:commit`, `/sdlc:commit-push-pr` | Commit, or commit, push and open a PR |
+| `/sdlc:prune` | Delete finished, merged features' working files and keep their record |
+| `/sdlc:context-diet` | Trim what Claude Code loads into every call here, after you approve |
+| `/sdlc:knowledge-audit` | Check CLAUDE.md, `.claude/rules` and `knowledge/` against the 3-tier budget and propose moves |
+| `/sdlc:revise-claude-md` | File this session's learnings into the right knowledge tier |
+| `/sdlc:clean-gone` | Delete local branches whose remote branch is gone, and their worktrees |
 | `/sdlc:eject` | Remove sdlc's files from the repo and keep your work |
 
 **Update:** update the plugin from `/plugin`, restart, then run `/sdlc:upgrade` in each repo.

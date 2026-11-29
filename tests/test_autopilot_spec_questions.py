@@ -4,6 +4,7 @@ import json
 import os
 import unittest
 
+from helpers import own_tests
 import test_autopilot
 from test_autopilot import BACKLOG
 
@@ -44,9 +45,7 @@ class SpecQuestionAutopilotTest(test_autopilot.AutopilotTest):
         self.assertTrue(os.path.exists(self.path(".sdlc/.work/spec-questions/resolved/login-SQ-0003.json")))
 
 
-def load_tests(loader, tests, pattern):
-    """Only the tests this file defines: the fixture class it extends runs in its own file."""
-    return unittest.TestSuite(SpecQuestionAutopilotTest(n) for n in loader.getTestCaseNames(SpecQuestionAutopilotTest) if n in vars(SpecQuestionAutopilotTest))
+load_tests = own_tests(SpecQuestionAutopilotTest)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, run_hook, ask_user_question
+from helpers import HOOKS, ask_user_question, own_tests, run_hook
 
 sys.path.insert(0, HOOKS)
 import test_verify
@@ -168,14 +168,7 @@ class UnguardedTest(GuardedChangesTest):
         self.assertEqual(code, 0, out)
 
 
-def load_tests(loader, tests, pattern):
-    """Only this file's tests: the fixture it extends runs in test_verify.py."""
-    suite = unittest.TestSuite()
-    for name in loader.getTestCaseNames(GuardedChangesTest):
-        if name.startswith("test_") and name in GuardedChangesTest.__dict__:
-            suite.addTest(GuardedChangesTest(name))
-    suite.addTest(UnguardedTest("test_without_the_guards_nothing_is_checked"))
-    return suite
+load_tests = own_tests(GuardedChangesTest, UnguardedTest)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ flowchart LR
 1. **Define** writes `backlog.md` in `.sdlc/state/<feature>/`: one row per part (`B1`, `B2`, …), each testable on its own, with its ACs, dependencies and size. The state file's `## Tasks` outlines each part.
 2. **Each part:** writes `plan-B<n>.md`, builds until `verify.py` passes, commits, and updates `## Handoff` so a fresh session can continue. There's **no review per part**, and parts run back to back without asking.
 3. **It stops** only for a backlog change that adds scope, or at a hard stop. To review every part yourself, say so: it records `Slice gates: plan, commit` (either or both).
-4. **Low context:** it stops at a part boundary with `B<n> done (<commit>). Next: B<m> <title>. Run /clear, then /sdlc:start.` To run a specific part once its dependencies are done, use `/sdlc:start B<n>`.
+4. **Low context:** it stops at a part boundary with `Build · B<n> <title> · done (<commit>) · next: B<m> <title>. Run /clear, then /sdlc:start.` To run a specific part once its dependencies are done, use `/sdlc:start B<n>`.
 5. **Feature close:** all parts land together, in one Review over the whole branch ([6](Everyday-work.md#6-choose-the-reviews-and-act-on-findings)), then Ship.
 
 ## 20. Run a backlog on autopilot

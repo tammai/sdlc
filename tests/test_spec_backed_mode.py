@@ -7,30 +7,23 @@ import subprocess
 import sys
 import unittest
 
-from helpers import PLUGIN_ROOT
+from helpers import PLUGIN_ROOT, own_tests, scaffold
 import test_doctor
 import test_verify
 
 STATE = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
-# Fails until `done` exists (the feature's code), or always passes once the test file says "weak"
-RUN = ("python3 -c \"import os, sys; sys.exit(0 if 'weak' in open('tests/t.py').read() "
-       "or os.path.exists('done') else 1)\"")
 
 
 class ModeVerifyTest(test_verify.VerifyTest):
     def red_then_built(self, header=""):
         self.spec("AC-001")
-        self.plan([("AC-001", "tests/t.py › ok", RUN)], tasks=["1. t `tests/t.py` `done`"])
+        self.plan([("AC-001", "tests/t.py › ok", self.RUN)], tasks=["1. t `tests/t.py` `done`"])
         if header:
             self.write(".sdlc/login/state.md", self.read_state().replace("Base:", header + "Base:", 1))
         self.write("tests/t.py", "assert answer == 42\n")
         code, out, _ = self.verify("red", "AC-001")
         self.assertEqual(code, 0, out)
         self.write("done", "")
-
-    def read_state(self):
-        with open(self.path(".sdlc/login/state.md"), encoding="utf-8") as f:
-            return f.read()
 
     def test_a_standalone_repo_has_no_test_lock(self):
         self.red_then_built()
@@ -64,10 +57,6 @@ class ModeVerifyTest(test_verify.VerifyTest):
         code, out, _ = self.verify("trace")
         self.assertEqual(code, 0, out)
 
-    def read(self, rel):
-        with open(self.path(rel), encoding="utf-8") as f:
-            return f.read()
-
     def test_a_spec_backed_repo_locks_its_tests(self):
         self.write("docs/specs/app/criteria.lock.json", "{}")  # tracked: the repo holds an rspec criteria lock
         self.git("add", "-A")
@@ -86,14 +75,12 @@ class ModeVerifyTest(test_verify.VerifyTest):
 
 class ModeDoctorTest(test_doctor.DoctorTest):
     def keys(self):
-        p = subprocess.run([sys.executable, test_doctor.SCAFFOLD, "--root", self.root, "add-config-keys"],
-                           capture_output=True, encoding="utf-8", errors="replace")
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        return json.loads(p.stdout)["added"]
+        code, data, out = scaffold(self.root, "add-config-keys", json=True)
+        self.assertEqual(code, 0, out)
+        return data["added"]
 
     def config(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     def test_a_standalone_repo_gets_no_new_keys_or_rows(self):
         self.setup_repo()
@@ -121,10 +108,7 @@ class ModeDoctorTest(test_doctor.DoctorTest):
         self.assertEqual(self.check("accept keys")["status"], "ok")
 
 
-def load_tests(loader, tests, pattern):
-    """Only the tests this file defines: the fixture classes it extends run in their own files."""
-    return unittest.TestSuite(cls(n) for cls in (ModeVerifyTest, ModeDoctorTest)
-                              for n in loader.getTestCaseNames(cls) if n in vars(cls))
+load_tests = own_tests(ModeVerifyTest, ModeDoctorTest)
 
 
 if __name__ == "__main__":

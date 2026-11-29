@@ -693,8 +693,15 @@ def cmd_guardrails(p, a):
     return out
 
 
+def claude_config_dir():
+    """Claude Code's user config folder: CLAUDE_CONFIG_DIR (stripped, `~` expanded, blank as unset, as the hooks read
+    it), else ~/.claude. The one resolver for the scripts (CH-10)."""
+    configured = (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip()
+    return os.path.expanduser(configured) if configured else os.path.join(os.path.expanduser("~"), ".claude")
+
+
 def skill_dirs(root):
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     dirs = [os.path.join(root, d) for d in (".claude", ".agents", ".cursor", ".agent")]
     return dirs + [config, os.path.join(os.path.expanduser("~"), ".agents")]
 
@@ -718,7 +725,7 @@ def skill_installed(root, name):
 def plugin_enabled(root, plugin_id):
     """Whether Claude Code loads the plugin in this repo: `enabledPlugins` in the user's settings, then the project's
     committed and local ones (each overrides the one before). Not listed anywhere means off."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     on = None
     for data in (read_json(os.path.join(config, "settings.json"), {}), read_fixed_json(root, SETTINGS, {}),
                  read_fixed_json(root, LOCAL_SETTINGS, {})):
@@ -1067,7 +1074,11 @@ def cmd_approval(p, a):
         p.config["approval"] = a.value
         p.save()
     gate = script_gate(p)
-    return {"approval": sdlc_scopes.approval_configured(gate), "effective": sdlc_scopes.approval(gate)}
+    out = {"approval": sdlc_scopes.approval_configured(gate), "effective": sdlc_scopes.approval(gate)}
+    if sdlc_scopes.advisory(gate):  # no flow runs, so no plan waits (state.py approval_policy)
+        out.update(effective="high-risk", enforced=False,
+                   note="advisory mode: no hook or script enforces plan approval here")
+    return out
 
 
 def cmd_checks(p, a):
@@ -1669,21 +1680,14 @@ fi"""
 def baselined_tests(p):
     """Whether the baseline (config's `baseline`, else .sdlc/baseline.md, as invariants.py reads it) lists a failing
     test: its Failing tests rows, not the template's 'none' row."""
-    path = effective_config(p.config).get("baseline") or ".sdlc/baseline.md"
+    path = sdlc_scopes.configured_baseline(p.root, effective_config(p.config))
     try:
-        if not isinstance(path, str) or not inside_repo(p.root, path) or git_internal(path, p.root):
+        if not inside_repo(p.root, path) or git_internal(path, p.root):
             return False
         with open(p.path(path), encoding="utf-8", errors="replace") as f:  # a person's file: maybe not UTF-8
-            text = f.read()
-    except OSError:
+            return bool(sdlc_scopes.baseline_tests(f.read()))
+    except (OSError, ValueError):
         return False
-    section = re.search(r"^## Failing tests\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    for line in (section.group(1) if section else "").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) >= 2 and not set(cells[0]) <= set("-: ") \
-                and cells[0] not in ("Package", "—", "-") and cells[1].lower() not in ("none", ""):
-            return True
-    return False
 
 
 def generate_ci(p, package=None):
@@ -1737,10 +1741,14 @@ def generate_ci(p, package=None):
         "permissions:", "  contents: read", "",
         "defaults:", "  run:", "    shell: bash  # Git Bash on Windows runners: same shell everywhere", "",
         "jobs:"]
+    # A baseline waiver reads the baseline as it was at an active feature's Base: (invariants.py), so the job needs
+    # the history; a shallow checkout would fail every waivable run closed (review r1 M2)
+    history = [pad + "  with:", pad + "    fetch-depth: 0"] if baselined_tests(p) else []
     for i, (job, runs, stacks, steps) in enumerate(jobs):
         lines += ([""] if i else []) + [
             f"  {job}:", "    strategy:", "      fail-fast: false", "      matrix:", f"        os: {json.dumps(runs)}",
-            "    runs-on: ${{ matrix.os }}", "    timeout-minutes: 30", "    steps:", pad + "- uses: actions/checkout@v7"]
+            "    runs-on: ${{ matrix.os }}", "    timeout-minutes: 30", "    steps:", pad + "- uses: actions/checkout@v7",
+            *history]
         for st in dict.fromkeys(stacks):
             if st in CI_SETUP:
                 lines += [pad + x.format(**values) for x in CI_SETUP[st]]
@@ -2035,7 +2043,7 @@ def cmd_allow(p, a):
 
 def installed_plugins():
     """Claude Code's install record on this machine: {plugin id: entries}."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     records = read_json(os.path.join(config, "plugins", "installed_plugins.json"), {})
     records = records.get("plugins", records) if isinstance(records, dict) else {}
     return records if isinstance(records, dict) else {}
@@ -2088,7 +2096,7 @@ def conflicts():
 def enabled_elsewhere(p):
     """Plugin ids turned on in the user's or the project's committed settings (what this repo's local file would
     otherwise inherit)."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     on = []
     for data in (read_json(os.path.join(config, "settings.json"), {}), read_fixed_json(p.root, SETTINGS, {})):
         plugins = data.get("enabledPlugins")

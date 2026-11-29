@@ -8,7 +8,7 @@ import shutil
 import unittest
 from unittest import mock
 
-from helpers import PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import PLUGIN_ROOT, ProjectTestCase, decision, run_hook
 
 ADAPTER = ["python3", os.path.join(PLUGIN_ROOT, "hosts", "hook.py")]
 
@@ -53,12 +53,8 @@ class CodexHookTest(ProjectTestCase):
                      "CLAUDE_PLUGIN_DATA": os.path.join(other, "data"), "CLAUDE_CONFIG_DIR": os.path.join(other, "cfg")}
         for tool, tin in (("Bash", {"command": "echo hi > specs/x.txt"}),
                           ("apply_patch", {"command": "*** Begin Patch\n*** Add File: specs/x.txt\n+hi\n*** End Patch\n"})):
-            code, out, raw, err = run_hook(ADAPTER + ["codex", "PreToolUse"],
-                                           {"hook_event_name": "PreToolUse", "cwd": self.root, "session_id": "s",
-                                            "tool_name": tool, "tool_input": tin, "tool_use_id": "c1"},
-                                           self.root, inherited)
-            self.assertEqual(code, 0, err)
-            self.assertEqual((out or {}).get("hookSpecificOutput", {}).get("permissionDecision"), "deny", (tool, raw))
+            self.assertEqual(decision(ADAPTER + ["codex", "PreToolUse"], tool, tin, self.root, env=inherited,
+                                      session_id="s", tool_use_id="c1"), "deny", tool)
 
     def test_a_patch_after_the_tests_keeps_stage_3_from_finishing(self):
         self.write(".sdlc/login/state.md", "# Feature: login\nStatus: active\nProcess: 3\nCurrent: Stage 3\n\n"

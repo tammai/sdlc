@@ -62,6 +62,6 @@ The constraints:
   - outside Claude Code, the policy rules always load, and only some of the hooks run (Codex and Cursor, for now);
   - Cursor and Antigravity are untested until someone runs the smoke test in them.
 - **Guards:**
-  - `hosts.py check` in CI;
+  - `hosts.py check` in CI (run by the test suite since 2026-11-29);
   - `agents --check` and the doctor check;
   - the Claude-only mapping table, which stops the build on a line no other agent can follow.

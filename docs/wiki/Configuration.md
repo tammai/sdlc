@@ -42,7 +42,8 @@ Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differ
 | `docs_dir` | Where sdlc documents live (default `docs/sdlc`; use `.sdlc` or another folder if `docs/` is a published site). Without it, a repo uses the old all-in-`.sdlc/` layout |
 | `contract.required` | Commands every package must list, `null` allowed (default: all five) |
 | `verify.order` | Order of verify steps (default lint, typecheck, build, storybook, test; a custom order must list `storybook` for `commands.storybook` to run) |
-| `baseline` | Baseline location (default `.sdlc/baseline.md`) |
+| `prd` | The product doc's in-repo path, when setup used an existing PRD as it is (default `<docs_dir>/prd.md`) |
+| `baseline` | Baseline location (default `.sdlc/baseline.md`; a blank or non-string value means the default, and doctor warns). Ship, the trust anchor and CI read the file as it was at the feature's `Base:` |
 | `min_plugin_version` | Teammates on an older plugin get a warning |
 
 Why it's designed this way: ADRs [0001](../adr/0001-project-setup-upgrade-eject.md), [0002](../adr/0002-record-the-repos-own-commands.md), [0005](../adr/0005-greenfield-monorepo-layout.md), [0006](../adr/0006-split-sdlc-docs-from-machinery.md), [0007](../adr/0007-multi-tool-adapters.md). `scaffold.py` reference: [runbook](../runbook.md#setup-upgrade-eject-internals).

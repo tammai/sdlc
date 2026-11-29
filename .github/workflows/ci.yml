@@ -20,9 +20,9 @@ jobs:
         with:
           python-version: "3.10"
       - run: git config --global user.email ci@example.com && git config --global user.name ci
+      # The suite also runs `hosts.py check` (test_code_health's test_host_copies_exist_and_are_current), the one
+      # guard against a stale Codex, Cursor or Antigravity file
       - run: python3 tests/run_parallel.py
-      # The Codex, Cursor and Antigravity files are built from the Claude Code sources; a stale one ships old behaviour
-      - run: python3 scripts/hosts.py check
 
   validate:
     runs-on: ubuntu-latest

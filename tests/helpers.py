@@ -58,6 +58,21 @@ class ProjectTestCase(unittest.TestCase):
             f.write(text)
         return full
 
+    def read(self, rel):
+        """The text of the project file at `rel`."""
+        with open(self.path(rel), encoding="utf-8") as f:
+            return f.read()
+
+    def read_json(self, rel):
+        """The project file at `rel`, parsed as JSON."""
+        return json.loads(self.read(rel))
+
+    def outside_dir(self, prefix="sdlc-outside-"):
+        """A fresh folder outside the project (its real path), removed when the test ends."""
+        made = os.path.realpath(tempfile.mkdtemp(prefix=prefix))
+        self.addCleanup(rmtree, made)
+        return made
+
     def git(self, *args, env=None):
         """git in the project, with a test identity; raises when it fails; its stdout, stripped."""
         return git(self.root, *args, env=env)
@@ -83,12 +98,23 @@ def git_out(cwd, *args):
                           errors="replace").stdout.strip()
 
 
-def scaffold(root, *args, env=None):
-    """(exit code, stdout + stderr) of scaffold.py on the project at `root`, with the plugin root set as Claude Code
-    sets it."""
+def scaffold(root, *args, env=None, json=False):
+    """(exit code, stdout + stderr) of scaffold.py on the project at `root`, run as Claude Code runs it: the plugin
+    root set, Claude Code's marker on, and no other agent's markers from the shell running the suite (they would
+    decide the host). `env` adds to or overrides that environment. With `json`, (exit code, stdout parsed as JSON
+    or None, stdout + stderr)."""
+    import json as _json
+    base = {k: v for k, v in os.environ.items() if not k.startswith(AGENT_MARKERS)}
     p = subprocess.run([sys.executable, SCAFFOLD, "--root", root, *args], capture_output=True, encoding="utf-8",
-                       errors="replace", env=dict(os.environ, CLAUDE_PLUGIN_ROOT=PLUGIN_ROOT, **(env or {})))
-    return p.returncode, p.stdout + p.stderr
+                       errors="replace", env={**base, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT, "CLAUDECODE": "1",
+                                              **(env or {})})
+    if not json:
+        return p.returncode, p.stdout + p.stderr
+    try:
+        data = _json.loads(p.stdout)
+    except ValueError:
+        data = None
+    return p.returncode, data, p.stdout + p.stderr
 
 
 def write_config(root, accept=True, **values):
@@ -127,14 +153,50 @@ def hook_cmd(name):
     return [sys.executable, os.path.join(HOOKS, name)]
 
 
-def ask_user_question(cwd, hook, pairs, header, options, use_id):
-    """One AskUserQuestion round trip as Claude Code makes it: user_answer.py records the questions (PreToolUse),
-    then `hook` reads the answers (PostToolUse). `pairs`: [(question, answer)], one entry per question."""
+def ask_user_question(cwd, hook, pairs, header, options, use_id, record=True):
+    """One AskUserQuestion round trip as Claude Code makes it: user_answer.py records the questions (PreToolUse;
+    skipped with `record` off, as when that hook never saw the call), then `hook` reads the answers (PostToolUse).
+    `pairs`: [(question, answer)], one entry per question."""
     qs = [{"question": q, "header": header, "options": [{"label": o} for o in options]} for q, _ in pairs]
     utf8 = {"PYTHONUTF8": "1"}
-    run_hook(hook_cmd("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": cwd, "tool_name": "AskUserQuestion",
-                                          "tool_use_id": use_id, "tool_input": {"questions": qs}}, cwd, utf8)
+    if record:
+        run_hook(hook_cmd("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": cwd,
+                                              "tool_name": "AskUserQuestion", "tool_use_id": use_id,
+                                              "tool_input": {"questions": qs}}, cwd, utf8)
     given = {q: a for q, a in pairs}
     run_hook(hook_cmd(hook), {"hook_event_name": "PostToolUse", "cwd": cwd, "tool_name": "AskUserQuestion",
                               "tool_use_id": use_id, "tool_input": {"questions": qs, "answers": given},
                               "tool_response": {"questions": qs, "answers": given}}, cwd, utf8)
+
+
+def decision(hook, tool, tool_input, root, cwd=None, agent=None, env=None, reason=False, **extra):
+    """A PreToolUse hook's permission decision ("deny", "allow", "ask" or None) on one tool call in the project at
+    `root`, as Claude Code sends it: `hook` is a hook file's name (run as hooks.json runs it) or a command line,
+    `cwd` the session's folder (the project by default), `agent` the calling subagent's type, `extra` more payload
+    keys. With `reason`, (decision, its reason or ""). Fails when the hook exits non-zero."""
+    payload = {"hook_event_name": "PreToolUse", "cwd": cwd or root, "tool_name": tool, "tool_input": tool_input,
+               **extra}
+    if agent:
+        payload["agent_type"] = agent
+    code, out, raw, err = run_hook(hook_cmd(hook) if isinstance(hook, str) else hook, payload, root, env)
+    if code != 0:
+        raise AssertionError(f"{hook} exited {code}: {raw}{err}")
+    hso = (out or {}).get("hookSpecificOutput", {})
+    got = hso.get("permissionDecision")
+    return (got, hso.get("permissionDecisionReason") or "") if reason else got
+
+
+def own_tests(*classes):
+    """A load_tests that runs only the tests each of `classes` defines itself (`load_tests = own_tests(A, B)`): a
+    class that extends another file's class for its fixture would otherwise run that file's tests again."""
+    def load_tests(loader, tests, pattern):
+        return unittest.TestSuite(cls(n) for cls in classes for n in loader.getTestCaseNames(cls) if n in vars(cls))
+    return load_tests
+
+
+def link(src, dst, directory=False):
+    """os.symlink, or skip the test where symlinks can't be made (Windows without the privilege)."""
+    try:
+        os.symlink(src, dst, target_is_directory=directory)
+    except (OSError, NotImplementedError) as e:
+        raise unittest.SkipTest(f"can't make a symlink here: {e}")

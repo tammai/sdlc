@@ -126,7 +126,7 @@ A departure without `decided_by` is invalid. Autopilot may propose, never decide
 
 ## C6 Finding format: `finding-v1`
 
-One JSON file per finding, written by bug-hunter (rebuild mode), sdlc spec questions (S10), and product-rebuild G6. (sdlc qa-tester and test-auditor were removed from 3.5.0, 2026-11-08.)
+One JSON file per finding, written by bug-hunter (rebuild mode), sdlc spec questions (S10), and product-rebuild G6. (sdlc's test-auditor was removed in 3.5.0, 2026-11-08; the qa-tester stays.)
 
 | Field | Values |
 |---|---|

@@ -15,7 +15,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import time
 
@@ -45,13 +44,18 @@ def days(text):
     return int(m.group(1))
 
 
-def candidate(root, ref, name, older_than):
-    """Return the files to delete for one feature, or the reason it doesn't qualify."""
-    loc = sdlc_layout.features(root)[name]
-    # On the main branch the feature may still be in the old layout (merged before the move)
-    on_ref = next((s for s in (loc["state"], f".sdlc/{name}/state.md")
-                   if git(root, "cat-file", "-e", f"{ref}:{s}") is not None), None)
-    state = git(root, "show", f"{ref}:{on_ref}") if on_ref else None
+def candidate(root, ref, name, older_than, located=None):
+    """Return the files to delete for one feature, or the reason it doesn't qualify. `located`: the features, listed
+    once by the caller (CH-12: each candidate re-globbed every feature)."""
+    loc = (located or sdlc_layout.features(root))[name]
+    # On the main branch the feature may still be in the old layout (merged before the move): one `git show` per
+    # spelling, the first that exists
+    on_ref, state = None, None
+    for spelling in dict.fromkeys((loc["state"], f".sdlc/{name}/state.md")):
+        state = git(root, "show", f"{ref}:{spelling}")
+        if state is not None:
+            on_ref = spelling
+            break
     if state is None:
         return {"feature": name, "skip": f"no state.md on {ref} (not merged)"}
     if not re.search(r"^Status:\s*done\b", state, re.M | re.I):
@@ -86,10 +90,6 @@ def candidate(root, ref, name, older_than):
     return {"feature": name, "age_days": age, "delete": here, "dir": where}
 
 
-def features(root):
-    return sorted(sdlc_layout.features(root))
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=".")
@@ -110,14 +110,16 @@ def main(argv=None):
     if ref is None:
         print(json.dumps({"error": f"no main branch found ({a.main or 'main, master'}); pass --main"}))
         return 1
+    located = sdlc_layout.features(root)  # listed once for every candidate
     if a.cmd == "list":
-        found = [candidate(root, ref, n, a.older_than) for n in features(root)]
+        found = [candidate(root, ref, n, a.older_than, located) for n in sorted(located)]
         print(json.dumps({"main": ref, "prune": [c for c in found if "delete" in c and c["delete"]],
                           "skipped": [c for c in found if "skip" in c]}, indent=2))
         return 0
     pruned, refused = [], []
     for name in a.feature:
-        c = candidate(root, ref, name, a.older_than) if name in features(root) else {"feature": name, "skip": "no such feature"}
+        c = candidate(root, ref, name, a.older_than, located) if name in located else {"feature": name,
+                                                                                      "skip": "no such feature"}
         if "skip" in c:
             refused.append(c)
             continue

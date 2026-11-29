@@ -3,12 +3,9 @@ import glob
 import json
 import os
 import re
-import sys
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase, run_hook
-
-SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
+from helpers import PLUGIN_ROOT, ProjectTestCase, scaffold
 TEMPLATES = os.path.join(PLUGIN_ROOT, "templates", "project")
 RULE_LINE_BUDGET = 30
 
@@ -23,8 +20,8 @@ class ProjectTemplatesTest(ProjectTestCase):
         self.sc("init", "--kind", "brownfield")
 
     def sc(self, *args):
-        code, out, raw, err = run_hook([sys.executable, SCRIPT, "--root", self.root, *args], "", self.root)
-        self.assertEqual(code, 0, raw + err)
+        code, out, raw = scaffold(self.root, *args, json=True)
+        self.assertEqual(code, 0, raw)
         return out
 
     def render(self, path):

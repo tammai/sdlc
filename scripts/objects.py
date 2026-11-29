@@ -20,7 +20,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -255,8 +254,8 @@ def feature_problems(root, feature, text):
         return [P.problem("objects_feature_missing", f"{feature}: no change file to check (is the name right, and is "
                           "the state file written? run the check after `state.py new`)", target=feature)]
     state = _read_text(root, where["state"]) or ""
-    m = re.search(r"^## Acceptance criteria\s*$(.*?)(?=^## |\Z)", change, re.M | re.S)
-    criteria = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S) if m else ""
+    import verify  # noqa: PLC0415  (sibling script: the one section reader)
+    criteria = re.sub(r"<!--.*?-->", "", verify.section(change, "Acceptance criteria") or "", flags=re.S)
     track = (re.search(r"^Track:[ \t]*([A-Za-z]+)", state, re.M) or [None, ""])[1]
     out = []
     for word, use in avoided(parse(text)[2])[0].items():

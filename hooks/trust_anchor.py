@@ -57,10 +57,40 @@ def stricter(name, before, after):
 
 def baseline_failures(text):
     """The failing tests the baseline lists, as `package | test` keys (swapping one for another still shows)."""
-    m = re.search(r"^##\s+Failing tests\s*$(.*?)(?=^##\s|\Z)", text or "", re.M | re.S)
-    rows = [l for l in (m.group(1) if m else "").splitlines() if l.startswith("|") and not l.startswith("|---")]
-    keys = [" | ".join(c.strip() for c in row.strip("|").split("|")[:2]) for row in rows[1:]]  # minus the header
-    return sorted(set(keys))
+    import sdlc_scopes  # noqa: PLC0415  (the one baseline reader)
+    return sorted({f"{pkg} | {test}" for pkg, test in sdlc_scopes.baseline_tests(text)})
+
+
+def printable(text):
+    """A notice as the user sees it: control, format and line-separator characters (ESC sequences, bidi overrides)
+    become `?`, whatever file the value came from (baseline rows, state fields, file names; round-2 review N6)."""
+    import unicodedata  # noqa: PLC0415
+    return "".join("?" if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c for c in text)
+
+
+def shown_path(path):
+    """A configured path as a notice may print it: one holding a control character is "another path", as Ship says."""
+    import sdlc_scopes  # noqa: PLC0415
+    return "another path" if sdlc_scopes.odd_name(path) else path
+
+
+def baseline_at(root, base):
+    """(path now, its text now, its text at `base` or None, path config named at `base`): the configured baseline
+    (sdlc_scopes.configured_baseline), read inside the repo only, never through a link."""
+    import sdlc_scopes  # noqa: PLC0415
+    try:
+        cfg = sdlc_scopes.read_repo_json(root, ".sdlc/config.json")
+    except (OSError, ValueError):
+        cfg = {}
+    path = sdlc_scopes.configured_baseline(root, cfg)
+    try:
+        then_cfg = json.loads(vf.git(root, "show", f"{base}:./.sdlc/config.json") or "{}")
+    except ValueError:
+        then_cfg = {}
+    then = sdlc_scopes.configured_baseline(root, then_cfg)
+    if sdlc_scopes.odd_name(path) or os.path.isabs(path) or path == ".." or path.startswith("../"):
+        return path, None, None, then  # out of the repo or unprintable: never read
+    return path, sdlc_scopes.read_repo_text(root, path), vf.git(root, "show", f"{base}:./{path}"), then
 
 
 def commands(text):
@@ -98,12 +128,14 @@ def check(root, name, text, anchor, shown):
             notices.append(f"{f}: {first} → {now}")
     base = vf.feature_base(root, name)
     if base:
-        at_base = vf.git(root, "show", f"{base}:./.sdlc/baseline.md")
-        now = baseline_failures(read(os.path.join(root, ".sdlc", "baseline.md")))
-        if at_base is not None:
+        where, text_now, at_base, then = baseline_at(root, base)
+        now = baseline_failures(text_now)
+        if then != where:
+            notices.append(f"config's `baseline` named {shown_path(then)} at Base: and names {shown_path(where)} now")
+        elif at_base is not None:
             added = sorted(set(now) - set(anchor.get("baseline_ok", baseline_failures(at_base))))
             if added:
-                notices.append(f"baseline.md lists failing tests it didn't at Base: {', '.join(added[:5])}")
+                notices.append(f"{shown_path(where)} lists failing tests it didn't at Base: {', '.join(added[:5])}")
         anchor["baseline_seen"] = now
         cmds_base = commands(vf.git(root, "show", f"{base}:./.sdlc/config.json"))
         import sdlc_scopes  # noqa: PLC0415  (a config linked out of the repo reads as absent, as verify reads it)
@@ -243,12 +275,7 @@ def config_notice(root, saved, replied):
     own = os.path.realpath(gate) == os.path.realpath(root)
     record = saved
     if not own:
-        try:
-            with sdlc_scopes.open_regular(sdlc_scopes._inside(gate, sdlc_scopes.ANCHOR)) as f:
-                record = json.load(f)
-        except (OSError, ValueError):
-            record = {}
-        record = record if isinstance(record, dict) else {}
+        record = sdlc_scopes.read_record(gate, sdlc_scopes.ANCHOR)
     damaged = None
     entry = record.get(sdlc_scopes.CONFIG_KEY)
     if not sdlc_scopes.valid_record(entry):
@@ -327,8 +354,7 @@ def main():
     corrupt = False
     import sdlc_scopes  # noqa: PLC0415
     try:
-        with sdlc_scopes.open_regular(sdlc_scopes._inside(root, STATE)) as f:  # never a FIFO (it would hang)
-            saved = json.load(f)
+        saved = sdlc_scopes.read_repo_json(root, STATE)  # never a FIFO (it would hang), never through a link
         corrupt = not isinstance(saved, dict) or not all(isinstance(v, dict) for v in saved.values())
     except FileNotFoundError:
         saved = {}
@@ -344,7 +370,8 @@ def main():
     for name, f in ({} if advisory else located).items():  # advisory: only the mode change is said
         text = read(os.path.join(root, f["state"])) or ""
         seen.add(name)
-        status = (field(text, "Status") or "").lower()
+        # the guards' one rule (sdlc_layout.is_active): `active - paused`, or a second Status line, is anchored too
+        status = "active" if sdlc_layout.is_active(text) else (field(text, "Status") or "").lower()
         was = saved.get(name, {})
         if status == "active" and (sdlc_layout.PROCESS_RE.search(text) or was.get("status") == "active"):
             features[name] = text  # a current feature, or one already anchored (so a changed Process: line shows)
@@ -378,6 +405,7 @@ def main():
             new += [f"{name}: {n}" for n in fresh]
         if corrupt:
             new.append("the trust anchor's own record (.sdlc/.work/trust-anchor.json) was damaged and was reset")
+        new, shown = [printable(n) for n in new], [printable(n) for n in shown]  # values come from agent-written files
         if shown and not new:
             print(json.dumps({"systemMessage": "Stricter process: " + "; ".join(shown) + "."}))
         if new:

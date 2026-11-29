@@ -1,0 +1,5 @@
+# B6 plan: tests
+
+- AC-016 (CH-8): ci.yml drops its `hosts.py check` step (the suite's test_host_copies_exist_and_are_current is the one guard, said in both places); the parallel-hooks test proves overlap with marker files, each script waiting (bounded) for the other's, with no clock bound.
+- AC-017 (CH-13): helpers gain `decision()`, `own_tests()`, `link()`, `ProjectTestCase.read`/`read_json`/`outside_dir`, `scaffold(json=, env=)` and `ask_user_question(record=)`; the private copies in about 40 test files use them; `RUN`/`read_state` live once on `test_verify.VerifyTest`; the invariants class that shared the name `TestLockTest` is `LockInCITest`.
+- AC-018 (CH-14, CH-15): set-up repos built once per class and copied (guardrails_render, objects_setup, ci_baseline, modes); the workbench template once per module; review-round files subclass their first-round fixtures; the two workbench pairs and the done-feature ownership tests merged with every assertion kept (1066 → 1069: +3 B6, +2 B7, −2 merges); the stepper's stubs are `answering`, `reviewRepo`, `ship`, `look` (94 expects kept).

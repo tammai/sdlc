@@ -7,7 +7,6 @@ Usage: python3 doctor.py [--root DIR] [--format json|md]
 Stdlib only, Python 3.9+.
 """
 import argparse
-import fnmatch
 import glob
 import json
 import os
@@ -156,7 +155,7 @@ def check_plugin(r):
 def glob_matches(pattern, files):
     """Whether a rule's glob matches any repo file (hooks/globmatch: a hostile glob can't stall doctor; one too big
     to judge counts as matching, so a rule is never called dead on a guess)."""
-    return not globmatch.judgeable(pattern) or any(globmatch.glob_match(pattern, f) for f in files)
+    return any(globmatch.glob_match(pattern, f) for f in files)
 
 
 def repo_files(root):
@@ -194,13 +193,6 @@ NOT_READ_FIX = "make it a plain, readable file in the repo"
 
 def join_fixes(*parts):
     return "; ".join(x for x in parts if x) or None
-
-
-def rule_paths(text):
-    m = re.match(r"^---\n(.*?)\n---", text, re.S)
-    if not m or "paths:" not in m.group(1):
-        return None
-    return [x.strip().strip("\"'") for x in re.findall(r"^\s*-\s*(.+)$", m.group(1).split("paths:", 1)[1], re.M)]
 
 
 def not_ignored(root, patterns):
@@ -393,10 +385,16 @@ def check_repo(r, root):
             r.add(g, "AGENTS.md", "fail", str(e), "fix the line, then python3 scripts/scaffold.py agents")
         cfg = scaffold.effective_config(p.config)
         if cfg.get("project", {}).get("kind") == "brownfield":
-            b = os.path.join(root, cfg.get("baseline", ".sdlc/baseline.md"))
-            r.add(g, "baseline", "ok" if os.path.exists(b) else "warn",
-                  "present" if os.path.exists(b) else "brownfield repo without a baseline: old failures will fail Review",
-                  None if os.path.exists(b) else f"rerun the baseline step of /sdlc:setup · {RUNBOOK} R16")
+            import sdlc_scopes  # noqa: PLC0415  (the one baseline reader: Ship, scaffold, the trust anchor, CI)
+            odd = sdlc_scopes.baseline_value_problem(cfg)
+            b = os.path.join(root, sdlc_scopes.configured_baseline(root, cfg))
+            if odd:
+                r.add(g, "baseline", "warn", odd, "set `baseline` in .sdlc/config.json to the file's path, or remove it")
+            else:
+                r.add(g, "baseline", "ok" if os.path.exists(b) else "warn",
+                      "present" if os.path.exists(b) else
+                      "brownfield repo without a baseline: old failures will fail Review",
+                      None if os.path.exists(b) else f"rerun the baseline step of /sdlc:setup · {RUNBOOK} R16")
 
     if status["setup"] == "complete" and sdlc_layout.docs_dir(root) is None:
         r.add(g, "layout", "warn", "sdlc documents are still in .sdlc/ (the layout before 1.7.0)",
@@ -506,7 +504,7 @@ def check_repo(r, root):
         if why:
             linked.append(why)
             continue
-        paths = rule_paths(text)
+        paths = scaffold.rule_scope(text)  # the one `paths:` reader (CRLF handled)
         if paths and not any(glob_matches(x, files) for x in paths):
             dead.append(os.path.basename(path))
     if os.path.isdir(os.path.join(root, ".claude", "rules")):
