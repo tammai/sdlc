@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, run_hook
+from helpers import HOOKS, run_hook, ask_user_question
 
 sys.path.insert(0, HOOKS)
 import test_verify
@@ -53,17 +53,8 @@ class GuardedChangesTest(test_verify.VerifyTest):
 
     def answer(self, label, question, use_id, *more):
         """One AskUserQuestion call: (question, answer) pairs, the first given as label and question."""
-        pairs = [(question, label)] + list(more)
-        qs = [{"question": q, "header": "Allow change", "options": [{"label": "Allow"}, {"label": "Undo it"}]}
-              for q, _ in pairs]
-        run_hook(HOOK("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": self.root,
-                                          "tool_name": "AskUserQuestion", "tool_use_id": use_id,
-                                          "tool_input": {"questions": qs}}, self.root, UTF8)
-        given = {q: a for q, a in pairs}
-        run_hook(HOOK("guarded_changes.py"), {"hook_event_name": "PostToolUse", "cwd": self.root,
-                                              "tool_name": "AskUserQuestion", "tool_use_id": use_id,
-                                              "tool_input": {"questions": qs, "answers": given},
-                                              "tool_response": {"questions": qs, "answers": given}}, self.root, UTF8)
+        ask_user_question(self.root, "guarded_changes.py", [(question, label)] + list(more), "Allow change",
+                          ["Allow", "Undo it"], use_id)
 
     # AC-001
     def test_a_new_dependency_fails_verify_and_a_version_bump_does_not(self):

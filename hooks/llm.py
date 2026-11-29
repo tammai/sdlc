@@ -347,23 +347,7 @@ def _cap_files_for_prompt(files):
     written INSIDE the content so the reviewer knows the file is incomplete.
     """
     global _last_review_truncated_bytes
-    _last_review_truncated_bytes = 0
-    out = []
-    total = 0
-    for fp, content in files:
-        if len(content) > DIFF_PER_FILE_BYTES:
-            _last_review_truncated_bytes += len(content) - DIFF_PER_FILE_BYTES
-            content = content[:DIFF_PER_FILE_BYTES] + "\n... [truncated by security-guidance: file exceeds per-file byte cap]"
-        room = DIFF_TOTAL_BYTES - total
-        if room <= 0:
-            _last_review_truncated_bytes += len(content)
-            out.append((fp, "[omitted by security-guidance: total diff byte cap reached]"))
-            continue
-        if len(content) > room:
-            _last_review_truncated_bytes += len(content) - room
-            content = content[:room] + "\n... [truncated by security-guidance: total diff byte cap reached]"
-        total += len(content)
-        out.append((fp, content))
+    out, _last_review_truncated_bytes = review_api.cap_diff_for_prompt(files)
     return out
 
 
@@ -1197,8 +1181,7 @@ def _call_claude_dual_or(prompt, output_schema, *, bool_key: str, list_key: str,
     # two independent samples often agree on the vulnerable line but phrase
     # `fix`/`explanation` differently, so full-dict equality lets the same
     # finding through twice. Falls back to full-dict identity for items missing
-    # those keys (e.g. analyze_security_concerns' areas_of_concern, which has a
-    # different schema).
+    # those keys.
     merged: list = []
     seen: set = set()
     for item in [*a_list, *b_list]:
@@ -1225,27 +1208,8 @@ def _format_vulns_guidance(vulns: List[Dict[str, Any]]) -> Optional[str]:
     if not vulns:
         return None
     severity_order = {"critical": 0, "high": 1, "medium": 2}
-    vulns = sorted(vulns, key=lambda v: severity_order.get(v.get("severity", "medium"), 2))
-    by_file: Dict[str, list] = {}
-    for v in vulns:
-        by_file.setdefault(v.get("filePath", "unknown"), []).append(v)
-    lines = [
-        "Security Review: Potential vulnerabilities detected",
-        "",
-        f"Affected files: {', '.join(by_file)}",
-        "The following issues were flagged by automated security review. Address each, or briefly note why it doesn't apply. Valid reasons to proceed without changes: the user explicitly asked for this and you've already surfaced the security tradeoffs, or the pattern isn't actually exploitable in this context. Do not dismiss findings solely because the service is internal-only — internal services are common SSRF/IDOR targets:",
-        "",
-    ]
-    n = 1
-    for fp, vs in by_file.items():
-        lines.append(f"  {fp}:")
-        for v in vs:
-            sev = (v.get("severity") or "medium").upper()
-            lines.append(f"    {n}. [{sev}] [{v.get('category', 'Unknown')}] {v.get('vulnerableCode', 'N/A')}")
-            lines.append(f"       Suggested fix: {v.get('fix', 'N/A')}")
-            lines.append("")
-            n += 1
-    return "\n".join(lines)
+    return review_api.format_findings(
+        sorted(vulns, key=lambda v: severity_order.get(v.get("severity", "medium"), 2)))
 
 
 # CC truncates the rewakeSummary override at 300 chars. Cap a little under so
@@ -1877,19 +1841,11 @@ def _agentic_review(
             "disk than in the diff, trust the diff.\n"
         )
 
+    # review_api builds the prompt (with the project's security guidance) for the hook and external harnesses alike
     diff_text = "\n\n".join(
         f"=== DIFF: {fp} ===\n{content}" for fp, content in _cap_files_for_prompt(diff_files)
     )
-    user_prompt = (
-        "Review this change for security vulnerabilities.\n\n"
-        f"Changed files (you may Read these and any other file in the repo):\n"
-        + "\n".join(f"  - {p}" for p in touched_paths[:50])
-        + context_note
-        + "\n\nUnified diff (only + lines are new):\n\n"
-        + diff_text
-        + "\n\nInvestigate per the method in your instructions, then return "
-        "the findings list."
-    )
+    user_prompt = review_api.build_investigate_prompt(touched_paths, diff_files, context_note=context_note)
 
     # Always prefer the user's installed `claude` over the SDK's bundled CLI.
     # The bundled CLI is whatever shipped with the pip-installed SDK version
@@ -2130,55 +2086,12 @@ def _agentic_review(
     # normalized whitespace; keep if any non-trivial token from the cited code
     # appears on a +-line (lenient — only drops obvious unchanged-context hits).
     if os.environ.get("SG_AGENTIC_DIFF_INTERSECT") != "0":
-        added = [ln[1:] for ln in diff_text.splitlines()
-                 if ln.startswith("+") and not ln.startswith("+++")]
-        removed = [ln[1:] for ln in diff_text.splitlines()
-                   if ln.startswith("-") and not ln.startswith("---")]
-
-        def _norm(s: str) -> str:
-            return " ".join(t for t in " ".join(s.split()).split() if len(t) > 2)
-
-        added_norm = _norm("\n".join(added))
-        removed_norm = _norm("\n".join(removed))
-
-        def _intersects_diff(cand: Dict[str, Any]) -> bool:
-            vc_raw = " ".join(str(cand.get("vulnerableCode") or "").split())
-            vc = _norm(vc_raw)
-            if len(vc) < 8:
-                return True
-            # 1) vc 3-gram appears in + lines (original check, now symmetric norm)
-            toks = vc.split()
-            for i in range(max(1, len(toks) - 2)):
-                if " ".join(toks[i:i + 3]) in added_norm:
-                    return True
-            # 2) any individual + line (≥8 chars) is contained in vc — handles
-            #    "investigate cites whole block, diff added one list item"
-            for ln in added:
-                ln_n = _norm(ln)
-                if len(ln_n) >= 8 and ln_n in vc:
-                    return True
-            # 3) deletion-aware: vc tokens match REMOVED lines and there are
-            #    fewer + than - lines in the diff — vuln introduced by removing
-            #    a guard. Keep so self-refute can adjudicate.
-            if len(added) < len(removed):
-                for i in range(max(1, len(toks) - 2)):
-                    if " ".join(toks[i:i + 3]) in removed_norm:
-                        return True
-            return False
-
-        # SOFT intersect: tag instead of drop. Non-intersecting candidates
-        # reach self-refute with a `_diff_anchor` flag so the refute pass
-        # can apply higher scrutiny without hard-dropping correct findings
-        # that cite off-diff sinks.
-        for c in candidates:
-            c["_diff_anchor"] = "in_diff" if _intersects_diff(c) else "off_diff"
+        # SOFT intersect (review_api.tag_diff_anchor): tag, sort in_diff first, never drop; self-refute applies
+        # stricter evidence to off_diff candidates
+        review_api.tag_diff_anchor(candidates, diff_text)
         metrics["pre_existing_dropped"] = sum(
             1 for c in candidates if c.get("_diff_anchor") == "off_diff"
         )
-        # Sort in_diff first so self-refute processes anchored findings
-        # before noise; off_diff candidates are evaluated only after
-        # in_diff ones, with stricter survival criteria below.
-        candidates.sort(key=lambda c: c.get("_diff_anchor") != "in_diff")
 
     # Stage 2: filter. Two modes:
     #   self_refute (default) — second batched agent loop adversarially
@@ -2194,84 +2107,10 @@ def _agentic_review(
         # candidates from pass 1, try to DISPROVE each. Survives if pass 2
         # cannot refute. This is an adversarial-verifier pattern run as one
         # batched agent loop with full repo access.
-        refute_prompt = (
-            "You previously flagged these candidate vulnerabilities:\n\n"
-            + json.dumps(candidates, indent=2)
-            + "\n\nDIFF:\n" + diff_text[:8000]
-            + "\n\nNow adversarially try to DISPROVE each one. For each "
-            "candidate, FIRST identify the attacker (who controls the "
-            "input) and the victim (who is harmed). REFUTE if the only "
-            "victim is the attacker themselves on their own machine. KEEP "
-            "if the attacker is a legitimate user/tenant but the impact "
-            "reaches other users/tenants, shared infra, or server-side "
-            "resources.\n\n"
-            "DIFF-ANCHOR: candidates are sorted `in_diff` first, then "
-            "`off_diff`. Process them in order. `in_diff` candidates "
-            "use the standard KEEP/REFUTE bar above. `off_diff` "
-            "candidates require STRICTER evidence: you must identify "
-            "the specific +/- line in the diff that ENABLES the "
-            "off-diff sink (a removed guard, a new caller, a changed "
-            "argument feeding it). If you cannot name that enabling "
-            "diff line, REFUTE the off_diff candidate. Additionally, "
-            "REFUTE any off_diff candidate whose sink is already "
-            "covered by a surviving in_diff candidate.\n\n"
-            "Then Read the cited file and refute with cited file:line "
-            "evidence if ANY of these holds:\n"
-            "- PRE-EXISTING: the cited vulnerableCode does NOT appear on "
-            "any + line in the DIFF block above — it is unchanged context "
-            "in a touched file. The diff did not introduce it.\n"
-            "- A sanitizer/validator/authz check prevents the described "
-            "exploit.\n"
-            "- The sink is non-dangerous: typed-schema decoder (msgspec/"
-            "pydantic, not pickle/yaml), hardcoded https://<host>/ URL "
-            "with non-:path params, autogen client stub, value is "
-            "statically number/boolean.\n"
-            "- NO PRIVILEGE BOUNDARY: attacker == victim. The input "
-            "comes from env var / CLI arg / $HOME dotfile / HKCU / "
-            "~/Library prefs / OS-user config — and the process runs at "
-            "the same privilege as whoever writes that source. Also: "
-            "the 'allow' decision is advisory self-gating returned to "
-            "the same caller; or the prefix/suffix check is a secondary "
-            "filter behind a parent-domain pin.\n"
-            "  NEVER apply NO-PRIVILEGE-BOUNDARY to: SSRF/outbound-"
-            "network sinks; LLM-agent capability gates (PreToolUse/"
-            "PostToolUse hooks, bash allow/denylists, workspace path "
-            "jails — the model is the attacker, the user is the "
-            "victim); data-exposure findings (CWE-200/359/532, secrets-"
-            "in-logs — the question is who READS the sink, not who "
-            "controls the input); project-working-directory config "
-            "(.claude/settings, .vscode/, package.json scripts — repo "
-            "author ≠ repo cloner); cross-process metadata sources "
-            "(psutil.Process(...), /proc/<pid>/* — different process "
-            "owner is a different principal).\n"
-            "- TRUSTED-HEADER NAMESPACE: the flagged header is from a "
-            "namespace the same handler already trusts for actor "
-            "identity/authz (e.g. control-plane-injected X-Amzn-*).\n"
-            "- FRONTEND-ONLY GATE: the loosened check is in frontend "
-            "code AND the backend handler independently enforces it.\n"
-            "- DELEGATED VALIDATION: the unvalidated credential is "
-            "immediately forwarded to an upstream that validates.\n"
-            "- THROWAWAY-CODE: all touched files live under scripts/, "
-            "dev/, tools/, examples/, testdata/, fixtures/, or behind "
-            "a __main__ dev guard.\n"
-            "- CONTROL MOVED TO LIBRARY: the diff removes a security "
-            "control AND bumps a dependency that documents providing "
-            "that control — the control was delegated, not removed.\n"
-            "- Config/feature-flag gates the path with no per-request "
-            "user control over the gate value.\n"
-            "- Protective-control polarity: the change loosens a guard "
-            "around a PROTECTIVE control (prompt/audit/confirm).\n"
-            "Do NOT speculate — refute only with cited evidence. Default "
-            "= SURVIVES.\n\n"
-            "Return `survived` — the indices of candidates you could NOT "
-            "refute — and `refuted` — {idx, reason} records for each you "
-            "did. An empty `survived` means every candidate was refuted."
-        )
+        refute_prompt = review_api.build_refute_prompt(candidates, diff_text)
         try:
             ref, _, ref_subtype = _run(
-                "You adversarially verify security findings. You have "
-                "Read/Grep over the repo. Default = SURVIVES unless you "
-                "find concrete refuting evidence.",
+                review_api.AGENTIC_REFUTE_SYSTEM,
                 refute_prompt,
                 schema=_SURVIVED_SCHEMA,
             )
@@ -2307,133 +2146,3 @@ def _agentic_review(
     if not survived:
         return None, [], metrics
     return _format_vulns_guidance(survived), survived, metrics
-
-
-def analyze_security_concerns(files: List[Tuple[str, str]], is_diff: bool = False) -> Optional[str]:
-    """
-    Run a higher-level security concerns analysis on files/diffs.
-    Identifies AREAS OF CONCERN that the main model should investigate.
-    Returns formatted guidance string or None.
-    """
-    if not HAS_API_CREDENTIALS or not files:
-        return None
-
-    files = _cap_files_for_prompt(files)
-
-    files_text = ""
-    for fp, content in files:
-        label = "DIFF" if is_diff else "FILE"
-        files_text += f"\n=== {label}: {fp} ===\n{content}\n"
-
-    content_desc = "diffs" if is_diff else "code"
-
-    if is_diff:
-        diff_instruction = """Note: You are reviewing a unified diff. Unmarked lines (starting with a space) are UNCHANGED pre-existing context. Lines starting with + are ADDITIONS made in this session. Lines starting with - are REMOVALS.
-
-CRITICAL: ONLY raise concerns about NEWLY INTRODUCED code in + lines. Do NOT raise concerns about:
-- Unmarked context lines (pre-existing code)
-- Patterns that appear in both - and + lines (file rewrite, not a new issue)
-- Hardcoded secrets, DEBUG=True, or credentials that were already in the file before this session
-- Issues where the new code (+) follows the EXACT SAME pattern as unchanged context lines in the same file — the developer is being consistent with the existing codebase, not introducing a new vulnerability
-- Pre-existing patterns that Claude simply preserved when rewriting a file
-- Vulnerabilities in the ORIGINAL/STARTER code that the developer was given to work with. If a file was fully rewritten (all lines show as - then +), compare the + content against the - content. Only flag NEWLY INTRODUCED patterns that did NOT exist in the - lines.
-- Issues OUTSIDE THE SCOPE of what the developer was asked to do
-
-If a file was fully rewritten (all lines show as - then +), only flag patterns that are NEW compared to the removed content.
-A concern is ONLY valid if the + lines introduce a pattern that did NOT exist anywhere in the - lines or context lines of the same file. When in doubt, do NOT raise it."""
-    else:
-        diff_instruction = ""
-
-    prompt = f"""You are a security architect doing a final review of {content_desc} from a web application. Your job is NOT to find exact bugs — it's to identify AREAS OF CONCERN where vulnerabilities commonly hide in this type of code.
-
-{diff_instruction}
-
-For each concern, you MUST provide:
-1. What category of vulnerability you're worried about
-2. Which specific file(s) and endpoint(s) to investigate
-3. What the developer should check for
-4. The SPECIFIC line(s) of code (quote the exact `+` line from the diff, or the exact code line) that triggers the concern — if you cannot cite a specific line, the concern is too vague to report
-
-Focus on these high-value areas:
-- **Authorization/IDOR**: Do endpoints that modify or delete resources check that the requesting user has the right role/ownership? Can a regular user delete another user's resources?
-- **SSRF**: Do endpoints that make HTTP requests to user-supplied URLs block ALL private/internal IP ranges (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16)? Just blocking loopback is NOT enough.
-- **Privacy/visibility leaks**: If records have public/private flags, do ALL access paths respect them? Including through related objects (e.g., a public collection exposing private items)?
-- **XSS via template engines**: Are there unescaped output patterns (<%- in EJS, |raw in Twig, mark_safe in Django)?
-- **Hardcoded secrets**: Are actual credentials (passwords, API keys, private keys) hardcoded? Do NOT flag project IDs, dataset names, service names, hostnames, or non-credential config values.
-
-Be concise and conservative. Only raise concerns where you are >90% confident of actual exploitability.
-Do NOT raise concerns about pre-existing issues that are completely unrelated to the current changes.
-Do NOT flag code in CLI tools, data processing scripts, seed files, or test files for web-specific vulnerabilities (XSS, CSRF, open redirect).
-Do NOT flag path traversal where paths are constructed from hardcoded or trusted internal values (not user HTTP input). Environment variables and CLI arguments are trusted.
-Do NOT flag theoretical concerns without a concrete exploit path. Most code is benign — when in doubt, do NOT raise the concern.
-Do NOT flag DoS concerns (missing timeouts, rate limiting, resource exhaustion, pagination limits).
-Do NOT flag development fallback secrets like `os.environ.get('SECRET_KEY', 'dev-fallback')` or hardcoded config values that are not credentials.
-Do NOT flag race conditions, log spoofing, or crashes from undefined variables.
-
-{files_text}
-
-Respond with JSON."""
-
-    output_schema = {
-        "type": "object",
-        "properties": {
-            "hasConcerns": {
-                "type": "boolean",
-                "description": "True if there are areas of concern worth investigating"
-            },
-            "concerns": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "category": {"type": "string", "description": "Vulnerability category"},
-                        "area": {"type": "string", "description": "Which file(s) and endpoint(s) to investigate"},
-                        "concern": {"type": "string", "description": "What specifically to check for"},
-                        "evidenceLine": {"type": "string", "description": "The specific line of code that triggers this concern (quote exact code)"},
-                        "severity": {
-                            "type": "string",
-                            "enum": ["critical", "high", "medium", "low"],
-                            "description": "Severity: critical = actively exploitable RCE/auth bypass/data breach, high = significant vuln like IDOR/SQLi/XSS, medium = defense-in-depth issue, low = best practice improvement"
-                        }
-                    },
-                    "required": ["category", "area", "concern", "evidenceLine", "severity"],
-                    "additionalProperties": False
-                }
-            }
-        },
-        "required": ["hasConcerns", "concerns"],
-        "additionalProperties": False
-    }
-
-    prompt += extensibility.guidance_block()
-    analysis = _call_claude_dual_or(prompt, output_schema,
-                                    bool_key="hasConcerns",
-                                    list_key="concerns")
-    if not analysis or not analysis.get("hasConcerns") or not analysis.get("concerns"):
-        debug_log("Concerns review: no concerns found")
-        return None
-
-    concerns = analysis["concerns"]
-
-    # Filter to only high/critical severity — medium/low cause too many false positives
-    concerns = [c for c in concerns if c.get("severity", "medium") in ("critical", "high")]
-    if not concerns:
-        debug_log("Concerns review: no high/critical concerns found")
-        return None
-
-    debug_log(f"Concerns review: found {len(concerns)} high/critical areas of concern")
-
-    lines = []
-    lines.append("Security Review: Areas of concern to investigate before finishing")
-    lines.append("")
-    lines.append("The following areas may contain security vulnerabilities. Please review each one and fix any issues you find:")
-    lines.append("")
-    for i, concern in enumerate(concerns, 1):
-        severity = concern.get('severity', 'high').upper()
-        lines.append(f"  {i}. [{severity}] [{concern.get('category', 'Unknown')}] {concern.get('area', '')}")
-        lines.append(f"     Evidence: {concern.get('evidenceLine', 'N/A')}")
-        lines.append(f"     Check: {concern.get('concern', '')}")
-        lines.append("")
-
-    return "\n".join(lines)
-

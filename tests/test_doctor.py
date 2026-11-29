@@ -26,11 +26,21 @@ class DoctorTest(ProjectTestCase):
     def check(self, name, group="repo"):
         return self.doctor()[0].get((group, name))
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._set_up = {}  # kind -> a set-up repo, built once for the class (code health CH-22)
+        cls.addClassCleanup(lambda: [shutil.rmtree(d, ignore_errors=True) for d in cls._set_up.values()])
+
     def setup_repo(self, kind="greenfield"):
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "init", "--kind", kind, "--host", "claude-code"],
-                       check=True, capture_output=True)
-        subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "step-done", "finalize", "--complete"],
-                       check=True, capture_output=True)
+        # init and finalize write no absolute path (checked), so one set-up repo per kind is copied into each test's
+        # project: about 30 scaffold runs fewer per suite
+        made = type(self)._set_up.get(kind)
+        if made is None:
+            made = type(self)._set_up[kind] = tempfile.mkdtemp(prefix="sdlc-doctor-setup-")
+            for args in (["init", "--kind", kind, "--host", "claude-code"], ["step-done", "finalize", "--complete"]):
+                subprocess.run([sys.executable, SCAFFOLD, "--root", made, *args], check=True, capture_output=True)
+        shutil.copytree(made, self.root, symlinks=True, dirs_exist_ok=True)
         self.configure(commands=COMMANDS)
         self.write(".gitignore", ".sdlc/.work/\n.sdlc/state/*.json\n.sdlc/state/*.events.jsonl\n.sdlc/state/*.commands/\n")
 

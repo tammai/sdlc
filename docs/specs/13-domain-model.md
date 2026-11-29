@@ -1,6 +1,6 @@
 # Spec 13: The domain model (`objects.md`)
 
-An opt-in file that says what a product's things are, what they're called, which states they move through and which rules they obey, so every change reads the same names and a rule stated once is checked in every later review. Signed off 2026-11-17 (decisions D1–D8 below); built in parts, B1 and B2 first.
+An opt-in file that says what a product's things are, what they're called, which states they move through and which rules they obey, so every change reads the same names and a rule stated once is checked in every later review. Signed off 2026-11-17 (decisions D1–D8 below); built in parts: B1 and B2, then B3 and B4 once the measurement passed.
 
 **Entry points:** `"objects"` in `.sdlc/config.json` · `/sdlc:setup objects` · `python3 scripts/scaffold.py objects [--enable]` · `python3 scripts/objects.py check [FEATURE]` · **Source:** `scripts/objects.py`, `scripts/brief.py`, `scripts/doctor.py`, `scripts/scaffold.py` (`objects`), `templates/objects-template.md`, `skills/setting-up-projects/references/objects.md`, `skills/orchestrator/references/ui-work.md`, `agents/ui-reviewer.md`, `skills/orchestrator/references/flow.md`, `skills/orchestrator/references/review-brief.md`, `skills/managing-knowledge/SKILL.md` · **Decision:** [ADR 0028](../adr/0028-domain-model-objects-md.md)
 
@@ -115,7 +115,7 @@ A five-change sequence on one product touching the same three or four objects, w
 | Questions | Same count (one each at changes 2 and 4): on asked D2's owner question for Payment and Credit, off asked plan approvals |
 | Hidden tests | All 14 pass in both arms |
 
-All four pass, on one run: step ratios spread from 0.49 to 1.23, and on sized changes 1 and 3 S where off chose M. Whether B3 and B4 go ahead is the owner's call.
+All four pass, on one run: step ratios spread from 0.49 to 1.23, and on sized changes 1 and 3 S where off chose M. B3 and B4 went ahead (see Known gaps).
 
 ## Known gaps
 

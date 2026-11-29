@@ -50,7 +50,7 @@ PLUGIN_VERIFY = re.compile(r"""^python3?(?:\.exe)?[ \t]+(?:"([^"]+)"|([^ \t"]+))
 
 
 def in_prove(root):
-    return any(re.search(rf"^Current:\s*Stage\s*{sdlc_layout.REVIEW}\b", text, re.M | re.I) for _, text in sdlc_layout.active(root))
+    return any(sdlc_layout.active_at(root, sdlc_layout.REVIEW))
 
 
 def project_commands(root):

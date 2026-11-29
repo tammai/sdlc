@@ -25,6 +25,7 @@ against the repo a call's path is in (sdlc_layout.target_repo). For roles, Bash 
 for git, tests and running the software, so that part of each role is still instructions. Any error: no output.
 """
 import fnmatch
+import functools
 import json
 import os
 import re
@@ -355,8 +356,29 @@ def lex(command, dialect="sh"):
     substitution (`$( )`, backticks, `<( )`; PowerShell's `$( )`), comes inline between ("(", None) and (")", None),
     so a `cd` inside it ends with it; the substitution leaves SUB in its command's text. Comments, `\\`-newline
     continuations and here-doc bodies are never commands; `case` patterns' `)` close nothing."""
+    # a workbench checks one command once per guarded repo and both backslash readings: lex it once
+    return [(part, list(t) if isinstance(t, tuple) else t) for part, t in _lex_cached(command, dialect)]
+
+
+@functools.lru_cache(maxsize=64)
+def _lex_cached(command, dialect):
     events, _ = _lex(command, 0, None, dialect, 0)
-    return events
+    return tuple((part, tuple(t) if isinstance(t, list) else t) for part, t in events)
+
+
+WORD_STOPS = " \t\n;|&<>()"  # what ends a bare shell word
+
+
+def word_end(s, k, escape=False):
+    """Where the shell word starting at s[k] ends: quoted and bare runs joined, up to a WORD_STOPS character;
+    `escape` steps over a backslash and the character after it (a redirect target's `\ `)."""
+    while k < len(s) and s[k] not in WORD_STOPS:
+        if s[k] in "\"'":
+            end = s.find(s[k], k + 1)
+            k = len(s) if end < 0 else end + 1
+        else:
+            k += 2 if escape and s[k] == "\\" else 1
+    return k
 
 
 def _lex(s, i, stop, dialect, nest):
@@ -540,13 +562,7 @@ def _lex(s, i, stop, dialect, nest):
             j = i + 3
             while j < len(s) and s[j] in " \t":
                 j += 1
-            k = j
-            while k < len(s) and s[k] not in " \t\n;|&<>()":
-                if s[k] in "\"'":
-                    end = s.find(s[k], k + 1)
-                    k = len(s) if end < 0 else end + 1
-                else:
-                    k += 1
+            k = word_end(s, j)
             word = s[j:k]
             strings.append(word[1:-1] if len(word) > 1 and word[0] == word[-1] and word[0] in "\"'" else word)
             buf.append(" ")
@@ -558,13 +574,7 @@ def _lex(s, i, stop, dialect, nest):
             j += dash
             while j < len(s) and s[j] in " \t":
                 j += 1
-            k = j
-            while k < len(s) and s[k] not in " \t\n;|&<>()":
-                if s[k] in "\"'":
-                    end = s.find(s[k], k + 1)
-                    k = len(s) if end < 0 else end + 1
-                else:
-                    k += 1
+            k = word_end(s, j)
             delim = re.sub(r"[\"'\\\\]", "", s[j:k])
             if delim:
                 heredocs.append((delim, dash))
@@ -584,13 +594,7 @@ def _lex(s, i, stop, dialect, nest):
                 raise Unreadable()  # zsh's clobber `>!`, `>>!`, `>&!`, or a `|` after `>>`/`>&`: not read here
             while j < len(s) and s[j] in " \t":
                 j += 1
-            k = j  # one shell word: quoted and bare runs joined (`"acceptance"/manifest.json`)
-            while k < len(s) and s[k] not in " \t;|&<>()\n":
-                if s[k] in "\"'":
-                    end = s.find(s[k], k + 1)
-                    k = len(s) if end < 0 else end + 1
-                else:
-                    k += 2 if s[k] == "\\" else 1
+            k = word_end(s, j, escape=True)  # one shell word: quoted and bare runs joined (`"acceptance"/manifest.json`)
             targets.append(s[j:k])
             i = k
             continue

@@ -15,6 +15,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
+import gitq  # noqa: E402  (hooks/: the one way to run git)
+
 DUPLICATES = {"security-guidance", "code-review"}  # bundled in sdlc (code-simplifier moved to sdlc-extras)
 LSP_LANGUAGES = {
     "typescript-lsp": {"typescript", "javascript"}, "pyright-lsp": {"python"}, "rust-analyzer-lsp": {"rust"},
@@ -223,10 +226,9 @@ def project_signals(root):
 
 def local_settings(root):
     rel = ".claude/settings.local.json"
-    p = subprocess.run(["git", "-C", root, "check-ignore", "-q", rel], capture_output=True,
-                       encoding="utf-8", errors="replace")
+    code = gitq.run(root, "check-ignore", "-q", rel)[0]
     return {"path": rel, "exists": os.path.isfile(os.path.join(root, rel)),
-            "ignored": {0: True, 1: False}.get(p.returncode)}  # None: not a git repo
+            "ignored": {0: True, 1: False}.get(code)}  # None: not a git repo
 
 
 def main():

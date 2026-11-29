@@ -66,19 +66,22 @@ def default_baseline_path(root):
 
 
 def git(repo, *args):
-    p = subprocess.run(["git", "--no-optional-locks", "-C", repo, *args], capture_output=True, encoding="utf-8",
-                       errors="replace", timeout=GIT_TIMEOUT)
-    if p.returncode:
-        raise RuntimeError((p.stderr or p.stdout).strip()[-200:] or f"git exit {p.returncode}")
-    return p.stdout
+    import gitq
+    code, out, err = gitq.run(repo, *args, timeout=GIT_TIMEOUT, prefix=gitq.BASE + ("--no-optional-locks",))
+    if code:
+        raise RuntimeError((err or out).strip()[-200:] or f"git exit {code}")
+    return out
 
 
 def snapshot(repo):
     """{"status", "unpushed", "push", "refs"}: porcelain entries, commits on a local branch or HEAD no remote ref has,
     "<remote> <push url>" lines, and {ref: commit} for refs/heads and HEAD."""
     status = [e for e in git(repo, "status", "--porcelain", "-z", "--untracked-files=all").split("\0") if e]
-    head = ["HEAD"] if subprocess.run(["git", "-C", repo, "rev-parse", "-q", "--verify", "HEAD"],
-                                      capture_output=True, timeout=GIT_TIMEOUT).returncode == 0 else []
+    import gitq
+    code = gitq.run(repo, "rev-parse", "-q", "--verify", "HEAD", timeout=GIT_TIMEOUT)[0]
+    if code == -1:  # git couldn't run or stalled: the repo can't be read, never "no HEAD"
+        raise RuntimeError("git rev-parse HEAD didn't run")
+    head = ["HEAD"] if code == 0 else []
     unpushed = git(repo, "rev-list", *head, "--branches", "--not", "--remotes").split()
     push = sorted(" ".join(line.split()[:2]) for line in git(repo, "remote", "-v").splitlines()
                   if line.endswith("(push)"))
@@ -91,8 +94,8 @@ def snapshot(repo):
 def fast_forward(repo, old, new):
     """True when `new` only moves `old` forward to a commit a remote has (a pull), never a reset or a rewrite."""
     try:
-        if subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", old, new], capture_output=True,
-                          timeout=GIT_TIMEOUT).returncode:
+        import gitq
+        if gitq.run(repo, "merge-base", "--is-ancestor", old, new, timeout=GIT_TIMEOUT)[0]:
             return False
         return bool(git(repo, "branch", "-r", "--contains", new).strip())
     except (RuntimeError, OSError, subprocess.SubprocessError):

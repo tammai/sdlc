@@ -21,7 +21,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import scaffold  # noqa: E402
+import scaffold  # noqa: E402  (it puts hooks/ on the path too)
+import gitq  # noqa: E402  (hooks/: the one way to run git)
 
 SKIP_DIRS = {".git", "node_modules", "vendor", "dist", "build", ".venv", "venv", "target", "__pycache__", ".next"}
 MAX_BYTES = 1_000_000
@@ -78,14 +79,7 @@ def lanes_of(rel):
 
 def git(root, *args, stdin=None, timeout=60):
     """(exit code, stdout, stderr); exit -1 when git can't run. -z output keeps non-ASCII names unquoted."""
-    try:
-        # the repo's own fsmonitor command would run on a downloaded folder's .git/config
-        p = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", root, *args], input=stdin,
-                           capture_output=True, encoding="utf-8",
-                           errors="replace", timeout=timeout)
-    except (OSError, subprocess.SubprocessError) as e:
-        return -1, "", str(e)
-    return p.returncode, p.stdout, p.stderr
+    return gitq.run(root, *args, input=stdin, timeout=timeout)
 
 
 def list_files(root):

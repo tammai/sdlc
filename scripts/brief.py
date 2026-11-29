@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLATFORMS = "skills/orchestrator/references/platforms"
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "hooks"))
 import sdlc_layout  # noqa: E402  (where the feature's state and documents live)
+import gitq  # noqa: E402  (hooks/: the one way to run git)
 sys.path.insert(0, HERE)
 import spec_lock  # noqa: E402  (the criteria an rspec spec locked)
 
@@ -62,11 +63,8 @@ def read(root, rel):
 
 
 def tracked(root):
-    try:
-        p = subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
-    return p.stdout if p.returncode == 0 else ""
+    code, out, _ = gitq.run(root, "ls-files")
+    return out if code == 0 else ""
 
 
 def config_text(root):

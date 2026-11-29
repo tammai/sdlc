@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest import mock
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, ask_user_question
 
 sys.path.insert(0, HOOKS)
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
@@ -22,10 +22,6 @@ class GuardedHardeningTest(ProjectTestCase):
     def setUp(self):
         super().setUp()
         self.git("init", "-q")
-
-    def git(self, *args):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True,
-                       capture_output=True)
 
     def base(self, files):
         for rel, text in files.items():
@@ -111,15 +107,8 @@ class GuardedAllowTest(ProjectTestCase):
             return {f: ids for f, ids in json.load(f)["allowed"].items() if ids}
 
     def answer(self, question, use_id, label="Allow"):
-        q = {"question": question, "header": "Allow change", "options": [{"label": "Allow"}, {"label": "Undo it"}]}
-        run_hook(HOOK("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": self.root,
-                                          "tool_name": "AskUserQuestion", "tool_use_id": use_id,
-                                          "tool_input": {"questions": [q]}}, self.root, UTF8)
-        given = {question: label}
-        run_hook(HOOK("guarded_changes.py"), {"hook_event_name": "PostToolUse", "cwd": self.root,
-                                              "tool_name": "AskUserQuestion", "tool_use_id": use_id,
-                                              "tool_input": {"questions": [q], "answers": given},
-                                              "tool_response": {"questions": [q], "answers": given}}, self.root, UTF8)
+        ask_user_question(self.root, "guarded_changes.py", [(question, label)], "Allow change", ["Allow", "Undo it"],
+                          use_id)
 
     # AC-006
     def test_an_allow_covers_only_what_its_question_allows(self):

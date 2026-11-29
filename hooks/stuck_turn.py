@@ -27,8 +27,7 @@ def signature(command, error):
 
 
 def in_build(root):
-    return any(re.search(rf"^Current:\s*Stage\s*{sdlc_layout.BUILD}\b", text, re.M | re.I)
-               for _, text in sdlc_layout.active(root))
+    return any(sdlc_layout.active_at(root, sdlc_layout.BUILD))
 
 
 def capped(root):

@@ -1,7 +1,6 @@
 import os
 import re
 import shlex
-import subprocess
 import time
 
 from gitutil import GIT_CMD, _git_toplevel
@@ -231,14 +230,8 @@ def repo_containing_commit(sha, roots, budget_s=None):
     budget_s = SCAN_BUDGET_S if budget_s is None else budget_s
     deadline = time.monotonic() + budget_s
     for repo in iter_git_repos(roots, deadline=deadline):
-        try:
-            r = subprocess.run(
-                [*GIT_CMD, "cat-file", "-e", f"{sha}^{{commit}}"],
-                cwd=repo, capture_output=True, timeout=3,
-            )
-        except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-            continue
-        if r.returncode == 0:
+        import gitq
+        if gitq.run(repo, "cat-file", "-e", f"{sha}^{{commit}}", timeout=3, prefix=GIT_CMD)[0] == 0:
             return _git_toplevel(repo) or repo
     return None
 

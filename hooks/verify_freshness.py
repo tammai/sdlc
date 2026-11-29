@@ -161,7 +161,7 @@ def initial_workbench_state(root, feature, scopes, states):
 
 def active_verify_feature(root):
     for name, text in sdlc_layout.active(root):
-        if re.search(rf"^Current:\s*Stage\s*{sdlc_layout.REVIEW}\b", text, re.M | re.I):
+        if sdlc_layout.stage_of(text) == sdlc_layout.REVIEW:
             m = re.search(r"test:\s*`([^`]+)`", text)
             return name, (m.group(1).strip() if m else None)
     return None, None
@@ -242,22 +242,13 @@ def save(root, data):
 
 
 def git_head(root):
-    import subprocess
-    try:
-        return subprocess.run(
-            ["git", "-C", root, "rev-parse", "--short", "HEAD"],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=5,
-        ).stdout.strip() or None
-    except Exception:
-        return None
+    import gitq
+    return gitq.run(root, "rev-parse", "--short", "HEAD", timeout=5)[1].strip() or None
 
 
 def git(root, *args, env=None):
-    import subprocess
-    # git writes paths as UTF-8; the default (Windows code page) decoding crashes on a non-ASCII repo folder
-    p = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace",
-                       timeout=5, env=env)
-    return p.stdout.strip() if p.returncode == 0 else None
+    import gitq  # decodes as UTF-8: the Windows code page crashes on a non-ASCII repo folder
+    return gitq.text(root, *args, timeout=5, env=env)
 
 
 def worktree_tree(root):
@@ -424,7 +415,7 @@ def verify_runs(command, root, cwd, feature):
 
 def active_build_or_prove_feature(root):
     return next((name for name, text in sdlc_layout.active(root)
-                 if re.search(rf"^Current:\s*Stage\s*[{sdlc_layout.BUILD}{sdlc_layout.REVIEW}]\b", text, re.M | re.I)), None)
+                 if sdlc_layout.stage_of(text) in (sdlc_layout.BUILD, sdlc_layout.REVIEW)), None)
 
 
 def record_verify(root, feature, runs, exit_result=None):

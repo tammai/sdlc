@@ -21,14 +21,14 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
 import sdlc_layout  # noqa: E402  (where feature state and documents live, in either layout)
+import gitq  # noqa: E402  (hooks/: the one way to run git)
 
 DELETE = ["plan.md", "test-report.md", "qa-report.md", "review.md", "checklists"]
 SLICE_PLAN = re.compile(r"plan-B\d+\.md")  # a backlog's per-slice plans
 
 
 def git(root, *args):
-    p = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace")
-    return p.stdout.strip() if p.returncode == 0 else None
+    return gitq.text(root, *args)
 
 
 def main_ref(root, given):

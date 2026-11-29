@@ -25,9 +25,6 @@ class VerifyTest(ProjectTestCase):
         self.write(".sdlc/login/state.md", self.state)
         self.acs, self.rows = (), ()
 
-    def git(self, *args):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True)
-
     def change(self):
         """change.md, the human record: the criteria and the table naming each one's test."""
         table = "| AC | Test | Run |\n|---|---|---|\n" + "".join(

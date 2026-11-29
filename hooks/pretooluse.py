@@ -9,15 +9,9 @@ import os
 import sys
 import json
 
-# Add plugin root to Python path for imports
-PLUGIN_ROOT = os.environ.get('CLAUDE_PLUGIN_ROOT')
-if PLUGIN_ROOT and PLUGIN_ROOT not in sys.path:
-    sys.path.insert(0, PLUGIN_ROOT)
-
 try:
-    from core.config_loader import attach_problems, load_rules
-    from core.rule_engine import RuleEngine
-except ImportError:
+    import hookify_run  # the rule run, shared with stop.py and userpromptsubmit.py
+except Exception:
     sys.exit(0)  # never blocks or speaks on its own error (.claude/rules/hooks.md)
 
 
@@ -50,15 +44,19 @@ def _recorded_test_write(input_data):
         return None
 
 
+def _guarded_root(input_data):
+    """The root the workbench guards judge a call from: the session's project, else the workbench above the call's
+    folder, else that folder."""
+    import sdlc_scopes
+    cwd = input_data.get('cwd') or os.getcwd()
+    return os.path.abspath(sdlc_scopes.session_project(cwd) or sdlc_scopes.workbench_root(cwd, guarded=True) or cwd)
+
+
 def _unbranched_write(input_data):
     """The unbranched-repo check alone (a process gate, off in advisory); None on its own error."""
     try:
         import role_guard
-        import sdlc_scopes
-        cwd = input_data.get('cwd') or os.getcwd()
-        root = os.path.abspath(sdlc_scopes.session_project(cwd)
-                               or sdlc_scopes.workbench_root(cwd, guarded=True) or cwd)
-        return role_guard.unbranched_problem(input_data, root)
+        return role_guard.unbranched_problem(input_data, _guarded_root(input_data))
     except Exception:
         return None
 
@@ -67,11 +65,7 @@ def role_guard_read_only(input_data):
     """The read-only guard alone, before anything reads the mode (a config that hangs can't delay it)."""
     try:
         import role_guard
-        import sdlc_scopes
-        cwd = input_data.get('cwd') or os.getcwd()
-        root = os.path.abspath(sdlc_scopes.session_project(cwd)
-                               or sdlc_scopes.workbench_root(cwd, guarded=True) or cwd)
-        return role_guard.read_only_problem(input_data, root)
+        return role_guard.read_only_problem(input_data, _guarded_root(input_data))
     except Exception:
         return None
 
@@ -125,17 +119,7 @@ def main():
         elif tool_name in ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']:
             event = 'file'
 
-        # Load rules
-        problems = []
-        rules = load_rules(event=event, problems=problems, extra_root=_target_repo(input_data))
-
-        # Evaluate rules
-        engine = RuleEngine()
-        result = engine.evaluate_rules(rules, input_data)
-        result = attach_problems(result, problems + engine.problems)
-
-        # Always output JSON (even if empty)
-        print(json.dumps(result), file=sys.stdout)
+        hookify_run.evaluate(event, input_data, extra_root=_target_repo(input_data))
 
     except Exception:
         pass  # on its own error: allow, with no output

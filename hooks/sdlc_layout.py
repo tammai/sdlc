@@ -154,14 +154,35 @@ def features(root):
     return found
 
 
+STAGE_RE = re.compile(r"^Current:\s*Stage\s*(\d+)", re.M | re.I)
+STAGE_EXACT_RE = re.compile(r"^Current:\s*Stage\s*(\d+)\b", re.M)
+
+
+def stage_of(text, exact=False):
+    """The stage number on a state file's `Current:` line, or None: the one stage pattern the hooks use. `exact`:
+    spelled as state.py writes it (case-sensitive), as the commit-review gate has always read it, so a hand-written
+    variant can't defer a commit there."""
+    m = (STAGE_EXACT_RE if exact else STAGE_RE).search(text or "")
+    return int(m.group(1)) if m else None
+
+
+def active_at(root, *stages):
+    """(name, state text) for each active feature (active()) at one of `stages`."""
+    for name, text in active(root):
+        if stage_of(text) in stages:
+            yield name, text
+
+
 def active(root):
     """(name, state text) for each current-process feature (`Process: 3`) whose state says `Status: active`; an
-    unreadable state, or one from an older sdlc, is skipped, so the hooks stay silent on it."""
+    unreadable state, or one from an older sdlc, is skipped, so the hooks stay silent on it. The whole file is read:
+    a `Status: active` line anywhere counts, as the trust anchor reads it, so padding can't hide a feature from the
+    guards (security review SEC-1 of 2026-11-29-l-code-health-fixes)."""
     for name, f in features(root).items():
         try:
             with open(os.path.join(root, f["state"]), encoding="utf-8") as fh:
                 text = fh.read()
-        except OSError:
+        except (OSError, UnicodeDecodeError):
             continue
         if re.search(r"^Status:\s*active\b", text, re.M | re.I) and PROCESS_RE.search(text):
             yield name, text

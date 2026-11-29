@@ -67,17 +67,14 @@ class TrustAnchorTest(ProjectTestCase):
         self.prompt()
         self.assertIsNone(self.stop())
 
-    def ask(self, header="Trust anchor", answer="Accept", forged=False, record=True, use_id="toolu_1"):
-        """An AskUserQuestion round trip: user_answer.py sees the call, then this hook sees the answer."""
+    def ask(self, header="Trust anchor", answer="Accept", record=True, use_id="toolu_1"):
+        """An AskUserQuestion round trip: user_answer.py sees the call (unless `record` is off), then this hook sees
+        the answer. (An answer the agent filled in is denied by user_answer.py itself: test_user_answer.)"""
         q = {"question": "Accept the change?", "header": header, "options": [{"label": "Accept"}, {"label": "Undo it"}]}
         tool_input = {"questions": [q]}
-        if forged:
-            tool_input["answers"] = {q["question"]: answer}
         if record:
-            _, out, _, _ = run_hook(ASKED, {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "AskUserQuestion",
-                                            "tool_use_id": use_id, "tool_input": tool_input}, self.root)
-            if forged:
-                return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+            run_hook(ASKED, {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "AskUserQuestion",
+                             "tool_use_id": use_id, "tool_input": tool_input}, self.root)
         run_hook(HOOK, {"hook_event_name": "PostToolUse", "cwd": self.root, "tool_name": "AskUserQuestion",
                         "tool_use_id": use_id, "tool_input": dict(tool_input, answers={q["question"]: answer}),
                         "tool_response": {"questions": [q], "answers": {q["question"]: answer}}}, self.root)
@@ -91,9 +88,8 @@ class TrustAnchorTest(ProjectTestCase):
         self.assertIn("--autopilot session no one can answer", out["reason"])  # a headless run ends, never asks
         self.ask(header="Color")  # an answer to another question accepts nothing
         self.ask(record=False, use_id="toolu_unseen")  # nor one user_answer.py never saw asked
-        self.assertEqual(self.ask(forged=True, use_id="toolu_forged"), "deny")  # nor one the agent filled in
         with open(self.path(".sdlc/.work/trust-anchor.json"), encoding="utf-8") as f:
-            self.assertTrue(json.load(f)["login"]["notices"])  # all three left the notice open
+            self.assertTrue(json.load(f)["login"]["notices"])  # both left the notice open
         self.ask()
         with open(self.path(".sdlc/.work/trust-anchor.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["login"]["notices"], [])  # accepted: the new values are the anchor

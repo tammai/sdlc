@@ -41,6 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "hooks"))
 sys.path.insert(0, HERE)
 import sdlc_layout  # noqa: E402
+import gitq  # noqa: E402  (hooks/: the one way to run git)
 import problems as P  # noqa: E402
 import spec_lock  # noqa: E402
 import verify  # noqa: E402  (the change file's sections, ACs and test rows)
@@ -54,11 +55,8 @@ LAST = re.compile(r"<!-- last id: R-(\d{3,}) -->\n?")  # a removed requirement's
 
 def config(root):
     import sdlc_scopes  # a config linked out of the repo reads as absent
-    try:
-        cfg = sdlc_scopes.read_repo_json(root, ".sdlc/config.json")
-    except (OSError, ValueError):
-        return None
-    return cfg.get("living_spec") if isinstance(cfg, dict) else None
+    cfg, _ = sdlc_scopes.repo_config(root)
+    return cfg.get("living_spec") if cfg else None
 
 
 def folder(root):
@@ -99,13 +97,10 @@ def requirement(feature, ac, text, row):
 def committed(root, rel):
     """The file as HEAD has it (None when HEAD hasn't it), so applying a change twice, as a rerun of Ship does before
     its commit, gives the same file; outside a git repo, the file on disk."""
-    inside = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", "HEAD"], capture_output=True,
-                            encoding="utf-8", errors="replace")
-    if inside.returncode:
+    if gitq.run(root, "rev-parse", "--verify", "--quiet", "HEAD")[0]:
         return verify.read(os.path.join(root, rel))
-    p = subprocess.run(["git", "-C", root, "show", f"HEAD:{rel}"], capture_output=True, encoding="utf-8",
-                       errors="replace")
-    return p.stdout if p.returncode == 0 else None
+    code, out, _ = gitq.run(root, "show", f"HEAD:{rel}")
+    return out if code == 0 else None
 
 
 def plan(root, feature):

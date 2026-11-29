@@ -28,10 +28,6 @@ class InvariantsTest(ProjectTestCase):
         self.write("docs/sdlc/changes/login.md", CHANGE)
         self.write("t.py", TEST)  # AC-001's test file (#56 P6 checks it exists)
 
-    def git(self, *args):
-        return subprocess.run(["git", "-c", "user.email=t@x.dev", "-c", "user.name=t", *args], cwd=self.root,
-                              capture_output=True, encoding="utf-8", check=True).stdout.strip()
-
     def commit(self, message="c"):
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", message)

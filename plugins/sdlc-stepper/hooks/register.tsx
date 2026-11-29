@@ -74,20 +74,28 @@ async function load($: EngineInterface, repos: string[], shown: View | null): Pr
       }
     }
   }
-  let best: { v: View; mtime: number } | null = null
+  // Newest first, so the first one that applies is the one shown, and the rest are never read
+  candidates.sort((x, y) => y.mtime - x.mtime)
   for (const c of candidates) {
-    if (best && best.mtime >= c.mtime) continue
+    if (passed.get(c.state) === c.mtime) continue
     const s = await text($, c.state)
     const parsed = s ? parseState(c.name, s) : null
-    if (!parsed) continue
     // A shipped feature stays only while it is the one shown and this session shipped it: in a workbench another
     // session's ship of it looks the same on disk, and must not keep it here or hide older active features
-    if (parsed.shipped && !(shown && shown.repo === c.repo && shown.feature === parsed.feature && shippedHere.has(parsed.feature))) continue
+    if (!parsed || parsed.shipped && !(shown && shown.repo === c.repo && shown.feature === parsed.feature && shippedHere.has(parsed.feature))) {
+      // remembered until it changes: a finished feature isn't read again on every tool call; a file that didn't
+      // read or parse isn't, as it may be mid-write and a coarse timestamp can keep its mtime (code review CR-3)
+      if (parsed && !shippedHere.has(parsed.feature)) passed.set(c.state, c.mtime)
+      continue
+    }
     const b = await text($, c.backlog)
-    best = { v: makeView(c.repo, parsed.feature, parsed.phase, b ? parseBacklog(b) : [], parsed.shipped), mtime: c.mtime }
+    return makeView(c.repo, parsed.feature, parsed.phase, b ? parseBacklog(b) : [], parsed.shipped)
   }
-  return best ? best.v : null
+  return null
 }
+
+// State files read and found not to apply (finished, unparsable), by path, with the mtime they had then
+const passed = new Map<string, number>()
 
 // Found at session start and on each prompt, reused by every tool call between (a reload finds them again)
 let repos: string[] | null = null
@@ -281,8 +289,8 @@ export const register: Register = on => {
     const width = e.props.bodyColumns ?? 80
     const narrow = width < 60
     const framed = (e.props.maxRows ?? 3) >= 3
-    const mark = (state: IconState) => (state === 'done' ? '✓' : state === 'current' ? '●' : state === 'blocked' ? '◌' : '○')
-    const tone = (state: IconState) => (state === 'done' || state === 'current' ? 'success' : state === 'blocked' ? 'warning' : 'inactive')
+    const mark = (state: IconState) => (state === 'done' ? '✓' : state === 'current' ? '●' : '○')
+    const tone = (state: IconState) => (state === 'done' || state === 'current' ? 'success' : 'inactive')
 
     const mini = PHASES.flatMap((p: Phase, i) => {
       const state = phaseState(i, at)

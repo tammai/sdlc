@@ -39,10 +39,13 @@ class CiBaselineTest(ProjectTestCase):
         with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
             return json.load(f)
 
+    def run_check(self, log, *flags):
+        """The seeded CI script's --baseline-tests check on the log file `log` (with any flags, --json)."""
+        return subprocess.run([sys.executable, self.path(".sdlc/ci/invariants.py"), "--baseline-tests", log, *flags],
+                              capture_output=True, encoding="utf-8", errors="replace", cwd=self.root)
+
     def check(self, log_text):
-        log = self.write("test.log", log_text)
-        p = subprocess.run([sys.executable, self.path(".sdlc/ci/invariants.py"), "--baseline-tests", log],
-                           capture_output=True, encoding="utf-8", errors="replace", cwd=self.root)
+        p = self.run_check(self.write("test.log", log_text))
         return p.returncode, p.stdout + p.stderr
 
     def generated_test_step(self):
@@ -69,8 +72,7 @@ class CiBaselineTest(ProjectTestCase):
         code, out = self.check("something broke\n=========== 2 failed in 0.1s ===========\n")
         self.assertEqual(code, 1, out)
         log = self.write("test.log", "something broke\n=========== 2 failed in 0.1s ===========\n")
-        p = subprocess.run([sys.executable, self.path(".sdlc/ci/invariants.py"), "--baseline-tests", log, "--json"],
-                           capture_output=True, encoding="utf-8", errors="replace", cwd=self.root)
+        p = self.run_check(log, "--json")
         self.assertEqual([x["code"] for x in json.loads(p.stdout)["problems"]], ["baseline_unmatched"], p.stdout)
 
     # AC-002
@@ -133,8 +135,7 @@ class CiBaselineTest(ProjectTestCase):
         code, out = self.check(PYTEST.format(name="test_old"))  # cp1252's `›` can't be read back: fails closed
         self.assertNotIn("Traceback", out)
         log = self.write("test.log", PYTEST.format(name="test_new"))
-        p = subprocess.run([sys.executable, self.path(".sdlc/ci/invariants.py"), "--baseline-tests", log, "--json"],
-                           capture_output=True, encoding="utf-8", errors="replace", cwd=self.root)
+        p = self.run_check(log, "--json")
         self.assertEqual([x["code"] for x in json.loads(p.stdout)["problems"]], ["baseline_test_failed"], p.stdout)
 
     # R2-4: a log that isn't UTF-8 (cp1252 from a Windows runner) is still read
@@ -143,8 +144,7 @@ class CiBaselineTest(ProjectTestCase):
         log = self.path("test.log")
         with open(log, "wb") as f:
             f.write("FAILED tests/test_x.py::test_old - caf\xe9\n==== 1 failed in 0.1s ====\n".encode("cp1252"))
-        p = subprocess.run([sys.executable, self.path(".sdlc/ci/invariants.py"), "--baseline-tests", log],
-                           capture_output=True, encoding="utf-8", errors="replace", cwd=self.root)
+        p = self.run_check(log)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
     # R1-6: colour codes in the log
@@ -170,8 +170,7 @@ class CiBaselineTest(ProjectTestCase):
         self.write("docs/baseline.md", BASELINE)
         self.assertNotEqual(self.generated_test_step(), "python3 fake_tests.py\n")
         log = self.write("test.log", PYTEST.format(name="test_new"))
-        p = subprocess.run([sys.executable, self.path(".sdlc/ci/invariants.py"), "--baseline-tests", log, "--json"],
-                           capture_output=True, encoding="utf-8", errors="replace", cwd=self.root)
+        p = self.run_check(log, "--json")
         self.assertEqual(json.loads(p.stdout)["result"], "fail", p.stdout)
 
     # AC-003

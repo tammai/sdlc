@@ -16,33 +16,21 @@ STATE = "# login\nStatus: active\nProcess: 3\nTrack: M\nRisk: low\nTop model: op
 
 
 class ModesTest(ProjectTestCase):
-    def config(self, accept=True, root=None, **values):
-        """Write config keys; with accept, also record the user's acceptance of the resulting mode and skips, as the
-        trust anchor does on their reply (a relaxation counts only once accepted, ADR 0030)."""
-        import sdlc_scopes
-        root = root or self.root
-        path = os.path.join(root, ".sdlc", "config.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
-        except OSError:
-            data = {}
-        data.update(values)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        if accept:
-            mode, skip = sdlc_scopes.configured(root)
-            anchor = os.path.join(root, ".sdlc", ".work", "trust-anchor.json")
-            try:
-                with open(anchor, encoding="utf-8") as f:
-                    record = json.load(f)
-            except (OSError, ValueError):
-                record = {}
-            record["_config"] = {"mode": mode, "skip": skip, "notices": []}
-            os.makedirs(os.path.dirname(anchor), exist_ok=True)
-            with open(anchor, "w", encoding="utf-8") as f:
-                json.dump(record, f)
+    config = ProjectTestCase.write_config  # helpers.write_config: write, and record the user's acceptance
+
+    def assert_returns(self, fn, fifo, what, timeout=5):
+        """fn()'s result, run in a thread that must finish within `timeout`: a read that waits on the FIFO at `fifo`
+        is a hang, so the FIFO is opened to free the thread and the test fails with `what`."""
+        import threading
+        result = []
+        t = threading.Thread(target=lambda: result.append(fn()), daemon=True)
+        t.start()
+        t.join(timeout)
+        if t.is_alive():
+            with open(fifo, "w"):
+                pass
+            self.fail(what)
+        return result[0] if result else None
 
     def sc(self, *args):
         p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], capture_output=True,
@@ -308,15 +296,8 @@ class ModesTest(ProjectTestCase):
             self.skipTest("no FIFOs here")
         os.makedirs(self.path(".sdlc"), exist_ok=True)
         os.mkfifo(self.path(".sdlc/config.json"))
-        result = []
-        t = threading.Thread(target=lambda: result.append(sdlc_scopes.configured(self.root)), daemon=True)
-        t.start()
-        t.join(5)
-        if t.is_alive():
-            with open(self.path(".sdlc/config.json"), "w"):
-                pass
-            self.fail("reading the mode blocked on a FIFO")
-        self.assertEqual(result, [("full", [])])
+        self.assertEqual(self.assert_returns(lambda: sdlc_scopes.configured(self.root), self.path(".sdlc/config.json"),
+                                             "reading the mode blocked on a FIFO"), ("full", []))
 
     def test_scaffold_sets_the_mode_where_the_hooks_read_it(self):
         # security r2 R2-H1: run from a workbench app repo, mode/skip are refused (set at the workbench), and the
@@ -354,15 +335,8 @@ class ModesTest(ProjectTestCase):
             if os.path.exists(fifo):
                 os.remove(fifo)
             os.mkfifo(fifo)
-            result = []
-            t = threading.Thread(target=lambda: result.append(sdlc_scopes.mode(app)), daemon=True)
-            t.start()
-            t.join(5)
-            if t.is_alive():
-                with open(fifo, "w"):
-                    pass
-                self.fail("reading the accepted mode blocked on a FIFO")
-            self.assertEqual(result, ["full"])
+            self.assertEqual(self.assert_returns(lambda: sdlc_scopes.mode(app), fifo,
+                                                 "reading the accepted mode blocked on a FIFO"), "full")
 
     def test_a_malformed_record_is_said_not_crashed_on(self):
         # code r2 R2-M1: unhashable or mixed skip items, a non-object feature entry
@@ -429,14 +403,7 @@ class ModesTest(ProjectTestCase):
         os.makedirs(self.path(".sdlc/.work"), exist_ok=True)
         record = self.path(".sdlc/.work/trust-anchor.json")
         os.mkfifo(record)
-        done = []
-        t = threading.Thread(target=lambda: done.append(self.stop_blocked()), daemon=True)
-        t.start()
-        t.join(8)
-        if t.is_alive():
-            with open(record, "w"):
-                pass
-            self.fail("the trust anchor blocked on a FIFO record")
+        self.assert_returns(self.stop_blocked, record, "the trust anchor blocked on a FIFO record", timeout=8)
         self.assertTrue(os.path.isfile(record) and not os.path.islink(record))
         outside = self.path("../" + os.path.basename(self.root) + "-outside.json")
         self.addCleanup(lambda: os.path.exists(outside) and os.remove(outside))
@@ -481,16 +448,10 @@ class ModesTest(ProjectTestCase):
             self.skipTest("no FIFOs here")
         os.makedirs(self.path(".sdlc"), exist_ok=True)
         os.mkfifo(self.path(".sdlc/config.json"))
-        result = []
         with mock.patch("os.path.isfile", return_value=True), mock.patch("os.path.exists", return_value=False):
-            t = threading.Thread(target=lambda: result.append(sdlc_scopes.configured(self.root)), daemon=True)
-            t.start()
-            t.join(5)
-        if t.is_alive():
-            with open(self.path(".sdlc/config.json"), "w"):
-                pass
-            self.fail("a FIFO was opened and waited on")
-        self.assertEqual(result, [("full", [])])
+            result = self.assert_returns(lambda: sdlc_scopes.configured(self.root), self.path(".sdlc/config.json"),
+                                         "a FIFO was opened and waited on")
+        self.assertEqual(result, ("full", []))
 
     def test_an_accepted_mode_change_reaches_the_agent_at_once(self):
         # security review R3-L5: the status line is built at session start; the reply that accepts says the new mode

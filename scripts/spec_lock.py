@@ -31,14 +31,14 @@ def lock_paths(root):
         import sys  # noqa: PLC0415  (hooks/ holds the one reader that refuses a config linked out of the repo)
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
         import sdlc_scopes  # noqa: PLC0415
-        config = json.loads(sdlc_scopes.read_repo_text(root, ".sdlc/config.json") or "{}")
+        config = sdlc_scopes.repo_config(root)[0] or {}
     except ValueError:
         config = {}
     if isinstance(config, dict) and isinstance(config.get("spec_lock"), str) and config["spec_lock"]:
         return [config["spec_lock"]]  # checked against the repo in load()
-    p = subprocess.run(["git", "-C", root, "ls-files", "--", "*criteria.lock.json"], capture_output=True,
-                       encoding="utf-8", errors="replace")
-    return sorted(f for f in p.stdout.splitlines()
+    import gitq  # noqa: PLC0415  (hooks/, put on the path above: the one way to run git)
+    out = gitq.run(root, "ls-files", "--", "*criteria.lock.json")[1]
+    return sorted(f for f in out.splitlines()
                   if os.path.basename(f) == "criteria.lock.json" and not FIXTURES.search(f))
 
 

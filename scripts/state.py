@@ -46,6 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "hooks"))
 import backlog  # noqa: E402  (sibling script: the backlog table)
+import gitq  # noqa: E402  (hooks/: the one way to run git)
 import sdlc_layout  # noqa: E402  (where the feature's state and documents live)
 import spec_lock  # noqa: E402  (sibling script: the criteria an rspec spec locked)
 
@@ -216,19 +217,10 @@ def check(text):
 def set_backlog_status(raw, slice_id, status):
     """backlog.md's text with the slice's Status cell set; columns found by header, like backlog.py."""
     lines = raw.split("\n")
-    cols = None
-    for i, line in enumerate(lines):
-        stripped = line.strip().rstrip("\r")
-        if not stripped.startswith("|"):
-            continue
-        cells = backlog.cells(stripped)
-        if cols is None:
-            names = [c.lower() for c in cells]
-            if {"id", "status"} <= set(names):
-                cols = (names.index("id"), names.index("status"))
-            continue
-        if len(cells) > max(cols) and cells[cols[0]].upper() == slice_id:
-            cells[cols[1]] = status
+    for i, cells, cols in backlog.table_rows(lines, ("id", "status")):
+        if backlog.row_id(cells[cols["id"]]) == slice_id:
+            cells[cols["status"]] = status
+            line = lines[i]
             lead = line[:len(line) - len(line.lstrip())]
             lines[i] = lead + "| " + " | ".join(cells) + " |" + ("\r" if line.endswith("\r") else "")
             return "\n".join(lines)
@@ -237,19 +229,9 @@ def set_backlog_status(raw, slice_id, status):
 
 def backlog_status(raw, slice_id):
     """The slice's Status cell as written (backlog.slices lowercases it), or None."""
-    cols = None
-    for line in (raw or "").split("\n"):
-        stripped = line.strip().rstrip("\r")
-        if not stripped.startswith("|"):
-            continue
-        cells = backlog.cells(stripped)
-        if cols is None:
-            names = [c.lower() for c in cells]
-            if {"id", "status"} <= set(names):
-                cols = (names.index("id"), names.index("status"))
-            continue
-        if len(cells) > max(cols) and re.sub(r"[*_`~\s]", "", cells[cols[0]]).upper() == slice_id:
-            return cells[cols[1]]
+    for _, cells, cols in backlog.table_rows((raw or "").split("\n"), ("id", "status")):
+        if backlog.row_id(cells[cols["id"]]) == slice_id:
+            return cells[cols["status"]]
     return None
 
 
@@ -320,9 +302,7 @@ def today():
 
 
 def git_head(root):
-    p = subprocess.run(["git", "-C", root, "rev-parse", "--short", "HEAD"], capture_output=True,
-                       encoding="utf-8", errors="replace")
-    return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else "-"
+    return git_line(root, "rev-parse", "--short", "HEAD") or "-"
 
 
 def approval_policy(root):
@@ -601,12 +581,9 @@ def apply(a, text, backlog_raw):
 
 
 def git_run(cwd, *args):
-    """(exit code, stdout, stderr) of one git command in cwd."""
-    try:
-        p = subprocess.run(["git", "-C", cwd, *args], capture_output=True, encoding="utf-8", errors="replace")
-    except OSError as e:
-        return 1, "", str(e)
-    return p.returncode, p.stdout.strip(), p.stderr.strip()
+    """(exit code, stdout, stderr) of one git command in cwd; 1 when git can't run."""
+    code, out, err = gitq.run(cwd, *args)
+    return (1 if code == -1 else code), out.strip(), err.strip()
 
 
 def default_branch(repo):
@@ -710,19 +687,13 @@ def read_raw(path):
 
 
 def git_line(root, *args):
-    try:
-        out = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace")
-    except OSError:
-        return ""
-    return out.stdout.strip() if out.returncode == 0 else ""
+    return gitq.text(root, *args) or ""
 
 
 def test_command(root):
     import sdlc_scopes  # noqa: PLC0415  (a config linked out of the repo reads as absent)
-    try:
-        commands = sdlc_scopes.read_repo_json(root, ".sdlc/config.json").get("commands") or {}
-    except (OSError, ValueError, AttributeError):
-        return ""
+    cfg, _ = sdlc_scopes.repo_config(root)
+    commands = (cfg or {}).get("commands") or {}
     return commands.get("test") or "" if isinstance(commands, dict) else ""
 
 

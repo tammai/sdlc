@@ -86,9 +86,9 @@ Current: Stage 1 – Define
 
 ## Stages
 - [ ] 1 Define   — the change file, the plan sections below
-- [ ] 4 Build
-- [ ] 5 Review   — the change file's ## Review
-- [ ] 8 Ship     — PR: (Learn: knowledge, recurring-defects.md)
+- [ ] 2 Build
+- [ ] 3 Review   — the change file's ## Review
+- [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
 
 ## How the build runs
 inline | parts in fresh sessions | parallel subagents, because <reason>

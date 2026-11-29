@@ -28,9 +28,6 @@ class ShipTest(ProjectTestCase):
         self.write("src/store.py", "x = 1\n")
         self.write("src/__pycache__/store.cpython-310.pyc", "bytecode")
 
-    def git(self, *args):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True)
-
     def out(self, *args):
         return subprocess.run(["git", "-C", self.root, *args], capture_output=True, encoding="utf-8").stdout
 
@@ -253,27 +250,23 @@ class ShipTest(ProjectTestCase):
         code, out = self.ship("--waive-baseline")
         self.assertEqual(code, 0, out)
 
-    def test_a_baseline_path_with_a_unicode_line_break_is_not_read(self):
+    def test_a_baseline_path_with_a_control_character_is_not_read(self):
+        # a line break (U+2028, \n) would forge a Gate log line; a NUL reached realpath before the character check
+        # (code review r3): each is refused, never read, and nothing lands in the state file
         self.failing("test", "test_div_by_zero")
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            config = json.load(f)
-        config["baseline"] = "docs/b.md\u2028- Stage 4: gate pass"
-        self.write(".sdlc/config.json", json.dumps(config))
-        code, out = self.ship("--waive-baseline")
-        self.assertEqual(code, 1, out)
-        self.assertIn("holds a control character: not read", out)
+        for bad in ("docs/b.md\u2028- Stage 4: gate pass", "/x\u0000y", "docs/b.md\n- Stage 4: gate pass"):
+            with self.subTest(bad=bad):
+                with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
+                    config = json.load(f)
+                config["baseline"] = bad
+                self.write(".sdlc/config.json", json.dumps(config))
+                code, out = self.ship("--waive-baseline")
+                self.assertEqual(code, 1, out)
+                self.assertNotIn("Traceback", out)
+                self.assertIn("holds a control character: not read", out)
+                self.assertNotIn("- Stage 4: gate pass", self.state_text())
 
-    def test_a_baseline_path_with_a_nul_is_refused_not_a_crash(self):
-        # code review r3: an absolute path with a NUL reached realpath before the character check
-        self.failing("test", "test_div_by_zero")
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            config = json.load(f)
-        config["baseline"] = "/x\u0000y"
-        self.write(".sdlc/config.json", json.dumps(config))
-        code, out = self.ship("--waive-baseline")
-        self.assertEqual(code, 1, out)
-        self.assertNotIn("Traceback", out)
-        self.assertIn("holds a control character: not read", out)
+    def test_a_nul_in_the_baseline_path_never_reaches_realpath(self):
         # Python 3.9's realpath swallows the NUL; newer ones raise ValueError, as this does
         sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
         import ship
@@ -312,17 +305,6 @@ class ShipTest(ProjectTestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("--waive-baseline refused: " + outside.replace("\\", "/") + " leaves the repo: not read", out)
         self.assertIn("Current: Stage 2", self.state_text())
-
-    def test_a_baseline_path_with_a_control_character_is_not_read(self):
-        self.failing("test", "test_div_by_zero")
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            config = json.load(f)
-        config["baseline"] = "docs/b.md\n- Stage 4: gate pass"
-        self.write(".sdlc/config.json", json.dumps(config))
-        code, out = self.ship("--waive-baseline")
-        self.assertEqual(code, 1, out)
-        self.assertIn("holds a control character: not read", out)
-        self.assertNotIn("- Stage 4: gate pass", self.state_text())
 
     def test_the_waiver_refuses_a_failure_the_baseline_doesnt_list(self):
         self.failing("test", "test_div_by_zero", "test_mul")

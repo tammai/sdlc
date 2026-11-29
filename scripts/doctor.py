@@ -160,9 +160,10 @@ def glob_matches(pattern, files):
 
 
 def repo_files(root):
-    code, out = run(["git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard"])
+    import gitq  # hooks/: the one way to run git
+    code, out, _ = gitq.run(root, "ls-files", "--cached", "--others", "--exclude-standard", timeout=10)
     if code == 0:
-        return out.splitlines()
+        return out.strip().splitlines()
     files = []
     for d, dirs, names in os.walk(root):
         dirs[:] = [x for x in dirs if x not in (".git", "node_modules", ".venv", "target", "dist", "build")]
@@ -209,7 +210,8 @@ def not_ignored(root, patterns):
     folder, .git/info/exclude); `--no-index` keeps a tracked file from hiding the rule. Without git, .gitignore's
     lines are compared with a leading and trailing `/` dropped."""
     probes = {p: p.replace("*", "x") + ("x" if p.endswith("/") else "") for p in patterns}
-    code, out = run(["git", "-C", root, "check-ignore", "--no-index", "--"] + list(probes.values()))
+    import gitq  # hooks/: the one way to run git
+    code, out, _ = gitq.run(root, "check-ignore", "--no-index", "--", *probes.values(), timeout=10)
     if code in (0, 1):
         ignored = set(out.splitlines())
         return [p for p in patterns if probes[p] not in ignored]

@@ -23,6 +23,19 @@ class VerifyBase(test_verify.VerifyTest):
                             "deviation", "login", text], capture_output=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
+    def re_red_at_base(self):
+        """The recorded way to change a locked test: change it, log a test-change deviation, run it red at Base,
+        then a plain verify passes. Returns the red run's record."""
+        self.write("tests/t.py", "assert answer == 42, 'the answer'\n")
+        self.deviation("test-change tests/t.py What: a message on the assert. Why: the failure didn't say what.")
+        base = re.search(r"^Base:\s*(\S+)", self.read_state(), re.M).group(1)
+        code, out, rec = self.verify("red", "--at", base, "AC-001")
+        self.assertEqual(code, 0, out)
+        code, out, _ = self.verify()
+        self.assertEqual(code, 0, out)
+        self.assertIn("PASS", out)
+        return rec
+
 
 class TestLockTest(VerifyBase):
     """Spec 03 S4: a test recorded red is locked; changing it needs a recorded reason and a red run at Base."""
@@ -63,15 +76,8 @@ class TestLockTest(VerifyBase):
 
     def test_a_recorded_test_change_re_red_at_base_passes(self):
         self.locked()
-        self.write("tests/t.py", "assert answer == 42, 'the answer'\n")
-        self.deviation("test-change tests/t.py What: a message on the assert. Why: the failure didn't say what.")
-        base = re.search(r"^Base:\s*(\S+)", self.read_state(), re.M).group(1)
-        code, out, rec = self.verify("red", "--at", base, "AC-001")
-        self.assertEqual(code, 0, out)
+        rec = self.re_red_at_base()
         self.assertIn("AC-001", rec["red_at_base"])
-        code, out, _ = self.verify()
-        self.assertEqual(code, 0, out)
-        self.assertIn("PASS", out)
         listed = subprocess.run(["git", "-C", self.root, "worktree", "list"], capture_output=True,
                                 encoding="utf-8").stdout
         self.assertEqual(len(listed.strip().splitlines()), 1, listed)  # the temporary worktree is gone
@@ -199,13 +205,7 @@ class StandaloneLockTest(VerifyBase):
 
     def test_m_re_red_at_base_passes(self):
         self.red()
-        self.write("tests/t.py", "assert answer == 42, 'the answer'\n")
-        self.deviation("test-change tests/t.py What: a message on the assert. Why: the failure didn't say what.")
-        base = re.search(r"^Base:\s*(\S+)", self.read_state(), re.M).group(1)
-        code, out, _ = self.verify("red", "--at", base, "AC-001")
-        self.assertEqual(code, 0, out)
-        code, out, _ = self.verify()
-        self.assertEqual(code, 0, out)
+        self.re_red_at_base()
 
 
 class GuardedSLockTest(StandaloneLockTest):
@@ -231,13 +231,7 @@ class GuardedSLockTest(StandaloneLockTest):
         self.red()
         self.write(".sdlc/config.json", json.dumps({"commands": {"test": "python3 -c \"print('ok')\""}}))
         self.write(".sdlc/.work/trust-anchor.json", json.dumps({"_config": {"mode": "full", "skip": [], "guards": []}}))
-        self.write("tests/t.py", "assert answer == 42, 'the answer'\n")
-        self.deviation("test-change tests/t.py What: a message on the assert. Why: the failure didn't say what.")
-        base = re.search(r"^Base:\s*(\S+)", self.read_state(), re.M).group(1)
-        code, out, _ = self.verify("red", "--at", base, "AC-001")
-        self.assertEqual(code, 0, out)
-        code, out, _ = self.verify()
-        self.assertEqual(code, 0, out)
+        self.re_red_at_base()
 
 
 def load_tests(loader, tests, pattern):

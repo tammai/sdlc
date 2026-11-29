@@ -7,17 +7,12 @@ import os
 import subprocess
 import unittest
 
-from helpers import HOOKS, ProjectTestCase, rmtree, run_hook
+from helpers import HOOKS, ProjectTestCase, rmtree, run_hook, git
 
 STATUS = ["python3", os.path.join(HOOKS, "session_status.py")]
 BUDGET = ["python3", os.path.join(HOOKS, "prove_budget.py")]
 IN_REVIEW = "# Feature: login\nStatus: active\nProcess: 3\nCurrent: Stage 3 – Review\n"
 POLL = "until grep -q done log; do sleep 3; done"  # denied in Review
-
-
-def git(cwd, *args):
-    subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=cwd, check=True,
-                   capture_output=True)
 
 
 class WorktreeRootTest(ProjectTestCase):

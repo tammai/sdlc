@@ -18,7 +18,7 @@ flowchart LR
 You can also paste a GitHub issue, Linear or Jira link.
 
 1. **Define:** it proves the bug first (a failing test, or exact steps), then finds the root cause. The proving test becomes **AC-001**. It writes the change file and the state file in a few lines each, says in a line or two what it will do, and **doesn't stop**. If what, why or how is unclear, it asks first.
-2. **Build:** one call records AC-001 failing (`state.py sync && state.py advance 2 && verify.py red AC-001`), then it fixes the bug and runs `verify.py`.
+2. **Build:** one call writes the state file and records AC-001 failing (`state.py new … && state.py advance 2 && verify.py red AC-001`), then it fixes the bug and runs `verify.py`.
 3. **Review:** runs the fixed trigger list (often nothing for a small, covered fix) and tells you what ran ([Review](Review.md)).
 4. **Ship:** Learn, commit on a feature branch, push, PR, CI. **Stops with the PR open.**
 

@@ -25,9 +25,6 @@ class DefinitionOfDoneTest(ProjectTestCase):
                            encoding="utf-8", errors="replace", env={**os.environ, **env})
         return p.returncode, p.stdout + p.stderr
 
-    def git(self, *args):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True)
-
     def stored(self):
         with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
             return json.load(f)

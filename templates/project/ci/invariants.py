@@ -19,6 +19,7 @@ message being the line's text after `sdlc invariants: `; codes are stable, for t
 Stdlib only, Python 3.9+; it imports nothing from the plugin.
 """
 import argparse
+import functools
 import glob
 import hashlib
 import json
@@ -117,7 +118,13 @@ def sha256s(path):
 
 def app_repos():
     """In a workbench, the app repos cloned inside it (workbench.json, each in a folder named after it): their files
-    aren't in the workbench's checkout, so CI can't check them here; each repo's own CI covers its tests."""
+    aren't in the workbench's checkout, so CI can't check them here; each repo's own CI covers its tests. Read once
+    per folder, though every locked file and test row asks."""
+    return _app_repos(os.getcwd())
+
+
+@functools.lru_cache(maxsize=None)
+def _app_repos(cwd):
     try:
         data = json.loads(read("workbench.json") or "{}")
     except ValueError:
@@ -354,16 +361,8 @@ def main(argv=None):
     if a.baseline_tests:  # the generated test step's check, from any package folder: the repo is two folders up
         log = os.path.abspath(a.baseline_tests)
         os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-        problems = check_test_log(log)
-        if a.json:
-            print(json.dumps({"result": "fail" if problems else "ok", "problems": [p.as_dict() for p in problems]},
-                             indent=2, ensure_ascii=False))
-            return 1 if problems else 0
-        for line in problems:
-            print(f"sdlc invariants: {line}")
-        if not problems:
-            print("sdlc invariants: every failing test is listed in the baseline; this run passes")
-        return 1 if problems else 0
+        return emit(check_test_log(log), a.json,
+                    "every failing test is listed in the baseline; this run passes")
     problems, deviations = [], ""
     changed = changed_since(a.base) if a.base else None
     for name, (state_path, change_path) in features().items():
@@ -385,14 +384,19 @@ def main(argv=None):
             problems += check_test_files(change_path)
     if a.base:
         problems += check_baseline(a.base, deviations)
-    if a.json:
+    return emit(problems, a.json, "ok")
+
+
+def emit(problems, as_json, ok_message):
+    """Print the result, one JSON document or a line per problem (then the ok line), and return the exit code."""
+    if as_json:
         print(json.dumps({"result": "fail" if problems else "ok", "problems": [p.as_dict() for p in problems]},
                          indent=2, ensure_ascii=False))
-        return 1 if problems else 0
-    for line in problems:
-        print(f"sdlc invariants: {line}")
-    if not problems:
-        print("sdlc invariants: ok")
+    else:
+        for line in problems:
+            print(f"sdlc invariants: {line}")
+        if not problems:
+            print(f"sdlc invariants: {ok_message}")
     return 1 if problems else 0
 
 

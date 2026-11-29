@@ -25,7 +25,6 @@ Anything else, or any error: the commits are reviewed exactly as given. The push
 import json
 import os
 import re
-import subprocess
 
 import globmatch  # sibling module: committed globs matched in bounded time
 import sdlc_layout  # sibling module: where feature state lives
@@ -40,12 +39,8 @@ NEVER_SKIP = re.compile(rf"^({_STEERING}|\.sdlc/config\.json$)")
 
 
 def _git(root, *args):
-    try:
-        p = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace",
-                           timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return p.stdout.strip() if p.returncode == 0 else None
+    import gitq
+    return gitq.text(root, *args, timeout=10)
 
 
 def _finished_by(root, state, shas):
@@ -57,10 +52,22 @@ def _finished_by(root, state, shas):
     return False
 
 
+def _touched(root, shas):
+    """The paths the given commits change, one git call per commit: only a done feature whose state file is among
+    them can be the one a commit finished, so the rest need no `git show`."""
+    paths = set()
+    for s in shas:
+        # -z: unquoted names, so a feature folder with a non-ASCII or quoted character still matches
+        out = _git(root, "diff-tree", "-z", "-r", "-m", "--root", "--no-commit-id", "--name-only", s) or ""
+        paths.update(p for p in out.split("\0") if p)
+    return paths
+
+
 def _active_features(root, shas=()):
     """The 2.0 features still active, and one the given commits themselves finish: Ship commits `Status: done`
     with the change, and that commit is reviewed as the active feature's it closes."""
     found = []
+    touched = _touched(root, shas) if shas else set()
     for f in sdlc_layout.features(root).values():
         try:
             with open(os.path.join(root, f["state"]), encoding="utf-8") as fh:
@@ -70,7 +77,8 @@ def _active_features(root, shas=()):
         if not sdlc_layout.PROCESS_RE.search(text):
             continue  # an older feature (no `Process: 3`) is migrated or finished on its own sdlc, not gated here
         if (re.search(r"^Status:[ \t]*active[ \t]*(\(|$)", text, re.M | re.I)
-                or shas and re.search(r"^Status:[ \t]*done", text, re.M | re.I) and _finished_by(root, f["state"], shas)):
+                or f["state"] in touched and re.search(r"^Status:[ \t]*done", text, re.M | re.I)
+                and _finished_by(root, f["state"], shas)):
             found.append(text)
     return found
 
@@ -324,12 +332,13 @@ def decide(repo_root, shas, reviewed):
                     and not _security_touched(repo_root, owner, None, None, full):
                 return {"defer": False, "skip": True, "shas": full, "own": full, "range": None, "active": True}
             return {"defer": False, "shas": full, "own": full, "range": None, "active": True}
-        if not _always() and not _active_features(repo_root, shas):
+        found = _active_features(repo_root, shas)
+        if not _always() and not found:
             return {"defer": True, "off": True, "shas": [], "own": [], "range": None, "active": False}
-        text = _active_feature(repo_root, shas)
-        stage = re.search(r"^Current:\s*Stage\s*(\d+)\b", text or "", re.M)
+        text = found[0] if len(found) == 1 else None
+        stage = sdlc_layout.stage_of(text, exact=True)  # case-sensitive, as this gate always read it
         base = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", text or "", re.M)
-        if not (stage and base) or _git(repo_root, "merge-base", "--is-ancestor", base.group(1), "HEAD") is None:
+        if stage is None or not base or _git(repo_root, "merge-base", "--is-ancestor", base.group(1), "HEAD") is None:
             return given
         start = _git(repo_root, "rev-parse", "--verify", "-q", base.group(1))
         point = _branch_point(repo_root)  # None on the default branch: nothing to count from, so never defer
@@ -339,7 +348,7 @@ def decide(repo_root, shas, reviewed):
         full = [_git(repo_root, "rev-parse", "--verify", "-q", s) or s for s in shas]
         since = (_git(repo_root, "rev-list", f"{anchor}..HEAD") or "").split()
         unreviewed = [s for s in since if s not in reviewed]
-        if (point and int(stage.group(1)) < sdlc_layout.REVIEW and len(unreviewed) < MAX_DEFER
+        if (point and stage < sdlc_layout.REVIEW and len(unreviewed) < MAX_DEFER
                 and not _touches_guarded_paths(repo_root, full)):
             return {"defer": True, "shas": [], "own": [], "range": None, "active": True}
         if (not _touches_guarded_paths(repo_root, full, NEVER_SKIP)

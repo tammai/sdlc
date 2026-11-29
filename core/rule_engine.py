@@ -83,6 +83,7 @@ class RuleEngine:
             Empty dict {} if no rules match.
         """
         hook_event = input_data.get('hook_event_name', '')
+        self._transcripts = {}  # path -> text, read once per run however many rules check it
         blocking_rules = []
         warning_rules = []
 
@@ -223,6 +224,22 @@ class RuleEngine:
             # Unknown operator
             return False
 
+    @staticmethod
+    def _read_transcript(transcript_path: str) -> str:
+        """The transcript's text, or '' when it can't be read (a warning on stderr)."""
+        try:
+            with open(transcript_path, 'r') as f:
+                return f.read()
+        except FileNotFoundError:
+            print(f"Warning: Transcript file not found: {transcript_path}", file=sys.stderr)
+        except PermissionError:
+            print(f"Warning: Permission denied reading transcript: {transcript_path}", file=sys.stderr)
+        except (IOError, OSError) as e:
+            print(f"Warning: Error reading transcript {transcript_path}: {e}", file=sys.stderr)
+        except UnicodeDecodeError as e:
+            print(f"Warning: Encoding error in transcript {transcript_path}: {e}", file=sys.stderr)
+        return ''
+
     def _extract_field(self, field: str, tool_name: str,
                       tool_input: Dict[str, Any], input_data: Dict[str, Any] = None) -> Optional[str]:
         """Extract field value from tool input or hook input data.
@@ -251,22 +268,14 @@ class RuleEngine:
             elif field == 'transcript':
                 # Read transcript file if path provided
                 transcript_path = input_data.get('transcript_path')
-                if transcript_path:
-                    try:
-                        with open(transcript_path, 'r') as f:
-                            return f.read()
-                    except FileNotFoundError:
-                        print(f"Warning: Transcript file not found: {transcript_path}", file=sys.stderr)
-                        return ''
-                    except PermissionError:
-                        print(f"Warning: Permission denied reading transcript: {transcript_path}", file=sys.stderr)
-                        return ''
-                    except (IOError, OSError) as e:
-                        print(f"Warning: Error reading transcript {transcript_path}: {e}", file=sys.stderr)
-                        return ''
-                    except UnicodeDecodeError as e:
-                        print(f"Warning: Encoding error in transcript {transcript_path}: {e}", file=sys.stderr)
-                        return ''
+                if not transcript_path:
+                    return None
+                cache = getattr(self, '_transcripts', None)
+                if cache is None:
+                    return self._read_transcript(transcript_path)
+                if transcript_path not in cache:
+                    cache[transcript_path] = self._read_transcript(transcript_path)
+                return cache[transcript_path]
             elif field == 'user_prompt':
                 # UserPromptSubmit sends the text as `prompt`; the rule field keeps its documented name
                 return input_data.get('prompt') or input_data.get('user_prompt', '')

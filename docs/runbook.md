@@ -1,6 +1,6 @@
 # sdlc runbook
 
-Maintainer procedures: tests, vendored code, releases, the smoke test, phase rules and the setup internals. For users, install, the health check and the fixes (R1–R19) are in the wiki: [Install](https://github.com/tammai/sdlc/wiki/Install), [Health check](https://github.com/tammai/sdlc/wiki/Health-check), [Troubleshooting](https://github.com/tammai/sdlc/wiki/Troubleshooting). The layout and dev loop are in [CONTRIBUTING](../CONTRIBUTING.md).
+Maintainer procedures: tests, vendored code, releases, the smoke test, phase rules and the setup internals. For users, install, the health check and the fixes (R1–R20) are in the wiki: [Install](https://github.com/tammai/sdlc/wiki/Install), [Health check](https://github.com/tammai/sdlc/wiki/Health-check), [Troubleshooting](https://github.com/tammai/sdlc/wiki/Troubleshooting). The layout and dev loop are in [CONTRIBUTING](../CONTRIBUTING.md).
 
 ## Maintenance
 
@@ -195,6 +195,10 @@ Every command prints one JSON object. Exit codes: 0 ok, 1 error, 2 refused becau
 | `objects [--enable]` | the domain model (spec 13): the objects file's `path` by the same rule Define's check uses (an `invalid` value named, never followed), whether it `exists` and is `on`, and the drafting `inputs` (the PRD, `PRODUCT.md`, up to 40 tracked schema, model, type, enum and route source files, no links, `more` counting the rest). `--enable` turns `objects` on in a finished, not spec-backed setup once the file passes `objects.py check`; else exit 2 |
 | `deploy [--target T] [--env NAME[:routine] …] [--runbook P]` | how the project deploys (config `deploy`): the target (`none`, `docker-compose`, `gcp-cloud-run`, `vercel`, `cloudflare`, `other`), the environments (plain ASCII names; routine only with `:routine`, refused for any name with a `prod`, `production`, `live` or `prd` part; `--env` replaces the list) and the runbook (a `.md` inside the repo, outside `.git/`, `.claude/` and `.sdlc/`, symlinks resolved; default `knowledge/runbooks/deploy.md`). Refuses a bad flag with exit 2. Prints only checked values: a stored one that fails is null or corrected and named in `invalid`, and recording drops it |
 | `guardrails [--render]` | the guardrails setup renders for the design mode (impeccable mode leaves out `sdlc-ui-hardcoded-values`); `--render` writes them all, seeded, leaving edited, foreign and declined ones (`rendered`, `kept`, `declined`) |
+| `conventions [<stack> <area>] [--package <name>] [--one-deployable]` | a stack's areas, or render one area's convention as `.claude/rules/<stack>-<area>.md` (Define does it on an area's first touch; setup never) |
+| `workbench list\|add …` | a workbench's repos from `workbench.json`: list them, or add one (clone, gitignore, record) |
+| `mode full\|advisory`, `skip <steps…>`, `checks solo\|shared`, `guard <name> on\|off`, `approval high-risk\|ml\|always`, `team on\|off`, `review-rounds <2-5>`, `done [<items…>]`, `storybook [on\|off]` | the config setters behind `/sdlc:setup <name>`: each reports what the hooks honour now, and a relaxation counts only once the trust anchor has shown it and the user replied |
+| `add-config-keys` | in a spec-backed repo, add sdlc 3.5's keys (`accept.start`, `accept.base_url`) where missing, empty |
 | `set-version <v> [--min-plugin m]` | advance `scaffold_version`; raises the pin, never lowers it |
 | `upgrade-plan` | regenerate / replace / review / restore / template_gone / outside (a recorded or new file that resolves outside the project through a link: never rendered or deleted), `agents` (off, in_sync or stale), plus pending migrations |
 | `eject [--apply] [--also <edited files>]` | dry run by default; applying deletes plugin files, removes recorded entries and the lock |
