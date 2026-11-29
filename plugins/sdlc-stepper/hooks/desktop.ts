@@ -5,7 +5,7 @@
 import type { Phase } from '../types'
 import { PHASES } from './sdlc'
 
-export type IconState = 'done' | 'current' | 'blocked' | 'todo'
+export type IconState = 'done' | 'current' | 'todo'
 
 export const GREEN = '#2DA44E'
 const GRAY = '#7C828C'

@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 4527858
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 02c0bbc tree 954634f5de7139651c6708cd20448ef187c746d7
-Slice: B4   Slice base: 02c0bbc   Slice gates: none
+Verified: 4871bea tree ed5059bc34a79432924eba3e1b6e095f0ab2f774
+Slice: B5   Slice base: 4871bea   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -58,6 +58,7 @@ parts in this session, back to back (autopilot here at the user's request)
 - `tests/test_code_health_fixes_b2.py` sha256:931de8ffe5773af4411951a386a5f41d71a042ae5e17f33e20c6f11553cbf1ba
 - `tests/test_code_health_fixes_b3.py` sha256:771396ed8e1d53b299b5806d23d056499be1258265bb55568c4434beec80f6ec
 - `tests/test_code_health_fixes_b4.py` sha256:eb3ef53b333342a0fb49e300fb62752561d95b3cca800b29b9bda61a152dca2d
+- `tests/test_code_health_fixes_b5.py` sha256:8697a413b72872d87ca62225120d662da52ccf1112d3c37c6efca6100ef353b7
 
 ## Gate log
 - 2026-11-29 autopilot: in this session, at the user's request (solve all 28 findings, carry on between parts)
@@ -70,6 +71,9 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: the fake file system's default mtime now follows each file's contents. Why: the stepper remembers finished state files by mtime (CH-8); the fake kept a file's mtime fixed across writes, which a real disk never does, so two Define-handover tests saw a stale file.
 - 2026-11-29 tests/test_ci_parity.py What: the parity test for AC-013 (manual AC: it passes at Base too); proven by changing one NAMED pattern in the seeded invariants.py, which failed 2 tests, then restoring it. Why: CH-10. Effect: none.
 - 2026-11-29 scripts/contracts/v1/test_contracts.py What: left unedited; its TestRunHttpMessages subclass still re-runs TestC4RunHttp's six tests. Why: the folder is vendored byte-identical from product-rebuild (never edited here, MANIFEST-checked). Effect: a ticket for upstream; the suite now runs the file, and the duplicate cp1252 test in tests/test_contracts_vendor.py is gone.
+- 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: the marks regex and comment drop the unreachable ◌ blocked mark. Why: CH-12 removed the 'blocked' icon state (B5).
+- 2026-11-29 NOTICE.md core/rule_engine.py What: NOTICE.md records the vendored patches (the brainstorm companion's removed code; hookify's rule_engine reading a transcript once per run, from B3). Why: patches to vendored files are listed there. Effect: none.
+- 2026-11-29 IconState What: the stepper's IconState type loses 'blocked'. Why: phaseState never returns it (CH-12, B5). Effect: none: no caller produced it.
 
 ## Open questions
 -

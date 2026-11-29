@@ -112,12 +112,12 @@ from gitutil import (  # noqa: E402,F401
     SKIP_FILE_SUFFIXES, _SECURITY_RISK_PATH_TOKENS,
     _LOW_PRIORITY_SUFFIXES, _LOW_PRIORITY_PATH_TOKENS,
     _prioritize_diff_files, _is_reviewable_source,
-    extract_file_paths_from_diff, parse_diff_into_files,
+    parse_diff_into_files,
     filter_preexisting_from_diff,
 )
 from diffstate import (  # noqa: E402,F401
     STOP_LOOP_STATE_TTL_SEC, PREVIOUS_FINDINGS_TTL_SEC,
-    save_baseline_sha, load_baseline_sha, record_touched_path,
+    load_baseline_sha, record_touched_path,
     consume_stop_state, restore_unreviewed_stop_state, record_reviewed_diff,
     get_baseline_file_content, capture_git_baseline,
     _REVIEWED_SHAS_BASENAME, _REVIEWED_SHAS_CAP,
@@ -158,7 +158,6 @@ from llm import (  # noqa: E402,F401
     _cap_files_for_prompt, _build_auth_headers, _call_claude, _call_claude_dual_or,
     _format_vulns_guidance, _format_vulns_summary, _finding_keys, _dedup_against_state,
     analyze_code_security, _agentic_commit_review_enabled, agentic_review,
-    analyze_security_concerns,
 )
 
 # LLM-based code security review (enabled by default when API key is available)
@@ -450,24 +449,6 @@ def atomic_check_and_mark_warning(session_id, warning_key):
     result = with_locked_state(session_id, _check)
     return result if result is not None else True
 
-def atomic_check_counter(session_id, counter_key, max_count):
-    """
-    Atomically check if a counter has reached its limit and increment if not.
-    Returns True if the counter is below max_count (should proceed),
-    False if it has reached or exceeded max_count (should skip).
-    """
-    def _check(state):
-        counters = state.get("counters", {})
-        current = counters.get(counter_key, 0)
-        if current >= max_count:
-            return False
-        counters[counter_key] = current + 1
-        state["counters"] = counters
-        return True
-
-    result = with_locked_state(session_id, _check)
-    return result if result is not None else True
-
 def atomic_check_rate_limit(session_id, key, max_per_window, window_s):
     """Rolling-window rate limit: allow at most `max_per_window` calls per
     `window_s` seconds, per (session_id, key).
@@ -476,7 +457,7 @@ def atomic_check_rate_limit(session_id, key, max_per_window, window_s):
     post-decision count (i.e., includes this call if allowed) so callers can
     emit it directly as a telemetry gauge.
 
-    Replaces session-lifetime `atomic_check_counter` for commit-review and
+    Replaces a session-lifetime counter for commit-review and
     push-sweep. Telemetry showed a small but persistent share of sessions hit
     the lifetime cap, and those were multi-day persistent sessions that then
     lost coverage for many subsequent commits — not burst abusers. A rolling
@@ -504,7 +485,7 @@ def atomic_check_rate_limit(session_id, key, max_per_window, window_s):
         return True, len(ts_list)
 
     result = with_locked_state(session_id, _check)
-    # State unavailable → fail-open (same posture as atomic_check_counter).
+    # State unavailable → fail-open (same posture as the old lifetime counter).
     return result if result is not None else (True, 0)
 
 # =====================================================================
@@ -2510,9 +2491,8 @@ def handle_stop_hook(input_data):
         concrete_guidance, vulns = analyze_code_security(
             diff_files, is_diff=True, previous_findings=previous_findings
         )
-        # NOTE: analyze_security_concerns disabled — it produces too many false positives
-        # on pre-existing patterns in starter code. The concrete vulnerability analysis
-        # is more precise and has severity filtering (high/critical only).
+        # Only the concrete vulnerability analysis runs: a broader areas-of-concern pass flagged too many
+        # pre-existing patterns in starter code.
 
         stop_review_elapsed = _time.time() - stop_review_start
         debug_log(f"Stop hook: LLM reviews took {stop_review_elapsed:.1f}s total")

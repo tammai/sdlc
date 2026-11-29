@@ -43,13 +43,6 @@ PREVIOUS_FINDINGS_TTL_SEC = int(os.environ.get("PREVIOUS_FINDINGS_TTL_SEC", "360
 # Git baseline + stop-state management
 # =====================================================================
 
-def save_baseline_sha(session_id, sha):
-    """Save the git baseline SHA to state."""
-    def _save(state):
-        state["baseline_sha"] = sha
-    with_locked_state(session_id, _save)
-
-
 def load_baseline_sha(session_id):
     """Load the git baseline SHA from state."""
     def _load(state):

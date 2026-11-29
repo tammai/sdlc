@@ -49,7 +49,6 @@ PATTERN_MAX_RULES = 50
 PATTERN_REMINDER_MAX_BYTES = 1024
 
 GUIDANCE_BASENAME = "claude-security-guidance.md"
-PATTERNS_BASENAMES = ("security-patterns.yaml", "security-patterns.yml", "security-patterns.json")
 
 # Module-level cache, loaded once per hook invocation by load_for_session().
 _guidance_block: str = ""

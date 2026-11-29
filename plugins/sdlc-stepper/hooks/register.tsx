@@ -289,8 +289,8 @@ export const register: Register = on => {
     const width = e.props.bodyColumns ?? 80
     const narrow = width < 60
     const framed = (e.props.maxRows ?? 3) >= 3
-    const mark = (state: IconState) => (state === 'done' ? '✓' : state === 'current' ? '●' : state === 'blocked' ? '◌' : '○')
-    const tone = (state: IconState) => (state === 'done' || state === 'current' ? 'success' : state === 'blocked' ? 'warning' : 'inactive')
+    const mark = (state: IconState) => (state === 'done' ? '✓' : state === 'current' ? '●' : '○')
+    const tone = (state: IconState) => (state === 'done' || state === 'current' ? 'success' : 'inactive')
 
     const mini = PHASES.flatMap((p: Phase, i) => {
       const state = phaseState(i, at)

@@ -17,9 +17,9 @@ const BACKLOG = `# Backlog
 | B3 | Issue list | — | 3 | B2 | S | todo |
 `
 
-// The marks of the stages and parts on the terminal band, in order: ✓ done, ● current, ○ not started, ◌ blocked
+// The marks of the stages and parts on the terminal band, in order: ✓ done, ● current, ○ not started
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const marks = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Text', text: /^[✓●○◌]$/ })).map((t: { text: string }) => t.text)
+const marks = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Text', text: /^[✓●○]$/ })).map((t: { text: string }) => t.text)
 
 const BAND = {
   plugin: 'sdlc-stepper',

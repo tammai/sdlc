@@ -33,8 +33,7 @@ GIT_CMD = [
     "-c", "core.hooksPath=/dev/null",
     # core.quotePath=false: emit raw UTF-8 in path-emitting commands instead
     # of C-quoting non-ASCII bytes (default `"\\303\\201vila/..."` vs
-    # `Ávila/...`). Downstream parsers — both ours (parse_diff_into_files,
-    # extract_file_paths_from_diff) and Python stdlib (os.path.isabs,
+    # `Ávila/...`). Downstream parsers — both ours (parse_diff_into_files) and Python stdlib (os.path.isabs,
     # os.path.join) — expect raw paths and silently drop / mishandle the
     # quoted form. Adding the flag globally to GIT_CMD covers every
     # subprocess.run site that uses the splat — diff feeders, rev-parse
@@ -879,7 +878,7 @@ def _git_diff_range(repo_root, base, head="HEAD"):
         # GIT_CMD globally passes core.quotePath=false (see definition) so
         # non-ASCII paths in `diff --git a/... b/...` headers come through as
         # raw UTF-8, not C-quoted. Required by the downstream
-        # parse_diff_into_files / extract_file_paths_from_diff regex.
+        # parse_diff_into_files regex.
         r = subprocess.run(
             [*GIT_CMD, "diff", "-p", "--no-color", "--no-ext-diff", "--no-textconv", base, head],
             cwd=repo_root, capture_output=True, timeout=30,
@@ -1790,20 +1789,6 @@ def _iter_diff_sections(diff_output):
             yield paths[1] or paths[0], paths[0], lines[1:]
         else:
             _unparsed_diff_headers.add(lines[0])
-
-
-def extract_file_paths_from_diff(diff_output):
-    """
-    Extract file paths from unified diff output (without content).
-    Only includes files with source code extensions.
-    """
-    if not diff_output or not diff_output.strip():
-        return []
-
-    return [
-        file_path for file_path, old_path, _ in _iter_diff_sections(diff_output)
-        if _section_is_reviewable(file_path, old_path)
-    ]
 
 
 def parse_diff_into_files(diff_output):
