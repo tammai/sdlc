@@ -83,9 +83,9 @@ async function load($: EngineInterface, repos: string[], shown: View | null): Pr
     // A shipped feature stays only while it is the one shown and this session shipped it: in a workbench another
     // session's ship of it looks the same on disk, and must not keep it here or hide older active features
     if (!parsed || parsed.shipped && !(shown && shown.repo === c.repo && shown.feature === parsed.feature && shippedHere.has(parsed.feature))) {
-      // remembered until it changes: a finished feature isn't read again on every tool call
-      // (an unread file isn't: it may be mid-write)
-      if (s && (!parsed || !shippedHere.has(parsed.feature))) passed.set(c.state, c.mtime)
+      // remembered until it changes: a finished feature isn't read again on every tool call; a file that didn't
+      // read or parse isn't, as it may be mid-write and a coarse timestamp can keep its mtime (code review CR-3)
+      if (parsed && !shippedHere.has(parsed.feature)) passed.set(c.state, c.mtime)
       continue
     }
     const b = await text($, c.backlog)

@@ -10,13 +10,13 @@ Started: 2026-11-29
 Base: 4527858
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 208878d tree 59afc782d5ec9dc825fabb0f218d038ab5d5376c
+Verified: fdce7a2 tree fb1b2113dcc5fc28dd488a1c7e8053fae9d02628
 Slice: B9   Slice base: 208878d   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
 - [x] 1 Define   — the change file, the plan sections below
-- [ ] 2 Build
+- [x] 2 Build
 - [ ] 3 Review   — the change file's ## Review
 - [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
 
@@ -67,6 +67,9 @@ parts in this session, back to back (autopilot here at the user's request)
 ## Gate log
 - 2026-11-29 autopilot: in this session, at the user's request (solve all 28 findings, carry on between parts)
 - 2026-11-29 Stage 1: pass — plan self-approved (L): every CH-1..CH-28 maps to an AC; no open questions; decisions settled by the report and the code; nothing irreversible
+- 2026-11-29 Stage 2: pass
+- 2026-11-29 review: ran code (L) and security (Risk: high: the security review's prompts, the guards' lexer, every git call), self-chosen: L
+- 2026-11-29 Stage 3: fail — security review r1: SEC-1, SEC-2 high
 
 ## Deviations
 - 2026-11-29 setup What: sdlc setup none (the plugin's own repo); suite on Python 3.9.6 (no 3.10 here). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand.
@@ -92,6 +95,11 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 tests/test_ci_baseline.py tests/test_code_health.py tests/test_code_health_plan.py tests/test_code_health_review.py tests/test_contract_check.py tests/test_definition_of_done.py tests/test_diff_stats.py tests/test_guarded_changes.py tests/test_guarded_hardening.py tests/test_guards.py tests/test_invariants.py tests/test_objects_review.py tests/test_prune.py tests/test_recorded_tests.py tests/test_review_rounds.py tests/test_scaffold.py tests/test_sdlc_review_gate.py tests/test_setup_skill_shell.py tests/test_ship.py tests/test_spec_backed.py tests/test_spec_backed_mode.py tests/test_stack_blueprints.py tests/test_test_lock.py tests/test_trust_anchor.py tests/test_verify.py tests/test_worktree_root.py  What: the test files B8 touched (shared helpers in, their own copies out; repeated tests merged). Why: CH-22 to CH-26 (B8; detail in the tests/helpers.py line above). Effect: no assertion dropped; the suite passes (1045).
 - 2026-11-29 test-change tests/test_code_health_fixes_b9.py What: AC-025 reads the diagram's totals in its own form ("Trivial 4, S 15, …" and "Conditional counts: …"), not slash-separated. Why: the first check assumed a format the SVG never used.
 - 2026-11-29 docs/diagrams/sdlc_track_matrix.svg docs/specs/rebuild-upgrade/01-shared-contracts.md docs/specs/rebuild-upgrade/03-sdlc.md docs/specs/12-control-contract.md docs/wiki/Limitations.md What: B9's docs beyond its task list (the matrix diagram's totals, the shared-contracts and 03-sdlc specs, the Limitations table filled from the CHANGELOG and spec 11). Why: CH-27, CH-28. Effect: docs only. Left as a ticket: spec 11 says Codex 0.162 was smoke-tested, other records 0.154.0; the repo can't say which is right.
+- 2026-11-29 Public Surface What: the surface as built is gitq.run and gitq.text (hooks/gitq.py) and gitutil._git, not gitutil.git_run; sdlc_scopes.repo_config and sdlc_layout.active_at as listed. Why: code review r1 CR-5. Effect: the record now matches the code (the change file's CH-13 decision and AC-017 reworded, the CHANGELOG line too).
+- 2026-11-29 test-change tests/test_code_health_fixes_b3.py What: AC-007's header-only test removed; AC-007 is now manual (the header-only read withdrawn). Why: security review r1 SEC-1: reading part of a state file let padding hide an active feature from the guards.
+- 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: a test that a half-written state file is read again at the same mtime. Why: code review r1 CR-3.
+- 2026-11-29 hooks/sdlc_layout.py hooks/sdlc_review_gate.py hooks/gitq.py hooks/read_only_watch.py plugins/sdlc-stepper/hooks/register.tsx What: review r1 fixes: active() reads each state file whole again (SEC-1); _touched reads diff-tree -z (SEC-2 = CR-1); the review gate's stage needs a case-sensitive Current: line as before (SEC-6); gitq refuses an empty folder (CR-2); the watch reads a git that didn't run as unreadable (CR-4); the stepper never remembers a file that didn't parse (CR-3). Why: code and security reviews r1. Effect: CH-3's header-only speed-up is withdrawn (a ticket: a per-process cache).
+- 2026-11-29 tests/test_code_health_fixes_review.py What: the review round 1 fixes' tests (a padded state file, a quoted feature folder, an empty git folder, a git that can't run for the watch). Why: SEC-1, SEC-2/CR-1, CR-2, CR-4. Effect: none beyond those fixes.
 
 ## Open questions
 -

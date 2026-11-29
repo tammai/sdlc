@@ -667,3 +667,17 @@ test('reads only the newest state file that applies, and skips finished ones it 
   expect((await ui.find({ type: 'Text', text: /older-live/ }))?.text).toContain('older-live')
   await ui.unmount()
 })
+
+test('a state file read half-written is read again, even when its mtime stays the same', async ($, on) => {
+  // code review CR-3: a coarse timestamp can keep the mtime across the write that finishes the file
+  const files: Record<string, string> = { '.sdlc/config.json': '{}', '.sdlc/state/f.md': '# f\nStat' }
+  repo(on, files, { '.sdlc/state/f.md': 5 })
+  withEngineFallback(on)
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  files['.sdlc/state/f.md'] = STATE
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await marks(ui)).toEqual(['✓', '●', '○', '○'])
+  await ui.unmount()
+})

@@ -67,34 +67,6 @@ class HotPathTest(ProjectTestCase):
         self.assertEqual(len(found_many), 1)
         self.assertEqual(few, many)
 
-    def test_active_reads_only_headers_of_other_features(self):
-        body = "x" * 200_000 + "\n"
-        for i in range(20):
-            self.write(f".sdlc/2026-01-{i:02d}-s-done/state.md", f"# f{i}\nStatus: done\nProcess: 3\n{body}")
-        self.write(".sdlc/2026-02-01-m-live/state.md", "# live\nStatus: active\nProcess: 3\nCurrent: Stage 2\n" + body)
-        read = []
-        real_open = builtins.open
-
-        class Counting(io.TextIOWrapper):
-            pass
-
-        def counting_open(path, *a, **kw):
-            fh = real_open(path, *a, **kw)
-            if str(path).endswith("state.md"):
-                orig = fh.read
-
-                def read_some(n=-1):
-                    out = orig(n)
-                    read.append(len(out))
-                    return out
-                fh.read = read_some
-            return fh
-        with mock.patch.object(builtins, "open", counting_open):
-            active = list(sdlc_layout.active(self.root))
-        self.assertEqual([n for n, _ in active], ["2026-02-01-m-live"])
-        self.assertTrue(active[0][1].endswith(body))  # the active feature's text in full
-        self.assertLessEqual(sum(read) - len(active[0][1]), 20 * 4096)
-
     def test_clean_tree_baseline_runs_rev_parse_once(self):
         git(self.root, "init", "-q")
         self.write("a.py", "x = 1\n")

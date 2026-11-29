@@ -15,7 +15,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
   - A Stop reads the transcript once, however many rules check it.
   - On Codex, Cursor and Antigravity, an event's hook scripts run in parallel.
   - A workbench's guards lex a command once.
-- **Every git call goes through one runner** (`hooks/gitq.py`), so `core.fsmonitor=false` is always set: a downloaded repo's `.git/config` can't start a command through it. The runner decodes UTF-8 with replacement and never raises.
+- **Git calls go through one runner** (`hooks/gitq.py`): `core.fsmonitor=false` is always set, so a downloaded repo's `.git/config` can't start a command through it, and output decodes as UTF-8 with replacement. The runner itself never raises; callers that raised before still raise. Two low-level calls keep their own subprocess (a command line split when too long, a diff read to a byte cap), both on the security hooks' GIT_CMD, which sets the same flag.
 - **CI cancels a pull request's superseded runs** (a `concurrency` group), and the suite now runs the vendored contract tests, which no workflow ran before.
 - **Docs that had drifted from the code are fixed:**
   - the stage numbers in `flow.md`'s state template and specs 02 and 12;

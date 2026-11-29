@@ -57,8 +57,9 @@ def _touched(root, shas):
     them can be the one a commit finished, so the rest need no `git show`."""
     paths = set()
     for s in shas:
-        out = _git(root, "diff-tree", "-r", "-m", "--root", "--no-commit-id", "--name-only", s) or ""
-        paths.update(p.strip() for p in out.splitlines() if p.strip())
+        # -z: unquoted names, so a feature folder with a non-ASCII or quoted character still matches
+        out = _git(root, "diff-tree", "-z", "-r", "-m", "--root", "--no-commit-id", "--name-only", s) or ""
+        paths.update(p for p in out.split("\0") if p)
     return paths
 
 
@@ -335,7 +336,8 @@ def decide(repo_root, shas, reviewed):
         if not _always() and not found:
             return {"defer": True, "off": True, "shas": [], "own": [], "range": None, "active": False}
         text = found[0] if len(found) == 1 else None
-        stage = sdlc_layout.stage_of(text)
+        # its old pattern was case-sensitive: a lowercase `current:` line is never read as a stage, so never deferred
+        stage = sdlc_layout.stage_of(text) if re.search(r"^Current:", text or "", re.M) else None
         base = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", text or "", re.M)
         if stage is None or not base or _git(repo_root, "merge-base", "--is-ancestor", base.group(1), "HEAD") is None:
             return given

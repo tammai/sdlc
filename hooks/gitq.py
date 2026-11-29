@@ -15,6 +15,8 @@ def run(root, *args, timeout=None, env=None, input=None, text=True, prefix=None)
     """(returncode, stdout, stderr) of `git -C root <args>`; -1 and the reason when git can't run. `prefix`
     replaces the git command and its -c flags (the security hooks' GIT_CMD); `root` None runs in the current
     folder. `text=False` keeps stdout and stderr as bytes."""
+    if root == "":  # `-C ""` would run git in the hook's own folder; an empty folder name is no repo
+        return -1, ("" if text else b""), "no folder given"
     cmd = list(prefix or BASE)
     if root is not None:
         cmd += ["-C", str(root)]
