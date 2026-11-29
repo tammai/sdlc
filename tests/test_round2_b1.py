@@ -1,6 +1,7 @@
 """Code-health round 2, B1 (CH-1, #157, todo): one active rule for the guards and the commit-review gate; a web-fetch
 dispatch needs no model; CI's baseline growth check fails closed when it can't read the base."""
 import glob
+import json
 import os
 import re
 import subprocess
@@ -46,6 +47,11 @@ class GuardTest(ProjectTestCase):
                 continue
             with self.subTest(os.path.basename(path)), open(path, encoding="utf-8") as f:
                 self.assertIsNone(OWN_RULE.search(f.read()))
+        from helpers import run_hook  # the trust anchor anchors it too (review r1 L4)
+        run_hook([sys.executable, os.path.join(HOOKS, "trust_anchor.py")],
+                 {"hook_event_name": "Stop", "cwd": self.root, "stop_hook_active": False}, self.root)
+        with open(os.path.join(self.root, ".sdlc", ".work", "trust-anchor.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f).get("login", {}).get("status"), "active")
         self.assertEqual(sdlc_layout.base_of(f"Base: `{self.base[:7]}`\n"), self.base[:7])
         self.assertIsNone(sdlc_layout.base_of("Base: none\n"))
 

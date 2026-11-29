@@ -418,6 +418,20 @@ def accepted(root):
     return committed(root)
 
 
+def ensure_work_dir(base):
+    """Make `<base>/.sdlc/.work/` (when missing) holding a `.gitignore` of `*`, so whichever hook writes there first,
+    the folder never shows as untracked (an existing .gitignore is kept, and a link there is never written through).
+    The one way every hook creates the folder. Never raises."""
+    import os
+    try:
+        work = os.path.join(base, ".sdlc", ".work")
+        os.makedirs(work, exist_ok=True)
+        with open(os.path.join(work, ".gitignore"), "x", encoding="utf-8") as f:
+            f.write("# sdlc's working files: never committed\n*\n")
+    except OSError:
+        pass  # the record matters more; setup's gitignore step still adds the folder
+
+
 def write_record(base, rel, data):
     """Write the JSON record `rel` under `base` as a fresh regular file swapped into place: a FIFO there can't hang
     the hook and a link there is replaced, never written through. False when it can't be written."""
@@ -434,11 +448,7 @@ def write_record(base, rel, data):
             return False  # a linked folder would carry the record out of the repo
         if work:  # the folder ignores itself, whoever made it and whether or not setup's gitignore step ran (an app
             # repo's existing .sdlc/.work: 3.15.0 smoke test G, then approval review r7); an existing file is kept
-            try:
-                with open(os.path.join(base, ".sdlc", ".work", ".gitignore"), "x", encoding="utf-8") as f:
-                    f.write("# sdlc's working files: never committed\n*\n")
-            except OSError:
-                pass  # the record matters more; setup's gitignore step still adds the folder
+            ensure_work_dir(base)
         fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=os.path.dirname(full))
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)

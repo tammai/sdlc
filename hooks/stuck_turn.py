@@ -66,7 +66,8 @@ def main():
     nudge = saved["counts"][key] >= REPEATS and not saved.get("nudged") and not capped(root)
     if nudge:
         saved["nudged"] = True
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    import sdlc_scopes  # noqa: PLC0415  (the folder ignores itself, whichever hook makes it)
+    sdlc_scopes.ensure_work_dir(root)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(saved, f)
     if nudge:

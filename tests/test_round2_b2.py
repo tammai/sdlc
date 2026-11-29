@@ -85,6 +85,22 @@ class BaselineTest(ProjectTestCase):
                 checks = {c["check"]: c for c in json.loads(p.stdout)["checks"]}  # the report parses: no traceback
                 self.assertEqual(checks["baseline"]["status"], "warn")
                 self.assertIn("`baseline`", checks["baseline"]["detail"])
+        # the generated test job fetches the history when the baseline can waive a run (review r1 M2): the waiver
+        # reads the baseline at an active feature's Base:, which a shallow checkout doesn't have
+        cfg = {"project": {"kind": "brownfield", "stack": ["python"]}, "commands": {"test": "python3 t.py"}}
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+
+        def checkout_depth():
+            code, data, out = scaffold(made, "preview", "builtin:ci", json=True)
+            self.assertEqual(code, 0, out)
+            return "fetch-depth: 0" in data["text"]
+        with open(os.path.join(made, ".sdlc", "baseline.md"), "w", encoding="utf-8") as f:
+            f.write(BASELINE.format(rows="| — | none | | |"))
+        self.assertFalse(checkout_depth())
+        with open(os.path.join(made, ".sdlc", "baseline.md"), "w", encoding="utf-8") as f:
+            f.write(BASELINE.format(rows=ROW_A))
+        self.assertTrue(checkout_depth())
 
     def test_anchor_watches_the_configured_baseline(self):
         self.write(".gitignore", ".sdlc/.work/\n")
@@ -103,6 +119,9 @@ class BaselineTest(ProjectTestCase):
         self.write("docs/baseline.md", BASELINE.format(rows=ROW_A + "\n" + ROW_B))
         self.assertIn("docs/baseline.md lists failing tests it didn't at Base: api | t.py › test_b",
                       stop()["systemMessage"])
+        # a configured path holding a control character is never printed (review r1 L6)
+        self.configure("docs/base\x1bline.md")
+        self.assertIn("another path", stop()["systemMessage"])
 
     def test_ci_reads_the_baseline_at_base_and_waives_strictly(self):
         def run(*args):

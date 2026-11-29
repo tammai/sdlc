@@ -51,7 +51,8 @@ def load(root):
 
 def save(root, saved):
     path = os.path.join(root, STATE)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    import sdlc_scopes  # noqa: PLC0415  (the folder ignores itself, whichever hook makes it)
+    sdlc_scopes.ensure_work_dir(root)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(saved, f, indent=2)
 

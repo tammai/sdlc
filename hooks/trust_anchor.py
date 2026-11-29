@@ -61,6 +61,12 @@ def baseline_failures(text):
     return sorted({f"{pkg} | {test}" for pkg, test in sdlc_scopes.baseline_tests(text)})
 
 
+def shown_path(path):
+    """A configured path as a notice may print it: one holding a control character is "another path", as Ship says."""
+    import sdlc_scopes  # noqa: PLC0415
+    return "another path" if sdlc_scopes.odd_name(path) else path
+
+
 def baseline_at(root, base):
     """(path now, its text now, its text at `base` or None, path config named at `base`): the configured baseline
     (sdlc_scopes.configured_baseline), read inside the repo only, never through a link."""
@@ -118,11 +124,11 @@ def check(root, name, text, anchor, shown):
         where, text_now, at_base, then = baseline_at(root, base)
         now = baseline_failures(text_now)
         if then != where:
-            notices.append(f"config's `baseline` named {then} at Base: and names {where} now")
+            notices.append(f"config's `baseline` named {shown_path(then)} at Base: and names {shown_path(where)} now")
         elif at_base is not None:
             added = sorted(set(now) - set(anchor.get("baseline_ok", baseline_failures(at_base))))
             if added:
-                notices.append(f"{where} lists failing tests it didn't at Base: {', '.join(added[:5])}")
+                notices.append(f"{shown_path(where)} lists failing tests it didn't at Base: {', '.join(added[:5])}")
         anchor["baseline_seen"] = now
         cmds_base = commands(vf.git(root, "show", f"{base}:./.sdlc/config.json"))
         import sdlc_scopes  # noqa: PLC0415  (a config linked out of the repo reads as absent, as verify reads it)
@@ -357,7 +363,8 @@ def main():
     for name, f in ({} if advisory else located).items():  # advisory: only the mode change is said
         text = read(os.path.join(root, f["state"])) or ""
         seen.add(name)
-        status = (field(text, "Status") or "").lower()
+        # the guards' one rule (sdlc_layout.is_active): `active - paused`, or a second Status line, is anchored too
+        status = "active" if sdlc_layout.is_active(text) else (field(text, "Status") or "").lower()
         was = saved.get(name, {})
         if status == "active" and (sdlc_layout.PROCESS_RE.search(text) or was.get("status") == "active"):
             features[name] = text  # a current feature, or one already anchored (so a changed Process: line shows)

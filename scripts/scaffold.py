@@ -1741,10 +1741,14 @@ def generate_ci(p, package=None):
         "permissions:", "  contents: read", "",
         "defaults:", "  run:", "    shell: bash  # Git Bash on Windows runners: same shell everywhere", "",
         "jobs:"]
+    # A baseline waiver reads the baseline as it was at an active feature's Base: (invariants.py), so the job needs
+    # the history; a shallow checkout would fail every waivable run closed (review r1 M2)
+    history = [pad + "  with:", pad + "    fetch-depth: 0"] if baselined_tests(p) else []
     for i, (job, runs, stacks, steps) in enumerate(jobs):
         lines += ([""] if i else []) + [
             f"  {job}:", "    strategy:", "      fail-fast: false", "      matrix:", f"        os: {json.dumps(runs)}",
-            "    runs-on: ${{ matrix.os }}", "    timeout-minutes: 30", "    steps:", pad + "- uses: actions/checkout@v7"]
+            "    runs-on: ${{ matrix.os }}", "    timeout-minutes: 30", "    steps:", pad + "- uses: actions/checkout@v7",
+            *history]
         for st in dict.fromkeys(stacks):
             if st in CI_SETUP:
                 lines += [pad + x.format(**values) for x in CI_SETUP[st]]

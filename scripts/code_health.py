@@ -290,6 +290,7 @@ def stale_refs(root, texts, knowledge, in_git):
                 # by the text first, then no link on the way: every stat below stays inside the repo (a lead never
                 # tells whether a folder outside it exists)
                 inside = [t for t in tries if t != ".." and not t.startswith("../") and not os.path.isabs(t)
+                          and not re.match(r"[A-Za-z]:", t)  # a drive-relative `C:x` isn't isabs on Windows
                           and not through_link(root, t) and scaffold.inside_repo(root, t)]
                 if not relative:  # a path in backticks may name another repo's file: only a real folder's counts
                     inside = [t for t in inside if os.path.isdir(os.path.join(root, os.path.dirname(t)))]
@@ -339,6 +340,16 @@ def ignore_entries(root, not_read):
     return {"file": IGNORE_FILE, "entries": entries, "skipped": skipped}
 
 
+def report_order(name):
+    """Sort key: by day; on a day, the names from before reports carried a time (`<day>.md`, `<day>-2.md`) first, in
+    run order, then `<day>-<HHMMSS>[-n].md` by time. By name alone, never mtime (a checkout gives them all one)."""
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})(?:-(\d{6}))?(?:-(\d+))?\.md$", name)
+    if not m:
+        return (name[:10], 2, name, 0)
+    day, time_, n = m.group(1), m.group(2), int(m.group(3) or 1)
+    return (day, 1, time_, n) if time_ else (day, 0, "", n)
+
+
 def last_report(root):
     """The newest report the command may read: never one linked out of the repo, nor one in a linked-out folder."""
     if through_link(root, REPORTS) or not os.path.isdir(os.path.join(root, REPORTS)):
@@ -349,8 +360,7 @@ def last_report(root):
         return None
     names = [n for n in names if re.match(r"^\d{4}-\d{2}-\d{2}.*\.md$", n)
              and not os.path.islink(os.path.join(root, REPORTS, n)) and os.path.isfile(os.path.join(root, REPORTS, n))]
-    # by day, then by when it was written: `<day>-2.md` (before names carried a time) and `<day>-<HHMMSS>.md` mix
-    names.sort(key=lambda n: (n[:10], os.path.getmtime(os.path.join(root, REPORTS, n)), n))
+    names.sort(key=report_order)
     return f"{REPORTS}/{names[-1]}" if names else None
 
 

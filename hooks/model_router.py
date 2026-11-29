@@ -61,7 +61,8 @@ def log(root, tool_input, states, reason):
              "agent": tool_input.get("subagent_type") or "general-purpose", "model": tool_input.get("model"),
              "denied": bool(reason)}
     path = os.path.join(root, ".sdlc", ".work", "dispatches.jsonl")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    import sdlc_scopes  # noqa: PLC0415  (the folder ignores itself, whichever hook makes it)
+    sdlc_scopes.ensure_work_dir(root)
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
 

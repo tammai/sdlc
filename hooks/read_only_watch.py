@@ -202,7 +202,7 @@ def seed(root, listed, names=None, members=None):
     data.pop("reported", None)
     save(path, data)
     marker = os.path.join(root, MARKER)
-    os.makedirs(os.path.dirname(marker), exist_ok=True)
+    sdlc_scopes.ensure_work_dir(root)  # the folder ignores itself, whichever hook makes it
     with open(marker, "w", encoding="utf-8") as f:
         f.write(f"the read-only watch's baseline for this workbench:\n{path}\n")
     return done, cleared

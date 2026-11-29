@@ -10,13 +10,13 @@ Started: 2026-11-29
 Base: 93ad9c1
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 52c631b tree ba134ea8d57c04aebcb1d01337b69e7b1a49c85d
+Verified: 4bd22a8 tree f8efdece94f9361ba3c342094d487f92abfc6209
 Slice: B7   Slice base: 52c631b   Slice gates: none
-Current: Stage 2 – Build
+Current: Stage 3 – Review
 
 ## Stages
 - [x] 1 Define   — the change file, the plan sections below
-- [ ] 2 Build
+- [x] 2 Build
 - [ ] 3 Review   — the change file's ## Review
 - [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
 
@@ -59,6 +59,7 @@ parts in this session, back to back (the user asked to plan all, then work throu
 
 ## Gate log
 - 2026-11-29 Stage 1: pass — plan approved by the user (Approve); approvals: document the limit; vendored subclass: note, no issue
+- 2026-11-29 Stage 2: pass — all parts B1-B7 done; full suite 1069 OK; stepper 29 pass
 
 ## Deviations
 - 2026-11-29 setup What: sdlc setup none (the plugin's own repo); suite on Python 3.9.6 (no 3.10 here). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand.
@@ -83,6 +84,12 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - 2026-11-29 drift tests/test_approval.py tests/test_autopilot_spec_questions.py tests/test_ci_baseline.py tests/test_code_health_fixes_b7.py tests/test_context_diet.py tests/test_definition_of_done.py tests/test_doctor.py tests/test_guarded_changes.py tests/test_guardrails_render.py tests/test_guardrails_render_review.py tests/test_guards.py tests/test_hookify.py tests/test_host_hook.py tests/test_hosts.py tests/test_invariants.py tests/test_modes.py tests/test_objects.py tests/test_objects_review.py tests/test_objects_setup.py tests/test_objects_setup_review.py tests/test_pre_release.py tests/test_project_templates.py tests/test_recorded_tests.py tests/test_review_rounds.py tests/test_role_guard.py tests/test_scaffold.py tests/test_sdlc_layout.py tests/test_session_above_repo.py tests/test_spec_backed.py tests/test_spec_backed_fixes.py tests/test_spec_backed_mode.py tests/test_stack_blueprints.py tests/test_storybook.py tests/test_team_mode.py tests/test_test_lock.py tests/test_ui_evidence.py tests/test_user_answer.py tests/test_verify.py tests/test_workbench.py tests/test_worktree_root.py  What: B6 moved these files' private fixtures to tests/helpers.py, built their set-up repos once, and merged the duplicate workbench tests. Why: AC-016 to AC-018 (CH-8, CH-13 to CH-15); task 6 named the tests folder, not each file. Effect: same assertions (1066 to 1069: +3 B6, +2 B7, -2 merges, each merged assertion kept).
 - 2026-11-29 drift .claude-plugin/marketplace.json hooks/security_reminder_hook.py What: the marketplace entry names the fifth sdlc-extras agent (feature-reviewer); the security hook's docstring no longer describes the removed areas-of-concern pass. Why: AC-019 (CH-16, CH-17). Effect: text only.
 - 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: the stepper's repeated stubs became answering, reviewRepo (AT_REVIEW), ship and look helpers; all 94 expects kept. Why: AC-018 (CH-15).
+- 2026-11-29 test-change tests/test_round2_b3.py What: AC-009's test adds a .gitignore line hiding a whole folder that holds a manifest, and checks an ignored folder is never listed file by file; AC-008's checks a '..n' folder is keyed as nested and a folder link out is never listed; AC-010's checks four more closing-tag spellings. Why: security review r1 L1-L4 of this feature.
+- 2026-11-29 test-change tests/test_round2_b1.py What: AC-001's test checks the trust anchor anchors an 'active - paused' feature (review r1 L4). Why: code review round 1 of this feature; each check fails without its fix.
+- 2026-11-29 test-change tests/test_round2_b2.py What: AC-004's test checks the generated test job fetches full history when the baseline lists a test, and AC-005's that a configured path with a control character prints as 'another path' (review r1 M2, L6). Why: code review round 1 of this feature; each check fails without its fix.
+- 2026-11-29 test-change tests/test_round2_b3.py What: AC-007's test checks model_router's log makes .sdlc/.work ignore itself; AC-008's checks a dialog question naming nested/z/state.md approves only the nested z; AC-009's checks an ignored .npmrc from before Base isn't reported (review r1 M4, L2, M1). Why: code review round 1 of this feature; each check fails without its fix.
+- 2026-11-29 test-change tests/test_round2_b5.py What: AC-015's test checks report names order by name, never mtime (review r1 L5). Why: code review round 1 of this feature; each check fails without its fix.
+- 2026-11-29 drift hooks/review_rounds.py hooks/stuck_turn.py ensure_work_dir hiding_rules holds_watched report_order shown_path  What: review round 1 fixes: guarded_changes hiding_rules/holds_watched/_mtime (a new ignore rule hiding a watched folder; ignored files count only when written since Base), sdlc_scopes.ensure_work_dir (every .work writer), trust_anchor shown_path, code_health report_order, plan_approval SKIP/nested_repos listing. Why: code review r1 H1, M1, M4, L1, L5, L6 and security review r1 L1-L4. Effect: stricter where a guard changed; M1 drops a false positive (an ignored file from before Base), documented as an agent-settable time.
 
 ## Open questions
 -

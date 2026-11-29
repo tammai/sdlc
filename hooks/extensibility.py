@@ -148,9 +148,12 @@ def _load_guidance(cwd: Optional[str]) -> str:
 
 
 def _escape_closing(text: str) -> str:
-    """The guidance with any closing tag of its block escaped, so the file can't end the block early and write
-    outside it (SEC-3): `</project-security-guidance>` in any case or spacing becomes `<\\/project-...>`."""
-    return re.sub(r"<\s*/\s*(project-security-guidance)\s*>", r"<\\/\1>", text, flags=re.I)
+    """The guidance with its block's tag name neutralised wherever it appears, so no spelling of a closing tag
+    (spacing, attributes, a zero-width or full-width character) can end the block early (SEC-3): format characters
+    are dropped, then every `project-security-guidance`, in any case and with any dash, loses its dashes."""
+    import unicodedata
+    text = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf")
+    return re.sub(r"project[\W_]{0,3}security[\W_]{0,3}guidance", "project security guidance", text, flags=re.I)
 
 
 def _wrap_guidance(guidance: str) -> str:

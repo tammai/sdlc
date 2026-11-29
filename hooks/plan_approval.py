@@ -27,7 +27,6 @@ import verify_freshness as vf  # sibling hook: project root
 HEADER = "Approve plan"  # the question tool caps a header at 12 characters
 STORE = os.path.join(".sdlc", ".work", "approvals.json")
 TYPED = re.compile(r"approve(?:\s+([A-Za-z0-9][\w./-]*?))?[.!]?", re.I)
-NAME = re.compile(r"[A-Za-z0-9][\w./-]*[A-Za-z0-9]|[A-Za-z0-9]")  # a feature named in a question: `x` or `nested/x`
 
 
 def key(store, repo, feature):
@@ -38,17 +37,31 @@ def key(store, repo, feature):
         rel = os.path.relpath(os.path.realpath(repo), os.path.realpath(store))
     except ValueError:  # another drive
         return feature
-    return feature if rel == "." or rel.startswith("..") else rel.replace(os.sep, "/") + "/" + feature
+    if rel == "." or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+        return feature  # the store's own repo, or one outside it (as before): the bare name
+    return rel.replace(os.sep, "/") + "/" + feature  # a folder named `..n` inside the repo is nested too
+
+
+SKIP = {".git", ".sdlc", "node_modules", "vendor", ".venv", "venv", "__pycache__", "dist", "build", "target"}
 
 
 def nested_repos(project):
-    """Repos one or two folders inside `project` that hold `.sdlc` (a nested repo, a workbench's app repo)."""
-    import glob  # noqa: PLC0415
+    """Repos one or two folders inside `project` that hold `.sdlc` and `.git` (a nested repo, a workbench's app repo).
+    A folder link is never entered, so no state file outside the project is read through one, and the folders that
+    hold dependencies or build output are never listed (this runs on every prompt)."""
     found = []
-    for pattern in ("*", os.path.join("*", "*")):
-        for d in sorted(glob.glob(os.path.join(project, pattern, ".sdlc"))):
-            repo = os.path.dirname(d)
-            if os.path.isdir(d) and os.path.lexists(os.path.join(repo, ".git")):
+
+    def folders(d):
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            return []
+        return [os.path.join(d, n) for n in names if n not in SKIP and not os.path.islink(os.path.join(d, n))
+                and os.path.isdir(os.path.join(d, n))]
+    for first in folders(project):
+        for repo in [first] + folders(first):
+            if os.path.isdir(os.path.join(repo, ".sdlc")) and not os.path.islink(os.path.join(repo, ".sdlc")) \
+                    and os.path.lexists(os.path.join(repo, ".git")):
                 found.append(repo)
     return found
 
@@ -129,10 +142,13 @@ def main():
             return
         asked = " ".join(str(q.get("question") or "") for q in (data.get("tool_input") or {}).get("questions") or []
                          if isinstance(q, dict) and (q.get("header") or "").strip().lower() == HEADER.lower())
-        nested = [n for n in names if "/" in n and n in NAME.findall(asked)]
-        plain = re.findall(r"[A-Za-z0-9][\w.-]*[A-Za-z0-9]|[A-Za-z0-9]", asked)  # a name inside a path counts too
+        # a nested key counts wherever it stands as a whole name, inside a longer path too (`N/x/state.md`); a bare
+        # name counts inside a path as well, but never when a nested namesake's key is in the question
+        within = lambda n: re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w.-])", asked)  # noqa: E731
+        nested = [n for n in names if "/" in n and within(n)]
+        plain = re.findall(r"[A-Za-z0-9][\w.-]*[A-Za-z0-9]|[A-Za-z0-9]", asked)
         named = nested + [n for n in names if "/" not in n and n in plain
-                          and not any(k.endswith("/" + n) for k in nested)]  # `nested/x` doesn't name the outer x
+                          and not any(k.endswith("/" + n) for k in nested)]
         if len(named) != 1:  # the question must name the one waiting feature it asks about
             return
         if re.sub(r"\s*\(recommended\)\s*$", "", answer, flags=re.I).strip().lower() != "approve":

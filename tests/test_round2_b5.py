@@ -119,6 +119,11 @@ class SpeedTest(ProjectTestCase):
                         and not any((r + os.sep).startswith(p + os.sep) for r in here)]  # the repo's own parents: fine
         self.assertEqual(outside_seen, [], "a stale-reference check never stats a folder outside the repo")
         self.assertRegex(code_health.writes(self.root)["report"], r"/\d{4}-\d{2}-\d{2}-\d{6}\.md$")
+        order = ["2026-11-29-101500-2.md", "2026-11-28-235959.md", "2026-11-29-2.md", "2026-11-29.md",
+                 "2026-11-29-101500.md"]  # by name, never mtime: a checkout gives every file one (review r1 L5)
+        self.assertEqual(sorted(order, key=code_health.report_order),
+                         ["2026-11-28-235959.md", "2026-11-29.md", "2026-11-29-2.md", "2026-11-29-101500.md",
+                          "2026-11-29-101500-2.md"])
         few = [f"a/l{i}" for i in range(5)]
         self.assertEqual(code_health.agent_links(few), few)
         many = [f"a/l{i}" for i in range(150)] + [f"b/c/m{i}" for i in range(100)] + ["top"]

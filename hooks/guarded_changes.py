@@ -98,10 +98,56 @@ def changed_files(root, base):
                   *(f":(glob,icase)**/{n}" for n in WATCHED))
     if ignored is None:
         raise NotChecked("git couldn't list the ignored files the guards watch")
-    new += b"\0" + ignored
-    untracked = {n for n in decode(new).split("\0") if n and not n.endswith("/") and not n.startswith(".sdlc/")}
+    entries = [n for n in decode(ignored).split("\0") if n and not n.startswith(".sdlc/")]
+    hidden = [n for n in entries if n.endswith("/")]
+    # An ignored file there before the feature (a token-holding .npmrc) isn't the feature's change: only one written
+    # since Base counts (review r1 M1). Its time is the agent's to set, as the ignored file itself is: documented
+    stamp = git(root, "show", "-s", "--format=%ct", base)
+    since = int(decode(stamp).strip() or 0) if stamp is not None else 0
+    fresh = [n for n in entries if not n.endswith("/") and _mtime(root, n) >= since]
+    untracked = {n for n in decode(new).split("\0") if n and not n.startswith(".sdlc/")} | set(fresh)
     names = {n for n in decode(diff).split("\0") if n and not n.startswith(".sdlc/")} | untracked
-    return sorted(names), untracked
+    return sorted(names), untracked, hidden
+
+
+def _mtime(root, rel):
+    try:
+        return os.lstat(os.path.join(root, rel)).st_mtime
+    except OSError:
+        return float("inf")  # can't tell: it counts
+
+
+def holds_watched(root, folder, limit=20000):
+    """Whether a wholly ignored folder holds a file a guard watches by name; at most `limit` entries looked at, links
+    never followed (bounded: node_modules can be huge)."""
+    seen = 0
+    for d, dirs, files in os.walk(os.path.join(root, folder)):
+        for name in files:
+            seen += 1
+            if any(fnmatch.fnmatchcase(name.lower(), w.lower()) for w in WATCHED if "/" not in w) or seen > limit:
+                return True  # past the limit: unsure, so it counts (fail closed)
+        dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(d, x))]
+    return False
+
+
+def hiding_rules(root, base, changed, hidden):
+    """[(gitignore path, line)]: lines a .gitignore gained since base that hide a whole folder holding a file the guards
+    watch (git lists such a folder as one `dir/` entry, never its files). `.git/info/exclude` has no base to compare
+    with, so only a committed .gitignore's new lines count (docs/wiki/Limitations.md)."""
+    gitignores = {p for p in changed if os.path.basename(p) == ".gitignore"}
+    if not gitignores or not hidden:
+        return []
+    added = {p: set(now(root, p).splitlines()) - set(at_base(root, base, p).splitlines()) for p in gitignores}
+    found = []
+    for folder in hidden:
+        import gitq  # noqa: PLC0415
+        code, raw, _ = gitq.run(root, "check-ignore", "-v", "-z", "--no-index", "--stdin", input=(folder + "\0").encode("utf-8"),
+                                timeout=30, text=False)
+        fields = decode(raw).split("\0") if code == 0 and raw else []  # source, line number, pattern, path
+        if len(fields) >= 3 and fields[0] in added and fields[2] in {x.strip() for x in added[fields[0]]} \
+                and holds_watched(root, folder):
+            found.append((fields[0], fields[2]))
+    return sorted(set(found))
 
 
 def at_base(root, base, path):
@@ -381,7 +427,7 @@ def items(root, base, guards, prefix=""):
     """[(id, label)] the feature adds since base under the guards given (a list of guard keys). Raises NotChecked
     when git can't say what changed."""
     found = []
-    changed, untracked = changed_files(root, base)
+    changed, untracked, hidden = changed_files(root, base)
     for path in changed:
         name = os.path.basename(path).lower()
         shown = clean(prefix + path)
@@ -419,6 +465,11 @@ def items(root, base, guards, prefix=""):
             if part != _sections(at_base(root, base, path), LINT_SECTIONS[name], ini):
                 found.append((f"config:{shown}#lint:{short(part)}",
                               f"lint config {shown}, its lint sections ({short(part)})"))
+    if {"lint_config", "dependencies"} & set(guards):
+        for path, line in hiding_rules(root, base, changed, hidden):
+            shown = clean(prefix + path)
+            found.append((f"ignore:{shown}:{short(line)}", f"ignore rule `{clean(line)}` in {shown} hides files the "
+                          "guards watch"))
     if "lint_config" in guards:
         sources = {p for p in changed if p.lower().endswith(SOURCE)}
         counts = suppression_counts(root, base, {p for p in sources - untracked if os.path.isfile(os.path.join(root, p))})
