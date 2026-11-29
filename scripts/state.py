@@ -863,6 +863,8 @@ def run(a):
     written, findings = [], []
     try:
         for rel, data in effects.get("_write", {}).items():  # a spec question's finding, before the state naming it
+            import sdlc_scopes  # noqa: PLC0415  (.sdlc/.work ignores itself, whoever makes it)
+            sdlc_scopes.ensure_work_dir(a.root)
             dest = os.path.join(a.root, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             write_atomic(dest, json.dumps(data, indent=2, ensure_ascii=False) + "\n")

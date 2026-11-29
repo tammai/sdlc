@@ -133,6 +133,32 @@ class ApprovalTest(ProjectTestCase):
         self.write("sub/inner/requirements.txt", "evil==1\n")
         later = {i for i, label in guarded_changes.items(self.root, base, ["dependencies"]) if "`sub/`" in label}
         self.assertTrue(ids and later and ids != later, (ids, later))
+        # round-3 review: a rule matched by git's own line (a leading space is part of it), a folder hidden by
+        # .git/info/exclude, and a same-size rewrite with its time reset all count (H1, H2, M1)
+        self.write(".gitignore", ".eslintrc.json\nnode_modules/\nsub/\n cfgs/\n")
+        self.write(" cfgs/.eslintrc.json", "{}\n")
+        found = [label for _, label in guarded_changes.items(self.root, base, ["lint_config"])]
+        self.assertTrue(any(" cfgs/" in label for label in found), found)
+        self.write(".git/info/exclude", ".npmrc\nex/\n")
+        self.write("ex/tsconfig.json", '{"compilerOptions": {"strict": true}}\n')
+        before = {i for i, label in guarded_changes.items(self.root, base, ["lint_config"]) if "ex/" in label}
+        self.assertTrue(before)
+        st = os.stat(self.path("ex/tsconfig.json"))
+        self.write("ex/tsconfig.json", '{"compilerOptions": {"strict": false}}')  # one byte shorter: pad it back
+        with open(self.path("ex/tsconfig.json"), "a", encoding="utf-8") as f:
+            f.write("\n" * (st.st_size - os.path.getsize(self.path("ex/tsconfig.json"))))
+        os.utime(self.path("ex/tsconfig.json"), ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual(os.path.getsize(self.path("ex/tsconfig.json")), st.st_size)
+        after = {i for i, label in guarded_changes.items(self.root, base, ["lint_config"]) if "ex/" in label}
+        self.assertTrue(after and after != before, (before, after))
+        # every creator of .sdlc/.work goes through ensure_work_dir or write_record (round-3 review M2)
+        for folder in ("hooks", "scripts"):
+            for name in sorted(os.listdir(os.path.join(PLUGIN_ROOT, folder))):
+                if name.endswith(".py"):
+                    with open(os.path.join(PLUGIN_ROOT, folder, name), encoding="utf-8") as f:
+                        src = f.read()
+                    with self.subTest(file=name):
+                        self.assertNotRegex(src, r"makedirs\([^)\n]*\.work", "a .work folder made directly")
         # a project below the git top level (round-2 review N1): git names its .gitignore from the top
         self.write("proj/.sdlc/config.json", "{}")
         self.git("add", "-A")

@@ -92,6 +92,11 @@ def write(root, feature, agent, n, findings_file, command=None, summary=None):
     path = os.path.join(folder, f"{agent}-r{n}.md")
     if os.path.exists(path):
         raise Refused(f"{os.path.relpath(path, root)} exists: a round's report is never overwritten (next round: r{n + 1})")
+    hooks = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
+    if hooks not in sys.path:
+        sys.path.insert(0, hooks)
+    import sdlc_scopes  # noqa: PLC0415  (.sdlc/.work ignores itself, whoever makes it)
+    sdlc_scopes.ensure_work_dir(root)
     os.makedirs(folder, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

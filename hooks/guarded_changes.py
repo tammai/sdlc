@@ -107,7 +107,7 @@ def changed_files(root, base):
     fresh = [n for n in entries if not n.endswith("/") and _mtime(root, n) >= since]
     untracked = {n for n in decode(new).split("\0") if n and not n.startswith(".sdlc/")} | set(fresh)
     names = {n for n in decode(diff).split("\0") if n and not n.startswith(".sdlc/")} | untracked
-    return sorted(names), untracked, hidden
+    return sorted(names), untracked, hidden, since
 
 
 def _mtime(root, rel):
@@ -117,64 +117,87 @@ def _mtime(root, rel):
         return float("inf")  # can't tell: it counts
 
 
-def watched_inside(root, folder, limit=200000):
-    """A fingerprint of the files a guard watches by name inside a wholly ignored folder (their paths, sizes and
-    times), "" when it holds none; links never followed. Past `limit` entries: "many" (unsure, so it counts, under one
-    id an allow can keep). The fingerprint goes into the item's id, so a watched file added or changed there later
-    asks again (round-2 review N3)."""
-    seen, found = 0, []
+DEPENDENCY_FOLDERS = {"node_modules", "vendor", ".venv", "venv", "__pycache__", "dist", "build", "target", ".tox"}
+READ_CAP = 1 << 20  # a watched file is a small config: past this its first MB and size stand for it
+
+
+def watched_inside(root, folder, since, limit=200000):
+    """(fingerprint, fresh) of the files a guard watches by name inside a wholly ignored folder: their paths and
+    contents (a link: its target text, never followed), "" when it holds none; fresh when one was written at or after
+    `since` (Base's time). Past `limit` entries the fingerprint is "many:" and what was met so far, and it counts as
+    fresh (unsure). The fingerprint is the item's id, so a later change to any of them asks again."""
+    seen, found, fresh = 0, [], False
     for d, dirs, files in os.walk(os.path.join(root, folder)):
         dirs[:] = sorted(x for x in dirs if not os.path.islink(os.path.join(d, x)))
         for name in sorted(files):
             seen += 1
             if seen > limit:
-                return "many"
-            if any(fnmatch.fnmatchcase(name.lower(), w.lower()) for w in WATCHED if "/" not in w):
-                try:
-                    st = os.lstat(os.path.join(d, name))
-                except OSError:
-                    continue
-                found.append(f"{os.path.relpath(os.path.join(d, name), root)}:{st.st_size}:{st.st_mtime_ns}")
-    return short("\n".join(found)) if found else ""
+                return "many:" + short("\n".join(found)), True
+            if not any(fnmatch.fnmatchcase(name.lower(), w.lower()) for w in WATCHED if "/" not in w):
+                continue
+            full = os.path.join(d, name)
+            rel = os.path.relpath(full, root)
+            try:
+                st = os.lstat(full)
+                if os.path.islink(full):
+                    body = "link:" + os.readlink(full)
+                else:
+                    with open(full, "rb") as f:
+                        body = hashlib.sha256(f.read(READ_CAP)).hexdigest() + f":{st.st_size}"
+            except OSError:
+                body, st = "unreadable", None
+            found.append(f"{rel}:{body}")
+            fresh = fresh or st is None or st.st_mtime >= since
+    return (short("\n".join(found)) if found else ""), fresh
 
 
-def hiding_rules(root, base, hidden):
-    """[(ignore file, line, fingerprint)]: lines a committed .gitignore gained since base that hide a whole folder
-    holding a file the guards watch (git lists such a folder as one `dir/` entry, never its files). The ignore file is
-    found from git's own answer (top-level relative), wherever it sits, the project below the top level or the file
-    above the project included. `.git/info/exclude` and a global excludes file have no base to compare with: not
-    counted (docs/wiki/Limitations.md). Raises NotChecked when git can't say."""
+def new_rule(root, base, folder, top):
+    """(ignore file as shown, its raw line) when a committed .gitignore line that hides `folder` is new since base,
+    found by git's own line number (no normalising: a leading or escaped space is part of the line), else None.
+    Raises NotChecked when git or the file can't be read."""
+    import gitq  # noqa: PLC0415
+    code, raw, _ = gitq.run(root, "check-ignore", "-v", "-z", "--no-index", "--stdin",
+                            input=(folder + "\0").encode("utf-8"), timeout=30, text=False)
+    if code not in (0, 1):  # an error or a stall: unread is not "not hidden"
+        raise NotChecked(f"git couldn't say what hides {folder}")
+    fields = decode(raw).split("\0") if code == 0 and raw else []  # source, line number, pattern, path
+    if len(fields) < 3 or os.path.basename(fields[0]) != ".gitignore" or os.path.isabs(fields[0]):
+        return None  # .git/info/exclude or an excludes file: no Base to compare with (the fresh rule covers it)
+    source = fields[0].replace("\\", "/")
+    try:
+        with open(os.path.join(top, source), "rb") as f:
+            lines = decode(f.read()).split("\n")
+        line = lines[int(fields[1]) - 1].rstrip("\r")
+    except (OSError, ValueError, IndexError):
+        raise NotChecked(f"couldn't read the ignore rule that hides {folder}")
+    old = git(root, "show", f"{base}:{source}")  # top-level relative, wherever the project sits
+    if old is not None and line in {x.rstrip("\r") for x in decode(old).split("\n")}:
+        return None
+    shown = os.path.relpath(os.path.join(top, source), os.path.realpath(root)).replace(os.sep, "/")
+    return shown, line
+
+
+def hidden_items(root, base, hidden, since):
+    """[(folder, rule or None, fingerprint)]: each wholly ignored folder (git lists it as one `dir/` entry, never its
+    files) holding a file a guard watches, when that file was written since Base, whatever rule hides the folder
+    (.gitignore, .git/info/exclude, an excludes file, a reordered line), or when a committed .gitignore line new since
+    Base hides it. Dependency and build folders (node_modules, vendor, …) count only through a new rule: an install
+    rewrites them. Raises NotChecked when git can't say."""
     if not hidden:
         return []
     import gitq  # noqa: PLC0415
     code, top, _ = gitq.run(root, "rev-parse", "--show-toplevel", timeout=30)
     if code != 0:
         raise NotChecked("git couldn't name the repo's top folder")
-    top = top.strip()
     found = []
     for folder in hidden:
-        code, raw, _ = gitq.run(root, "check-ignore", "-v", "-z", "--no-index", "--stdin",
-                                input=(folder + "\0").encode("utf-8"), timeout=30, text=False)
-        if code not in (0, 1):  # an error or a stall: unread is not "not hidden" (round-2 review N4)
-            raise NotChecked(f"git couldn't say what hides {folder}")
-        fields = decode(raw).split("\0") if code == 0 and raw else []  # source, line number, pattern, path
-        if len(fields) < 3 or os.path.basename(fields[0]) != ".gitignore" or os.path.isabs(fields[0]):
+        mark, fresh = watched_inside(root, folder, since)
+        if not mark:
             continue
-        source = fields[0].replace("\\", "/")
-        try:
-            with open(os.path.join(top, source), "rb") as f:
-                lines_now = decode(f.read()).splitlines()
-        except OSError:
-            lines_now = []
-        old = git(root, "show", f"{base}:{source}")  # top-level relative, wherever the project sits
-        added = {x.strip() for x in set(lines_now) - set(decode(old).splitlines() if old is not None else [])}
-        if fields[2] not in added:
-            continue
-        mark = watched_inside(root, folder)
-        if mark:
-            shown = os.path.relpath(os.path.join(top, source), root).replace(os.sep, "/")
-            found.append((shown, fields[2], mark))
-    return sorted(set(found))
+        rule = new_rule(root, base, folder, top.strip())
+        if rule or fresh and os.path.basename(folder.rstrip("/")) not in DEPENDENCY_FOLDERS:
+            found.append((folder, rule, mark))
+    return found
 
 
 def at_base(root, base, path):
@@ -454,7 +477,7 @@ def items(root, base, guards, prefix=""):
     """[(id, label)] the feature adds since base under the guards given (a list of guard keys). Raises NotChecked
     when git can't say what changed."""
     found = []
-    changed, untracked, hidden = changed_files(root, base)
+    changed, untracked, hidden, since = changed_files(root, base)
     for path in changed:
         name = os.path.basename(path).lower()
         shown = clean(prefix + path)
@@ -493,10 +516,10 @@ def items(root, base, guards, prefix=""):
                 found.append((f"config:{shown}#lint:{short(part)}",
                               f"lint config {shown}, its lint sections ({short(part)})"))
     if {"lint_config", "dependencies"} & set(guards):
-        for path, line, mark in hiding_rules(root, base, hidden):
-            shown = clean(prefix + path)
-            found.append((f"ignore:{shown}:{short(line)}:{mark}", f"ignore rule `{clean(line)}` in {shown} hides "
-                          "files the guards watch"))
+        for folder, rule, mark in hidden_items(root, base, hidden, since):
+            shown = clean(prefix + folder)
+            why = f", hidden by the new rule `{clean(rule[1])}` in {clean(prefix + rule[0])}" if rule else ""
+            found.append((f"hidden:{shown}:{mark}", f"ignored folder {shown} holds files the guards watch{why}"))
     if "lint_config" in guards:
         sources = {p for p in changed if p.lower().endswith(SOURCE)}
         counts = suppression_counts(root, base, {p for p in sources - untracked if os.path.isfile(os.path.join(root, p))})
