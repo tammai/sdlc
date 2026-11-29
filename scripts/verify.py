@@ -398,7 +398,7 @@ def drift(root, feature, later=()):
     if not plan_text.strip():
         return None
     state = read(os.path.join(root, sdlc_layout.paths(root, feature)["state"])) or ""
-    m = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", state, re.M)
+    m = sdlc_layout.BASE_RE.search(state)
     if not m:
         return None
     branches = {n: r.get("branch") for n, r in _branched(root, feature)[0]}
@@ -422,12 +422,14 @@ def drift(root, feature, later=()):
                                        target="Base", fix="check that git can read that repo, then run verify again"))
     docs_dir = sdlc_layout.docs_dir(root)
     in_repos = repo_changes(root, feature)  # a workbench: what the feature changed in each app repo
-    every = sorted(set(facts["changed_files"]) | set(in_repos))
+    every = set(facts["changed_files"]) | set(in_repos)
+    app_files = set(in_repos)
     # One source for app-repo files (diff_stats lists branched repos' files too): in_repos, filtered the same way
-    own = [f for f in facts["changed_files"] if f not in set(in_repos) and not f.startswith(".sdlc/")
+    own = [f for f in facts["changed_files"] if f not in app_files and not f.startswith(".sdlc/")
            and not (docs_dir and f.startswith(docs_dir + "/"))]
     changed = [f for f in own + [f for f in in_repos if "/.sdlc/" not in f]
                if not f.lower().endswith(".md") and not GENERATED.search(f)]
+    later_acs = set(later)
     tasks, task_acs, current = {}, {}, None
     for line in (section(plan_text, "Tasks") or "").splitlines():
         t = TASK_START.match(line)
@@ -442,12 +444,15 @@ def drift(root, feature, later=()):
     items = [(f, "file") for f in changed if f not in named]
     # A task's files count against everything changed: a README-only task did its work
     items += [(f"task {n}", "task") for n, files in tasks.items()
-              if any("/" in f or "." in f for f in files) and not files & set(every)
-              and not (task_acs.get(n) and task_acs[n] <= set(later))]
+              if any("/" in f or "." in f for f in files) and not files & every
+              and not (task_acs.get(n) and task_acs[n] <= later_acs)]
     surface = facts.get("surface") or {}
     items += [(n, "surface") for n in surface.get("undeclared_exports", []) + surface.get("undeclared_dependencies", [])]
     deviations = section(plan_text, "Deviations") or ""
     return [{"item": i, "kind": k, "covered": covered(i, deviations)} for i, k in items]
+
+
+_BRANCHED = {}
 
 
 def _branched(root, feature):
@@ -458,11 +463,15 @@ def _branched(root, feature):
         return [], []
     located = sdlc_layout.features(root).get(feature)
     text = read(os.path.join(root, located["state"])) if located else None
-    try:
-        kept, dropped = sdlc_scopes.branched_repos(root, text)
-    except ValueError as e:
-        return [], [str(e)]
-    return kept, [why for _, why in dropped]
+    key = (root, text)  # the same state text gives the same repos: resolved once per run, not 5-6 times (CH-12)
+    if key not in _BRANCHED:
+        try:
+            kept, dropped = sdlc_scopes.branched_repos(root, text)
+            _BRANCHED[key] = (kept, [why for _, why in dropped])
+        except ValueError as e:
+            _BRANCHED[key] = ([], [str(e)])
+    kept, why = _BRANCHED[key]
+    return list(kept), list(why)
 
 
 def branched_repos(root, feature):

@@ -1,0 +1,4 @@
+# B5 plan: speed
+
+- AC-014 (CH-7, CH-12): freshness reads the docs folder once per file list (`is_code_file(..., docs)`); the gate resolves shas once in `decide` and `_commit_paths` caches one `diff-tree` per commit; the watch keeps the first `rev-parse HEAD`; verify memoizes `_branched` on the state text and hoists its per-item sets; diff_stats greps every new name in one `git grep` (`grep_words`); prune lists features once and reads each state with one `git show`.
+- AC-015 (code-health leftovers): stale-reference paths are judged by their text, then for links on the way, before any stat; report names are `<day>-<HHMMSS>.md` (`last_report` orders by day, then mtime); `agent_links` groups links past 200 as `folder/{a,b}` and the command hands agents that list; the duplicate index counts window hashes first and keeps positions only for repeated windows.

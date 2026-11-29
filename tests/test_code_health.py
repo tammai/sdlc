@@ -392,14 +392,18 @@ class CodeHealthSecurityReviewTest(ScanCase):
 
 
 class CodeHealthRound2Test(ScanCase):
-    def test_the_report_path_skips_any_existing_name_links_included(self):  # R2-1
+    def test_the_report_path_skips_any_existing_name_links_included(self):  # R2-1; a time in the name (round 2)
         import datetime
-        day = datetime.date.today().isoformat()
+        from unittest import mock
+        stamp = "2026-11-29-083015"
         os.makedirs(self.path(".sdlc/.work/code-health"))
-        self.assertEqual(self.scan()["writes"]["report"], f".sdlc/.work/code-health/{day}.md")
-        os.symlink(self.path("nowhere/x.md"), self.path(f".sdlc/.work/code-health/{day}.md"))  # dangling
-        self.write(f".sdlc/.work/code-health/{day}-2.md", "# earlier run\n")
-        self.assertEqual(self.scan()["writes"]["report"], f".sdlc/.work/code-health/{day}-3.md")
+        when = datetime.datetime(2026, 11, 29, 8, 30, 15)  # built before the class is patched
+        with mock.patch.object(code_health.datetime, "datetime") as clock:
+            clock.now.return_value = when
+            self.assertEqual(code_health.writes(self.root)["report"], f".sdlc/.work/code-health/{stamp}.md")
+            os.symlink(self.path("nowhere/x.md"), self.path(f".sdlc/.work/code-health/{stamp}.md"))  # dangling
+            self.write(f".sdlc/.work/code-health/{stamp}-2.md", "# earlier run\n")
+            self.assertEqual(code_health.writes(self.root)["report"], f".sdlc/.work/code-health/{stamp}-3.md")
 
     def test_an_ignore_file_that_is_any_link_is_refused(self):  # R2-1
         self.write("src/app.py", "x = 1\n")

@@ -114,8 +114,9 @@ def changed_since(root, base):
     if diff is None or untracked is None or not top:
         return None
     names = set(diff.splitlines()) | set(untracked.splitlines())
+    docs = sdlc_layout.docs_dir(root)  # read once for the whole list
     return [norm(os.path.relpath(os.path.join(top, n), root)) for n in sorted(names)
-            if n and is_code_file(root, os.path.join(top, n))]
+            if n and is_code_file(root, os.path.join(top, n), docs)]
 
 
 def initial_scope_state(root, feature, scopes):
@@ -289,15 +290,21 @@ def changed_code_files(root, old_tree, new_tree):
     top = git(root, "rev-parse", "--show-toplevel")
     if names is None or not top:
         return None
+    docs = sdlc_layout.docs_dir(root)  # read once for the whole list
     return [norm(os.path.relpath(os.path.join(top, n), root)) for n in names.split("\0")
-            if n and is_code_file(root, os.path.join(top, n))]
+            if n and is_code_file(root, os.path.join(top, n), docs)]
 
 
-def is_code_file(root, file_path):
+_UNREAD = object()
+
+
+def is_code_file(root, file_path, docs=_UNREAD):
+    """Whether a changed file is code (not docs, not a non-code folder or extension). `docs`: the docs folder, when the
+    caller read it once for a list of files (CH-7: the config was read once per file)."""
     if not file_path:
         return False
     rel = os.path.relpath(os.path.abspath(file_path), root).replace(os.sep, "/")
-    docs = sdlc_layout.docs_dir(root)
+    docs = sdlc_layout.docs_dir(root) if docs is _UNREAD else docs
     if rel == ".." or rel.startswith("../") or rel.startswith(NON_CODE_DIRS) or (docs and rel.startswith(docs + "/")):
         return False
     return not rel.lower().endswith(NON_CODE_EXT)

@@ -115,6 +115,22 @@ def repo_links(root):
     return sorted(out)
 
 
+AGENT_LINKS = 200  # up to this many, agents get the links as they are; past it, grouped by folder
+
+
+def agent_links(links):
+    """The links as an agent's prompt carries them: the list itself up to AGENT_LINKS; past it, one entry per folder,
+    `folder/{a,b}` (a lone link stays its path), so a repo with thousands of links doesn't fill every prompt."""
+    if len(links) <= AGENT_LINKS:
+        return list(links)
+    by_folder = {}
+    for link in links:
+        folder, _, name = link.rpartition("/")
+        by_folder.setdefault(folder, []).append(name)
+    return [f"{folder + '/' if folder else ''}{names[0] if len(names) == 1 else '{' + ','.join(names) + '}'}"
+            for folder, names in sorted(by_folder.items())]
+
+
 def through_link(root, rel):
     """Whether `rel`, or a folder on the way to it, is a link: a place the command writes or reads by name must be
     none, since a link inside the repo still sends a write into another file (the code, say)."""
@@ -196,14 +212,25 @@ def duplicate_leads(texts):
 def duplicates(texts):
     """Runs of WINDOW+ identical lines (trimmed; blank and brace-only lines dropped) in two or more places, one lead
     per block naming every place, largest first. The index holds a hash per window, not its text, so memory stays
-    near the text's own size; a collision is caught by comparing the lines themselves."""
+    near the text's own size, and positions only for a window seen twice or more; a collision is caught by comparing
+    the lines themselves."""
     norm = {f: [(i + 1, line.strip()) for i, line in enumerate(t.splitlines()) if not NOISE.match(line)]
             for f, t in texts.items()}
     words = {f: [t for _, t in lines] for f, lines in norm.items()}
+    # Two passes: count each window's hash, then keep positions only for windows seen more than once (most are
+    # unique), so the index holds a count per window and a list only for the few repeated ones
+    seen = {}
+    for lines in words.values():
+        for i in range(len(lines) - WINDOW + 1):
+            h = hash(tuple(lines[i:i + WINDOW]))
+            seen[h] = seen.get(h, 0) + 1
     index = {}
     for f, lines in words.items():
         for i in range(len(lines) - WINDOW + 1):
-            index.setdefault(hash(tuple(lines[i:i + WINDOW])), []).append((f, i))
+            h = hash(tuple(lines[i:i + WINDOW]))
+            if 2 <= seen[h] <= MAX_PLACES:
+                index.setdefault(h, []).append((f, i))
+    del seen
     pairs = {}
     for places in index.values():
         if not 2 <= len(places) <= MAX_PLACES:
@@ -259,8 +286,11 @@ def stale_refs(root, texts, knowledge, in_git):
         for n, line in enumerate(texts[f].splitlines(), 1):
             for ref, relative in candidates(line):
                 tries = [os.path.join(base, ref)] if relative else [ref, os.path.join(base, ref)]
-                tries = [os.path.normpath(t) for t in tries]
-                inside = [t for t in tries if scaffold.inside_repo(root, t)]
+                tries = [os.path.normpath(t).replace(os.sep, "/") for t in tries]
+                # by the text first, then no link on the way: every stat below stays inside the repo (a lead never
+                # tells whether a folder outside it exists)
+                inside = [t for t in tries if t != ".." and not t.startswith("../") and not os.path.isabs(t)
+                          and not through_link(root, t) and scaffold.inside_repo(root, t)]
                 if not relative:  # a path in backticks may name another repo's file: only a real folder's counts
                     inside = [t for t in inside if os.path.isdir(os.path.join(root, os.path.dirname(t)))]
                 if inside and not any(os.path.lexists(os.path.join(root, t)) for t in inside):
@@ -317,9 +347,10 @@ def last_report(root):
         names = os.listdir(os.path.join(root, REPORTS))
     except OSError:
         return None
-    names = sorted(n for n in names if re.match(r"^\d{4}-\d{2}-\d{2}.*\.md$", n)
-                   and not os.path.islink(os.path.join(root, REPORTS, n))
-                   and os.path.isfile(os.path.join(root, REPORTS, n)))
+    names = [n for n in names if re.match(r"^\d{4}-\d{2}-\d{2}.*\.md$", n)
+             and not os.path.islink(os.path.join(root, REPORTS, n)) and os.path.isfile(os.path.join(root, REPORTS, n))]
+    # by day, then by when it was written: `<day>-2.md` (before names carried a time) and `<day>-<HHMMSS>.md` mix
+    names.sort(key=lambda n: (n[:10], os.path.getmtime(os.path.join(root, REPORTS, n)), n))
     return f"{REPORTS}/{names[-1]}" if names else None
 
 
@@ -334,8 +365,8 @@ def writes(root):
         refused[REPORTS] = f"{REPORTS} is a file, not a folder"
     report = None
     if REPORTS not in refused:
-        day = datetime.date.today().isoformat()
-        names = (f"{day}.md" if n == 1 else f"{day}-{n}.md" for n in range(1, 1000))
+        stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")  # a time too: two runs a day never share a name
+        names = (f"{stamp}.md" if n == 1 else f"{stamp}-{n}.md" for n in range(1, 1000))
         report = next((f"{REPORTS}/{n}" for n in names if not os.path.lexists(os.path.join(root, REPORTS, n))), None)
     return {"report": report, "report_dir": REPORTS, "ignore_file": IGNORE_FILE, "refused": refused}
 
@@ -392,7 +423,7 @@ def scan(root, paths, budget, max_agents):
             "plan": plan(lanes, sizes, budget, max_agents), "duplicates": dups, "duplicates_left_out": more,
             "duplicates_skipped": dups_skipped, "stale_refs": stale, "stale_refs_left_out": stale_more,
             "not_read": not_read, "ignore": ignore_entries(root, not_read), "last_report": last_report(root),
-            "links": links, "writes": writes(root)}
+            "links": links, "agent_links": agent_links(links), "writes": writes(root)}
 
 
 def to_markdown(r):

@@ -78,7 +78,7 @@ def snapshot(repo):
     "<remote> <push url>" lines, and {ref: commit} for refs/heads and HEAD."""
     status = [e for e in git(repo, "status", "--porcelain", "-z", "--untracked-files=all").split("\0") if e]
     import gitq
-    code = gitq.run(repo, "rev-parse", "-q", "--verify", "HEAD", timeout=GIT_TIMEOUT)[0]
+    code, sha, _ = gitq.run(repo, "rev-parse", "-q", "--verify", "HEAD", timeout=GIT_TIMEOUT)
     if code == -1:  # git couldn't run or stalled: the repo can't be read, never "no HEAD"
         raise RuntimeError("git rev-parse HEAD didn't run")
     head = ["HEAD"] if code == 0 else []
@@ -87,7 +87,7 @@ def snapshot(repo):
                   if line.endswith("(push)"))
     refs = dict(line.split(" ", 1)[::-1] for line in
                 git(repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads").splitlines() if " " in line)
-    refs["HEAD"] = git(repo, "rev-parse", "HEAD").strip() if head else ""
+    refs["HEAD"] = sha.strip() if head else ""  # the first rev-parse's answer: HEAD read once (CH-7)
     return {"status": sorted(status), "unpushed": sorted(unpushed), "push": push, "refs": refs}
 
 

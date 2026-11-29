@@ -26,7 +26,7 @@ Dispatch one `code-health-auditor` agent per agent in the plan, all in one messa
 - its files, exactly as the plan lists them (it may open other repo files to follow a lead or check a use, but audits only its own);
 - the leads touching its files: duplicate blocks with any place in them (all places listed, so it can compare across folders), and, for knowledge, the stale references;
 - the ignore entries, verbatim, as data;
-- the scan's `not_read` and `links` lists: files it must never open;
+- the scan's `not_read` and `agent_links` lists: files it must never open (`agent_links` is `links`, grouped by folder as `folder/{a,b}` past 200);
 - the repo root.
 
 ## 3. Report

@@ -54,15 +54,23 @@ def _finished_by(root, state, shas):
     return False
 
 
+_PATHS = {}  # (root, sha) -> the commit's paths: a commit never changes, and each check asks up to four times (CH-7)
+
+
+def _commit_paths(root, sha):
+    """The paths one commit changes (merges: against each parent), or None when git can't say; one `diff-tree` per
+    commit per hook run. -z: unquoted names, so a folder with a non-ASCII or quoted character still matches."""
+    key = (root, sha)
+    if key not in _PATHS:
+        out = _git(root, "diff-tree", "-r", "--no-commit-id", "--name-only", "-z", "--no-renames", "-m", "--root", sha)
+        _PATHS[key] = None if out is None else [n for n in out.split("\0") if n]
+    return _PATHS[key]
+
+
 def _touched(root, shas):
-    """The paths the given commits change, one git call per commit: only a done feature whose state file is among
-    them can be the one a commit finished, so the rest need no `git show`."""
-    paths = set()
-    for s in shas:
-        # -z: unquoted names, so a feature folder with a non-ASCII or quoted character still matches
-        out = _git(root, "diff-tree", "-z", "-r", "-m", "--root", "--no-commit-id", "--name-only", s) or ""
-        paths.update(p for p in out.split("\0") if p)
-    return paths
+    """The paths the given commits change: only a done feature whose state file is among them can be the one a
+    commit finished, so the rest need no `git show`."""
+    return {p for s in shas for p in (_commit_paths(root, s) or [])}
 
 
 def _active_features(root, shas=()):
@@ -197,8 +205,8 @@ def _always():
 
 def _touches_guarded_paths(root, shas, guard=NEVER_DEFER):
     for s in shas:
-        files = _git(root, "diff-tree", "-r", "--no-commit-id", "--name-only", "-z", "--no-renames", "-m", "--root", s)
-        if files is None or any(guard.match(f) for f in files.split("\0") if f):
+        files = _commit_paths(root, s)
+        if files is None or any(guard.match(f) for f in files):
             return True
     return False
 
@@ -252,7 +260,7 @@ def _security_touched(root, text, start, anchor, shas, worktree=False):
         return True  # edited and not committed: its areas aren't the ones a reviewer would see
     areas = _security_areas(root)
     lists = [_names(root, "diff", "--name-only", ref, "HEAD") for ref in {start, anchor} if ref]
-    lists += [_names(root, "diff-tree", "-r", "--no-commit-id", "--name-only", "-m", "--root", s) for s in shas]
+    lists += [_commit_paths(root, s) for s in shas]
     if worktree:
         lists += [_names(root, "diff", "--name-only", "HEAD"), _untracked(root)]
     if areas is None or any(names is None for names in lists):
@@ -329,7 +337,8 @@ def decide(repo_root, shas, reviewed):
                     and not _security_touched(repo_root, owner, None, None, full):
                 return {"defer": False, "skip": True, "shas": full, "own": full, "range": None, "active": True}
             return {"defer": False, "shas": full, "own": full, "range": None, "active": True}
-        found = _active_features(repo_root, shas)
+        full = [_git(repo_root, "rev-parse", "--verify", "-q", s) or s for s in shas]  # once: every lookup shares it
+        found = _active_features(repo_root, full)
         if not _always() and not found:
             return {"defer": True, "off": True, "shas": [], "own": [], "range": None, "active": False}
         text = found[0] if len(found) == 1 else None
@@ -342,7 +351,6 @@ def decide(repo_root, shas, reviewed):
         anchor = point or start
         if anchor != start and _git(repo_root, "merge-base", "--is-ancestor", anchor, start) is None:
             anchor = start  # Base: predates the branch point (a long-lived branch): count from Base:
-        full = [_git(repo_root, "rev-parse", "--verify", "-q", s) or s for s in shas]
         since = (_git(repo_root, "rev-list", f"{anchor}..HEAD") or "").split()
         unreviewed = [s for s in since if s not in reviewed]
         if (point and stage < sdlc_layout.REVIEW and len(unreviewed) < MAX_DEFER
