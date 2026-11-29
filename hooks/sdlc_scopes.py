@@ -80,6 +80,62 @@ def dot_segment(seg, name):
     return seg.casefold() in names or seg.upper().casefold() in names
 
 
+DEFAULT_BASELINE = ".sdlc/baseline.md"
+
+
+def configured_baseline(root, cfg):
+    """Config's `baseline` (a non-blank string), else .sdlc/baseline.md, spelled one way (`./`, `//` and `..` folded,
+    an absolute path in the repo made relative, by its text). The one reader: Ship, scaffold, doctor and the trust
+    anchor call it, and CI's invariants.py (`baseline_path`) mirrors it (parity-tested); all read only inside the
+    repo, never through a link."""
+    import os
+    import re
+    path = cfg.get("baseline") if isinstance(cfg, dict) else None
+    if not isinstance(path, str) or not path.strip():
+        return DEFAULT_BASELINE
+    path = path.replace("\\", "/")
+    if odd_name(path):
+        return path  # refused by the readers before any filesystem call sees it
+    if os.path.isabs(path) or path.startswith("//") or re.match(r"[A-Za-z]:", path):
+        # by its text: resolving a value out of the repo would open it (a UNC path: a remote share)
+        for prefix in (os.path.abspath(root), os.path.realpath(root)):
+            prefix = prefix.replace("\\", "/").rstrip("/") + "/"
+            if os.path.normcase(path).startswith(os.path.normcase(prefix)):
+                path = path[len(prefix):]
+                break
+        else:
+            return path  # refused by the readers before any filesystem call sees it
+    return posixpath.normpath(path)
+
+
+def baseline_value_problem(cfg):
+    """Why config's `baseline` is ignored (set but not a non-blank string), or None: doctor's warning."""
+    if isinstance(cfg, dict) and "baseline" in cfg:
+        value = cfg["baseline"]
+        if not isinstance(value, str) or not value.strip():
+            return f"config's `baseline` ({json_text(value)}) isn't a path, so {DEFAULT_BASELINE} is used"
+    return None
+
+
+def json_text(value):
+    import json
+    return json.dumps(value, ensure_ascii=False)
+
+
+def baseline_tests(text):
+    """[(package, test)] from a baseline's Failing tests rows, not its header, divider or the template's 'none' row:
+    the one rule (CI's invariants.py mirrors it, parity-tested)."""
+    import re
+    section = re.search(r"^## Failing tests\s*$(.*?)(?=^## |\Z)", text or "", re.M | re.S)
+    rows = []
+    for line in (section.group(1) if section else "").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) >= 2 and not set(cells[0]) <= set("-: ") \
+                and cells[0] not in ("Package", "—", "-") and cells[1].lower() not in ("none", ""):
+            rows.append((cells[0], cells[1]))
+    return rows
+
+
 def odd_name(text):
     """Whether a name has a control or format character, which could fake a section of a brief or hide a name."""
     import unicodedata

@@ -57,10 +57,27 @@ def stricter(name, before, after):
 
 def baseline_failures(text):
     """The failing tests the baseline lists, as `package | test` keys (swapping one for another still shows)."""
-    m = re.search(r"^##\s+Failing tests\s*$(.*?)(?=^##\s|\Z)", text or "", re.M | re.S)
-    rows = [l for l in (m.group(1) if m else "").splitlines() if l.startswith("|") and not l.startswith("|---")]
-    keys = [" | ".join(c.strip() for c in row.strip("|").split("|")[:2]) for row in rows[1:]]  # minus the header
-    return sorted(set(keys))
+    import sdlc_scopes  # noqa: PLC0415  (the one baseline reader)
+    return sorted({f"{pkg} | {test}" for pkg, test in sdlc_scopes.baseline_tests(text)})
+
+
+def baseline_at(root, base):
+    """(path now, its text now, its text at `base` or None, path config named at `base`): the configured baseline
+    (sdlc_scopes.configured_baseline), read inside the repo only, never through a link."""
+    import sdlc_scopes  # noqa: PLC0415
+    try:
+        cfg = sdlc_scopes.read_repo_json(root, ".sdlc/config.json")
+    except (OSError, ValueError):
+        cfg = {}
+    path = sdlc_scopes.configured_baseline(root, cfg)
+    try:
+        then_cfg = json.loads(vf.git(root, "show", f"{base}:./.sdlc/config.json") or "{}")
+    except ValueError:
+        then_cfg = {}
+    then = sdlc_scopes.configured_baseline(root, then_cfg)
+    if sdlc_scopes.odd_name(path) or os.path.isabs(path) or path == ".." or path.startswith("../"):
+        return path, None, None, then  # out of the repo or unprintable: never read
+    return path, sdlc_scopes.read_repo_text(root, path), vf.git(root, "show", f"{base}:./{path}"), then
 
 
 def commands(text):
@@ -98,12 +115,14 @@ def check(root, name, text, anchor, shown):
             notices.append(f"{f}: {first} → {now}")
     base = vf.feature_base(root, name)
     if base:
-        at_base = vf.git(root, "show", f"{base}:./.sdlc/baseline.md")
-        now = baseline_failures(read(os.path.join(root, ".sdlc", "baseline.md")))
-        if at_base is not None:
+        where, text_now, at_base, then = baseline_at(root, base)
+        now = baseline_failures(text_now)
+        if then != where:
+            notices.append(f"config's `baseline` named {then} at Base: and names {where} now")
+        elif at_base is not None:
             added = sorted(set(now) - set(anchor.get("baseline_ok", baseline_failures(at_base))))
             if added:
-                notices.append(f"baseline.md lists failing tests it didn't at Base: {', '.join(added[:5])}")
+                notices.append(f"{where} lists failing tests it didn't at Base: {', '.join(added[:5])}")
         anchor["baseline_seen"] = now
         cmds_base = commands(vf.git(root, "show", f"{base}:./.sdlc/config.json"))
         import sdlc_scopes  # noqa: PLC0415  (a config linked out of the repo reads as absent, as verify reads it)

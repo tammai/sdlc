@@ -1669,21 +1669,14 @@ fi"""
 def baselined_tests(p):
     """Whether the baseline (config's `baseline`, else .sdlc/baseline.md, as invariants.py reads it) lists a failing
     test: its Failing tests rows, not the template's 'none' row."""
-    path = effective_config(p.config).get("baseline") or ".sdlc/baseline.md"
+    path = sdlc_scopes.configured_baseline(p.root, effective_config(p.config))
     try:
-        if not isinstance(path, str) or not inside_repo(p.root, path) or git_internal(path, p.root):
+        if not inside_repo(p.root, path) or git_internal(path, p.root):
             return False
         with open(p.path(path), encoding="utf-8", errors="replace") as f:  # a person's file: maybe not UTF-8
-            text = f.read()
-    except OSError:
+            return bool(sdlc_scopes.baseline_tests(f.read()))
+    except (OSError, ValueError):
         return False
-    section = re.search(r"^## Failing tests\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    for line in (section.group(1) if section else "").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) >= 2 and not set(cells[0]) <= set("-: ") \
-                and cells[0] not in ("Package", "—", "-") and cells[1].lower() not in ("none", ""):
-            return True
-    return False
 
 
 def generate_ci(p, package=None):

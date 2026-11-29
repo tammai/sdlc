@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 93ad9c1
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Slice: B1   Slice base: 93ad9c1   Slice gates: none
-Verified: 93ad9c1 tree 39ab04d82b8244bb54e3a5370839ea0a6d9cabf3
+Verified: c2ee898 tree fb8ae20ceda4fb9db27554feb451e1990f5832a6
+Slice: B2   Slice base: c2ee898   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -49,6 +49,7 @@ parts in this session, back to back (the user asked to plan all, then work throu
 
 ## Test lock
 - `tests/test_round2_b1.py` sha256:95723144bffa7b97181df80efe9574c3535650fc16b91f46db767271a27c8c45
+- `tests/test_round2_b2.py` sha256:67ee788a82026b9d044cf4adfca14fd29f2ca735f02d0a75657e1487e06e843a
 
 ## Gate log
 - 2026-11-29 Stage 1: pass — plan approved by the user (Approve); approvals: document the limit; vendored subclass: note, no issue
@@ -57,6 +58,11 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - 2026-11-29 setup What: sdlc setup none (the plugin's own repo); suite on Python 3.9.6 (no 3.10 here). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand.
 - 2026-11-29 test-change tests/test_round2_b1.py What: the CI fail-closed check reads the baseline_unchecked code from --json output; the baseline file is staged so CI reads it. Why: plain output prints the message only, and an untracked baseline is refused before the growth check runs.
 - 2026-11-29 drift hooks/sdlc_layout.py is_active is_done base_of What: the shared Status/Base rule is three small functions (is_active, is_done, base_of) rather than is_active alone. Why: the gate also reads Status: done and Base:, and AC-001 bars any other hook from keeping its own Status or Base pattern. Effect: one rule for every hook; no behaviour change beyond AC-001's.
+- 2026-11-29 test-change tests/test_round2_b2.py What: the moved-baseline step removes the old file instead of git mv. Why: git mv can't move into a folder that doesn't exist yet, so the step errored before reaching the check.
+- 2026-11-29 task 4 What: B1 and B2 changed files inside task 4's folder-wide file list. Why: that task names whole folders (hooks, tests, docs) where the earlier parts' files also live. Effect: none; the task's own work is still to come.
+- 2026-11-29 task 6 What: B1 and B2 changed files inside task 6's folder-wide file list. Why: that task names whole folders (hooks, tests, docs) where the earlier parts' files also live. Effect: none; the task's own work is still to come.
+- 2026-11-29 task 7 What: B1 and B2 changed files inside task 7's folder-wide file list. Why: that task names whole folders (hooks, tests, docs) where the earlier parts' files also live. Effect: none; the task's own work is still to come.
+- 2026-11-29 drift baseline_at baseline_listed baseline_named baseline_path baseline_tests baseline_value_problem check_baseline configured_baseline feature_bases json_text What: the one baseline reader is configured_baseline, baseline_tests, baseline_value_problem and json_text in sdlc_scopes; CI's mirror is baseline_named, baseline_path, baseline_at, feature_bases, check_baseline; Ship and CI share baseline_listed and NON_TEST. Why: AC-004 to AC-006 need path, rows, the at-Base read and the strict match in each place. Effect: Ship, scaffold, doctor, the trust anchor and CI agree; the waiver and growth check only get stricter.
 
 ## Open questions
 -

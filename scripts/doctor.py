@@ -393,10 +393,16 @@ def check_repo(r, root):
             r.add(g, "AGENTS.md", "fail", str(e), "fix the line, then python3 scripts/scaffold.py agents")
         cfg = scaffold.effective_config(p.config)
         if cfg.get("project", {}).get("kind") == "brownfield":
-            b = os.path.join(root, cfg.get("baseline", ".sdlc/baseline.md"))
-            r.add(g, "baseline", "ok" if os.path.exists(b) else "warn",
-                  "present" if os.path.exists(b) else "brownfield repo without a baseline: old failures will fail Review",
-                  None if os.path.exists(b) else f"rerun the baseline step of /sdlc:setup · {RUNBOOK} R16")
+            import sdlc_scopes  # noqa: PLC0415  (the one baseline reader: Ship, scaffold, the trust anchor, CI)
+            odd = sdlc_scopes.baseline_value_problem(cfg)
+            b = os.path.join(root, sdlc_scopes.configured_baseline(root, cfg))
+            if odd:
+                r.add(g, "baseline", "warn", odd, "set `baseline` in .sdlc/config.json to the file's path, or remove it")
+            else:
+                r.add(g, "baseline", "ok" if os.path.exists(b) else "warn",
+                      "present" if os.path.exists(b) else
+                      "brownfield repo without a baseline: old failures will fail Review",
+                      None if os.path.exists(b) else f"rerun the baseline step of /sdlc:setup · {RUNBOOK} R16")
 
     if status["setup"] == "complete" and sdlc_layout.docs_dir(root) is None:
         r.add(g, "layout", "warn", "sdlc documents are still in .sdlc/ (the layout before 1.7.0)",

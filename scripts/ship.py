@@ -98,29 +98,8 @@ def add_review(root, change, text):
     return True
 
 
-DEFAULT_BASELINE = ".sdlc/baseline.md"
-
-
-def configured_baseline(root, cfg):
-    """Config's `baseline` (a non-blank string), else .sdlc/baseline.md, spelled one way (`./`, `//` and `..` folded,
-    an absolute path in the repo made relative, by its text). CI's invariants.py (`baseline_path`) reads the same
-    value by the same rules; both read only inside the repo, never through a link."""
-    path = cfg.get("baseline") if isinstance(cfg, dict) else None
-    if not isinstance(path, str) or not path.strip():
-        return DEFAULT_BASELINE
-    path = path.replace("\\", "/")
-    if sdlc_scopes.odd_name(path):
-        return path  # refused by baseline_failures before any filesystem call sees it
-    if os.path.isabs(path) or path.startswith("//") or re.match(r"[A-Za-z]:", path):
-        # by its text: resolving a value out of the repo would open it (a UNC path: a remote share)
-        for prefix in (os.path.abspath(root), os.path.realpath(root)):
-            prefix = prefix.replace("\\", "/").rstrip("/") + "/"
-            if os.path.normcase(path).startswith(os.path.normcase(prefix)):
-                path = path[len(prefix):]
-                break
-        else:
-            return path  # refused by baseline_failures before any filesystem call sees it
-    return posixpath.normpath(path)
+DEFAULT_BASELINE = sdlc_scopes.DEFAULT_BASELINE
+configured_baseline = sdlc_scopes.configured_baseline
 
 
 def in_repo(root, path):
@@ -137,15 +116,8 @@ def baseline_path(root):
 
 
 def baseline_rows(text):
-    """The Failing tests rows' Test cells, not the template's 'none' row."""
-    section = re.search(r"^## Failing tests\s*$(.*?)(?=^## |\Z)", text or "", re.M | re.S)
-    listed = []
-    for line in (section.group(1) if section else "").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) >= 2 and not set(cells[0]) <= set("-: ") \
-                and cells[0] not in ("Package", "—", "-") and cells[1].lower() != "none":
-            listed.append(cells[1])
-    return listed
+    """The Failing tests rows' Test cells (sdlc_scopes.baseline_tests)."""
+    return [test for _, test in sdlc_scopes.baseline_tests(text)]
 
 
 def baseline_failures(root, path, base=None):
@@ -299,14 +271,32 @@ def leaves(name):
     return out
 
 
+# A failure in the test step that isn't a test (a coverage threshold): no baseline row can waive it. CI's
+# invariants.py keeps the same pattern (parity-tested)
+NON_TEST = re.compile(r"Required test coverage of [^\n]* not reached|coverage threshold for [^\n]* not met|"
+                      r"ERROR: Coverage for [^\n]* does not meet", re.I)
+
+
+def baseline_listed(name, listed):
+    """A failing test's name is in the baseline: by its full name (`::`, ` › ` and ` > ` alike), or by a shorter form
+    that matches exactly one listed test (a leaf matching two waives neither). CI's invariants.py keeps the same rule."""
+    full = lambda n: re.sub(r"\s*(?:›|>)\s*", "::", n.strip())  # noqa: E731
+    if full(name) in {full(cell) for cell in listed}:
+        return True
+    return len([cell for cell in listed if leaves(name) & leaves(cell)]) == 1
+
+
 def baseline_match(last, listed, where=".sdlc/baseline.md"):
     """(problem, None) when a failing test isn't in the baseline or the failures can't be named; else (None, names).
     Each failing test step's output (verify.json `last.test_output`) must name as many tests as its summary counts."""
     outputs = last.get("test_output") or {}
-    listed_leaves = set().union(*(leaves(cell) for cell in listed))
     names = []
     for failure in last["failures"]:
         step = failure.split(": exit", 1)[0]
+        other = NON_TEST.search(outputs.get(step) or "")
+        if other:
+            return (f"--waive-baseline refused: {step} failed on something besides tests ({other.group(0)}), which "
+                    "no baseline waives. Fix it, or lower the threshold with the user's OK"), None
         found, count = failing_tests(outputs.get(step) or "")
         if not found or count != len(found):
             counted = "no summary count" if count is None else f"its summary counts {count}"
@@ -314,7 +304,7 @@ def baseline_match(last, listed, where=".sdlc/baseline.md"):
                     f"{len(found)} failing test(s) and {counted}. Fix them, or, with the user's OK, rerun the tests "
                     "with a runner whose report names each failure"), None
         names += found
-    unlisted = [n for n in names if not leaves(n) & listed_leaves]
+    unlisted = [n for n in names if not baseline_listed(n, listed)]
     if unlisted:
         return (f"--waive-baseline refused: failing tests not in {where}: {', '.join(unlisted)}. Fix them; "
                 "adding one to the baseline needs the user's OK and a Deviations line"), None
