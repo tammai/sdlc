@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 4527858
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 162bce3 tree 04ebcb6bac456aed5f9f837c4063f3e350b00d46
-Slice: B2   Slice base: 162bce3   Slice gates: none
+Verified: d4eeed1 tree 7bebc5285b2007bc4abe1238fb681653af6cd793
+Slice: B3   Slice base: d4eeed1   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -53,8 +53,10 @@ parts in this session, back to back (autopilot here at the user's request)
 - export `sdlc_scopes.repo_config` — AC-016
 
 ## Test lock
+- `plugins/sdlc-stepper/tests/stepper.test.tsx` sha256:6a92b664e55f358d2b60a987886c13c5be4d619ade6050a0efddb3d836a1c35b
 - `tests/test_code_health_fixes_b1.py` sha256:a7cc892813517b34c7d4fa19c4e3a146f85adfc4c6e4c7b11cfadf5752918ca4
 - `tests/test_code_health_fixes_b2.py` sha256:931de8ffe5773af4411951a386a5f41d71a042ae5e17f33e20c6f11553cbf1ba
+- `tests/test_code_health_fixes_b3.py` sha256:771396ed8e1d53b299b5806d23d056499be1258265bb55568c4434beec80f6ec
 
 ## Gate log
 - 2026-11-29 autopilot: in this session, at the user's request (solve all 28 findings, carry on between parts)
@@ -64,6 +66,7 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 setup What: sdlc setup none (the plugin's own repo); suite on Python 3.9.6 (no 3.10 here). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand.
 - 2026-11-29 stage_of table_rows row_id What: sdlc_layout.stage_of (with active_at) and backlog.table_rows/row_id, the one stage pattern and the one backlog-table reader. Why: CH-18 and CH-4 (B2). Effect: sdlc_review_gate.py (a B3 file) also takes stage_of, as its stage regex was the seventh copy.
 - 2026-11-29 slices What: backlog.slices rewritten on table_rows, same output. Why: CH-4 (B2). Effect: none beyond the shared reader.
+- 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: the fake file system's default mtime now follows each file's contents. Why: the stepper remembers finished state files by mtime (CH-8); the fake kept a file's mtime fixed across writes, which a real disk never does, so two Define-handover tests saw a stale file.
 
 ## Open questions
 -

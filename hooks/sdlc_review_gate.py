@@ -57,10 +57,21 @@ def _finished_by(root, state, shas):
     return False
 
 
+def _touched(root, shas):
+    """The paths the given commits change, one git call per commit: only a done feature whose state file is among
+    them can be the one a commit finished, so the rest need no `git show`."""
+    paths = set()
+    for s in shas:
+        out = _git(root, "diff-tree", "-r", "-m", "--root", "--no-commit-id", "--name-only", s) or ""
+        paths.update(p.strip() for p in out.splitlines() if p.strip())
+    return paths
+
+
 def _active_features(root, shas=()):
     """The 2.0 features still active, and one the given commits themselves finish: Ship commits `Status: done`
     with the change, and that commit is reviewed as the active feature's it closes."""
     found = []
+    touched = _touched(root, shas) if shas else set()
     for f in sdlc_layout.features(root).values():
         try:
             with open(os.path.join(root, f["state"]), encoding="utf-8") as fh:
@@ -70,7 +81,8 @@ def _active_features(root, shas=()):
         if not sdlc_layout.PROCESS_RE.search(text):
             continue  # an older feature (no `Process: 3`) is migrated or finished on its own sdlc, not gated here
         if (re.search(r"^Status:[ \t]*active[ \t]*(\(|$)", text, re.M | re.I)
-                or shas and re.search(r"^Status:[ \t]*done", text, re.M | re.I) and _finished_by(root, f["state"], shas)):
+                or f["state"] in touched and re.search(r"^Status:[ \t]*done", text, re.M | re.I)
+                and _finished_by(root, f["state"], shas)):
             found.append(text)
     return found
 
@@ -324,9 +336,10 @@ def decide(repo_root, shas, reviewed):
                     and not _security_touched(repo_root, owner, None, None, full):
                 return {"defer": False, "skip": True, "shas": full, "own": full, "range": None, "active": True}
             return {"defer": False, "shas": full, "own": full, "range": None, "active": True}
-        if not _always() and not _active_features(repo_root, shas):
+        found = _active_features(repo_root, shas)
+        if not _always() and not found:
             return {"defer": True, "off": True, "shas": [], "own": [], "range": None, "active": False}
-        text = _active_feature(repo_root, shas)
+        text = found[0] if len(found) == 1 else None
         stage = sdlc_layout.stage_of(text)
         base = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", text or "", re.M)
         if stage is None or not base or _git(repo_root, "merge-base", "--is-ancestor", base.group(1), "HEAD") is None:

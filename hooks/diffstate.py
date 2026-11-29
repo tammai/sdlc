@@ -383,12 +383,8 @@ def capture_git_baseline(cwd):
         if sha:
             return sha
 
-        # Working tree is clean — stash create returns empty. Use HEAD.
-        result = subprocess.run(
-            [*GIT_CMD, "rev-parse", "HEAD"],
-            cwd=cwd, capture_output=True, timeout=5
-        )
-        sha = (result.stdout or b"").decode("utf-8", errors="replace").strip()
+        # Working tree is clean — stash create returns empty. Use HEAD, which the existence check already read.
+        sha = (head_check.stdout or b"").decode("utf-8", errors="replace").strip()
         return sha if sha else None
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError) as e:
         debug_log(f"Failed to capture git baseline: {e}")

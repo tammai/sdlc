@@ -170,14 +170,20 @@ def active_at(root, *stages):
             yield name, text
 
 
+HEADER_BYTES = 4096  # Status: and Process: sit in a state file's first lines
+
+
 def active(root):
     """(name, state text) for each current-process feature (`Process: 3`) whose state says `Status: active`; an
-    unreadable state, or one from an older sdlc, is skipped, so the hooks stay silent on it."""
+    unreadable state, or one from an older sdlc, is skipped, so the hooks stay silent on it. Every hook calls this,
+    so only each file's header is read unless it is active: the cost stays flat as finished features pile up."""
     for name, f in features(root).items():
         try:
             with open(os.path.join(root, f["state"]), encoding="utf-8") as fh:
-                text = fh.read()
-        except OSError:
+                text = fh.read(HEADER_BYTES)
+                if not (re.search(r"^Status:\s*active\b", text, re.M | re.I) and PROCESS_RE.search(text)):
+                    continue
+                text += fh.read()
+        except (OSError, UnicodeDecodeError):
             continue
-        if re.search(r"^Status:\s*active\b", text, re.M | re.I) and PROCESS_RE.search(text):
-            yield name, text
+        yield name, text

@@ -72,7 +72,9 @@ function repo(on: On, files: Record<string, string>, mtimes: Record<string, numb
   on('fs.list', (_, e) => {
     const list = dirs[rel(e.path)]
     if (!list) throw new Error(`ENOENT ${e.path}`)
-    return { value: list.map(x => ({ ...x, size: 0, mtimeMs: mtimes[`${rel(e.path)}/${x.name}`] ?? 1, isLink: false })) }
+    // a write changes a file's mtime on a real disk: unless a test sets one, it follows the file's contents
+    const stamp = (key: string) => mtimes[key] ?? (key in files ? 1 + [...(files[key] as string)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 1_000_000, 7) / 1e6 : 1)
+    return { value: list.map(x => ({ ...x, size: 0, mtimeMs: stamp(`${rel(e.path)}/${x.name}`), isLink: false })) }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   // the engine beneath: a command matching `failing` exits non-zero (a red check, a conflict)
@@ -661,4 +663,43 @@ test('shipTarget reads the feature a ship.py call names', async () => {
   expect(shipTarget('python3 ship.py && x')).toBe(null)
   expect(shipTarget('ls')).toBe(null)
   expect(shipTarget('python3 ship.py f --status')).toBe(null)  // a status check ships nothing
+})
+
+test('reads only the newest state file that applies, and skips finished ones it already read', async ($, on) => {
+  const files: Record<string, string> = { '.sdlc/config.json': '{}' }
+  const mtimes: Record<string, number> = {}
+  for (let i = 0; i < 30; i++) {
+    files[`.sdlc/state/done-${i}.md`] = SHIPPED
+    mtimes[`.sdlc/state/done-${i}.md`] = 100 + i
+  }
+  files['.sdlc/state/live.md'] = STATE
+  mtimes['.sdlc/state/live.md'] = 500
+  files['.sdlc/state/older-live.md'] = STATE
+  mtimes['.sdlc/state/older-live.md'] = 10
+  const reads: string[] = []
+  const counted = new Proxy(files, {
+    get(target, key: string) {
+      if (typeof key === 'string' && key.startsWith('.sdlc/state/') && key.endsWith('.md')) reads.push(key)
+      return target[key]
+    },
+  })
+  repo(on, counted, mtimes)
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  // the newest is active: it alone is read
+  expect(new Set(reads)).toEqual(new Set(['.sdlc/state/live.md']))
+
+  // with the newest gone, the 30 finished ones are read once, then skipped while unchanged
+  delete files['.sdlc/state/live.md']
+  reads.length = 0
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  const first = reads.filter(r => r.includes('done-')).length
+  expect(first).toBeLessThanOrEqual(30)
+  reads.length = 0
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+  expect(reads.filter(r => r.includes('done-'))).toEqual([])
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /older-live/ }))?.text).toContain('older-live')
+  await ui.unmount()
 })
