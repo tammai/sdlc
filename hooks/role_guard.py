@@ -25,6 +25,7 @@ against the repo a call's path is in (sdlc_layout.target_repo). For roles, Bash 
 for git, tests and running the software, so that part of each role is still instructions. Any error: no output.
 """
 import fnmatch
+import functools
 import json
 import os
 import re
@@ -355,8 +356,14 @@ def lex(command, dialect="sh"):
     substitution (`$( )`, backticks, `<( )`; PowerShell's `$( )`), comes inline between ("(", None) and (")", None),
     so a `cd` inside it ends with it; the substitution leaves SUB in its command's text. Comments, `\\`-newline
     continuations and here-doc bodies are never commands; `case` patterns' `)` close nothing."""
+    # a workbench checks one command once per guarded repo and both backslash readings: lex it once
+    return [(part, list(t) if isinstance(t, tuple) else t) for part, t in _lex_cached(command, dialect)]
+
+
+@functools.lru_cache(maxsize=64)
+def _lex_cached(command, dialect):
     events, _ = _lex(command, 0, None, dialect, 0)
-    return events
+    return tuple((part, tuple(t) if isinstance(t, list) else t) for part, t in events)
 
 
 WORD_STOPS = " \t\n;|&<>()"  # what ends a bare shell word

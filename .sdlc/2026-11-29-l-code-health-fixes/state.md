@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 4527858
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 54b041e tree 3feb85d9fccda99ce97fdfbcf1ca13e8d56dd75d
-Slice: B6   Slice base: 54b041e   Slice gates: none
+Verified: 68aa9de tree 266be34d50126632ec36cf1736c662c40197152c
+Slice: B7   Slice base: 68aa9de   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -60,6 +60,7 @@ parts in this session, back to back (autopilot here at the user's request)
 - `tests/test_code_health_fixes_b4.py` sha256:eb3ef53b333342a0fb49e300fb62752561d95b3cca800b29b9bda61a152dca2d
 - `tests/test_code_health_fixes_b5.py` sha256:8697a413b72872d87ca62225120d662da52ccf1112d3c37c6efca6100ef353b7
 - `tests/test_code_health_fixes_b6.py` sha256:a95ff7070351fafaea5fdecaac5381c2206ab77d25da022d4ec5d0e73990041a
+- `tests/test_code_health_fixes_b7.py` sha256:6374ebdfef5e349f422dc0ce29a383ea3ea9ff46c092d6774e8b18dad8f3d264
 
 ## Gate log
 - 2026-11-29 autopilot: in this session, at the user's request (solve all 28 findings, carry on between parts)
@@ -81,6 +82,8 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 hooks/gitq.py hooks/guarded_changes.py hooks/read_only_watch.py hooks/reporesolve.py hooks/session_status.py scripts/brief.py scripts/capabilities.py scripts/code_health.py scripts/context_diet.py scripts/diff_stats.py scripts/doctor.py scripts/objects.py scripts/prune.py scripts/scaffold.py scripts/spec_lock.py text What: hooks/gitq.py (run, text) is the one git runner, and these files' git calls go through it (about 70, each keeping its own contract: raise, None, "", bytes). Why: CH-13 (B6). Effect: every git call runs with core.fsmonitor=false and decodes UTF-8 with replacement; none raises. One mapping kept a fallback exact: diffstate's stash create that git can't run still gives no baseline.
 - 2026-11-29 hooks/hookify_run.py evaluate main What: one hookify run (evaluate, main) behind stop.py, userpromptsubmit.py and pretooluse.py. Why: CH-19 (B6); the three were copies. Effect: none: same rules, same output, exit 0 on any error.
 - 2026-11-29 repo_config word_end emit What: sdlc_scopes.repo_config (with _committed_config, _anchor_entry, _repos_list), role_guard.word_end, the seeded invariants.py's emit (and app_repos read once per folder). Why: CH-14, CH-20, CH-21 (B6). Effect: verify.py refuses a config that isn't a JSON object (not run:) instead of crashing; the seeded CI script changes, so /sdlc:upgrade brings it.
+- 2026-11-29 test-change tests/test_code_health_fixes_b7.py What: AC-020 counts lexes per command and dialect (each at most once) instead of one in all. Why: a here-doc body is a second command, lexed once in its own right.
+- 2026-11-29 hosts/hook.py hooks/role_guard.py What: run_scripts runs an event's scripts in threads (each with the old per-script and overall deadlines) and merges in script order; role_guard caches lex per (command, dialect), 64 entries, handing each caller fresh lists. Why: CH-16, CH-17 (B7). Effect: an event takes its slowest script's time; a workbench command is lexed once per dialect.
 
 ## Open questions
 -

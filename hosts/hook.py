@@ -29,6 +29,7 @@ a tool call whose hook prints no decision, and has no prompt hook: PreInvocation
 Never fails the host's turn: any error prints `{}` (Antigravity's tool calls: `ask`) and exits 0. Stdlib only,
 Python 3.9+.
 """
+import concurrent.futures
 import json
 import os
 import re
@@ -97,23 +98,36 @@ def run_scripts(payload, project_dir, deadline):
     env.pop("CLAUDE_PROJECT_DIR", None)  # an agent started from a Claude Code shell inherits that session's project
     if project_dir:
         env["CLAUDE_PROJECT_DIR"] = project_dir
-    outs = []
-    for name in SCRIPTS.get(payload["hook_event_name"], []):
-        left = deadline - time.monotonic()
-        if left <= 0:
-            return outs, False
+    names = SCRIPTS.get(payload["hook_event_name"], [])
+    left = deadline - time.monotonic()
+    if not names:
+        return [], True
+    if left <= 0:
+        return [], False
+
+    def one(name):
+        """("out", dict), ("cut",) when the deadline stopped it, or ("none",): no say, as a failed hook."""
         try:
             p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "hooks", name)], input=json.dumps(payload),
                                capture_output=True, encoding="utf-8", errors="replace", env=env,
                                cwd=payload.get("cwd") or None, timeout=min(CHILD_TIMEOUT, left))
             out = json.loads(p.stdout.strip() or "{}")
-            if isinstance(out, dict):
-                outs.append(out)
+            return ("out", out) if isinstance(out, dict) else ("none",)
         except subprocess.TimeoutExpired:
-            if left < CHILD_TIMEOUT:  # cut short by the deadline, not its own timeout: unchecked
-                return outs, False
-        except (OSError, ValueError):  # as a failed hook in Claude Code: no say
-            continue
+            # cut short by the deadline, not its own timeout: unchecked
+            return ("cut",) if left < CHILD_TIMEOUT else ("none",)
+        except (OSError, ValueError):
+            return ("none",)
+    # The scripts are independent (Claude Code runs them in parallel too): run them together, so the event takes
+    # the slowest script's time, not their sum; their outputs are merged in script order
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(names)) as pool:
+        results = list(pool.map(one, names))
+    outs = []
+    for result in results:
+        if result[0] == "cut":
+            return outs, False
+        if result[0] == "out":
+            outs.append(result[1])
     return outs, True
 
 
