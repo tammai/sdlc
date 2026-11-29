@@ -31,7 +31,7 @@ from _base import (
     launcher_probe_metrics, portable_output, state_dir as _resolve_state_dir,
     write_hook_output,
 )
-from _base import llm_reviews_switched_off
+from _base import _read_plugin_version_int, llm_reviews_switched_off
 
 
 def _spawn_cwd() -> str:
@@ -582,18 +582,6 @@ def _sdk_on_syspath() -> bool:
         return False
 
 
-def _plugin_version_int() -> int:
-    # Same encoding as security_reminder_hook._read_plugin_version_int so
-    # metrics rows from both hooks join on pv.
-    try:
-        p = Path(__file__).parent.parent / ".claude-plugin" / "plugin.json"
-        v = json.loads(p.read_text())["version"]
-        major, minor, patch = (int(x) for x in v.split(".")[:3])
-        return major * 10000 + minor * 100 + patch
-    except Exception:
-        return 0
-
-
 def main() -> tuple[int, str, str]:
     """Run the bootstrap. Returns (outcome, err_phase, err_kind).
 
@@ -978,7 +966,7 @@ if __name__ == "__main__":
     # err=99, losing the version). Cheap — no subprocess, just sys.version_info.
     metrics["sdk_hook_py"] = sys.version_info[0] * 100 + sys.version_info[1]
     metrics.update(_install_context_metrics(outcome, _resolve_state_dir()))
-    pv = _plugin_version_int()
+    pv = _read_plugin_version_int()  # _base's encoding, so metrics rows from both hooks join on pv
     if pv:
         metrics["pv"] = pv
     # See sg-python.sh pass 4: started by real path, the PATH names could

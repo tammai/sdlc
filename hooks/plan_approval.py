@@ -54,12 +54,7 @@ def nested_repos(project):
 
 
 def load(root):
-    try:
-        with sdlc_scopes.open_regular(sdlc_scopes._inside(root, STORE)) as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except Exception:
-        return {}
+    return sdlc_scopes.read_record(root, STORE)
 
 
 BY = ("dialog", "typed")
@@ -84,11 +79,9 @@ def forget(root, feature):
 
 def _read(root):
     """The store's entries; None when there is no store; raises when one is there but can't be read as an object."""
-    path = sdlc_scopes._inside(root, STORE)
-    if not os.path.lexists(path):
+    if not os.path.lexists(os.path.join(root, STORE)):
         return None
-    with sdlc_scopes.open_regular(path) as f:
-        data = json.load(f)
+    data = sdlc_scopes.read_repo_json(root, STORE)
     if not isinstance(data, dict):
         raise ValueError(f"{STORE} isn't a JSON object")
     return data

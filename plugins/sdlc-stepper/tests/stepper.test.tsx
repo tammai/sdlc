@@ -135,7 +135,7 @@ test('the band names the phase, the part and the step, on every surface that has
   expect([...new Set(mini.match(/#[0-9a-f]{3,6}/gi) ?? [])].sort()).toEqual(['#2DA44E', '#7C828C', '#fff'])
   expect((await card.find({ type: 'Text', text: 'SDLC' }))?.props.weight).toBe('semibold')  // the title, before the stepper
   expect((await card.find({ type: 'Text', text: '·' }))?.text).toBe('·')  // the dot between the stepper and where it is
-  expect((await card.find({ type: 'Text', text: /B2/ }))?.text).toBe('Build · B2  Title row · failing tests')
+  expect((await card.find({ type: 'Text', text: /B2/ }))?.text).toBe('Build · B2 Title row · failing tests')
   // The words are cut with an ellipsis when too long, and the feature keeps its place at the right
   expect((await card.find({ type: 'Text', text: /B2/ }))?.props.wrap).toBe('truncate-end')
   expect((await card.find({ type: 'Text', text: /2026-11-03-m-github-look/ }))?.props.wrap).toBe('truncate-start')
@@ -167,7 +167,7 @@ test("the bar shows the agent's latest update line, so it says what the transcri
   }
   await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/verify.py" red AC-002' })
-  expect(await words('desktop')).toBe('Build · B2  Title row · failing tests')  // what the last tool said
+  expect(await words('desktop')).toBe('Build · B2 Title row · failing tests')  // what the last tool said
 
   // The agent says something else: the bar says it too, on both surfaces, and a tool it doesn't know changes nothing
   await step('Looking at it.\n**Build · audit · checking where the theme sweep leaks**\nMore text.')
@@ -186,7 +186,7 @@ test("the bar shows the agent's latest update line, so it says what the transcri
 
   // A tool the bar knows is newer than a line: it names the step again
   await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/verify.py"' })
-  expect(await words('desktop')).toBe('Build · B2  Title row · verify')
+  expect(await words('desktop')).toBe('Build · B2 Title row · verify')
 })
 
 test('on the terminal the outline goes when the band is given fewer than 3 rows, so it still shows', async ($, on) => {
@@ -680,4 +680,29 @@ test('a state file read half-written is read again, even when its mtime stays th
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await marks(ui)).toEqual(['✓', '●', '○', '○'])
   await ui.unmount()
+})
+
+test('reserved .sdlc folders are never read as features, and both surfaces say the same words', async ($, on) => {
+  const read: string[] = []
+  const files = new Proxy<Record<string, string>>({
+    '.sdlc/config.json': '{}',
+    '.sdlc/lint/baseline.json': '{}',
+    '.sdlc/capabilities/login.md': '# login',
+    '.sdlc/state/2026-11-03-m-github-look.md': STATE,
+    '.sdlc/state/2026-11-03-m-github-look/backlog.md': BACKLOG.replace('| B2 | Title row |', '| B2 |  |'),
+  }, {
+    get: (t, k) => { if (typeof k === 'string') read.push(k); return t[k as string] },
+    has: (t, k) => { if (typeof k === 'string') read.push(k); return k in t },  // looked for, before a read
+  })
+  repo(on, files, { '.sdlc/lint': 9, '.sdlc/capabilities': 9 })  // newest: looked at first, if at all
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/verify.py" red AC-002' })
+  expect(read.filter(k => /\.sdlc\/(lint|capabilities)\/state\.md$/.test(k))).toEqual([])
+  const words: string[] = []
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    words.push(String((await ui.find({ type: 'Text', text: /B2/ }))?.text))
+    await ui.unmount()
+  }
+  expect(words).toEqual(['Build · B2 · failing tests', 'Build · B2 · failing tests'])  // no `B2  ` on either
 })

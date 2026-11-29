@@ -36,7 +36,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import time
@@ -893,7 +892,6 @@ def run(a):
         raise Refused(f"{type(e).__name__}: {e}{done}")
     if effects.get("_forget"):  # the approval the move used, only once the move is written
         import plan_approval  # noqa: PLC0415
-        import sdlc_scopes  # noqa: PLC0415
         store = approval_store(a.root)
         if not plan_approval.forget(store, plan_approval.key(store, a.root, effects["_forget"])):
             raise Refused(f"state written, but {effects['_forget']}'s plan approval couldn't be taken back in "

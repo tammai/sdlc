@@ -12,7 +12,6 @@ import argparse
 import json
 import math
 import os
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
@@ -238,7 +237,7 @@ def main():
     a = ap.parse_args()
     root = os.path.abspath(a.root)
     config = os.path.join(a.home, ".claude") if a.home else (
-        os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"))
+        scaffold.claude_config_dir())
 
     layers = [("user", os.path.join(config, "settings.json")),
               ("project", os.path.join(root, ".claude", "settings.json")),

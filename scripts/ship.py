@@ -40,7 +40,6 @@ Exit 0 ready to commit, 1 refused or verify failed, 2 usage. Stdlib only, Python
 import argparse
 import json
 import os
-import posixpath
 import re
 import shlex
 import subprocess
@@ -330,15 +329,18 @@ def on_default_branch(root):
     return current == default if default else current in ("main", "master")
 
 
+def done_key(item):
+    """A Definition of Done item compared by its words: spacing and case folded."""
+    return " ".join(item.split()).casefold()
+
+
 def commits(f):
     """Whether Ship commits this changed file (not its working files, the contract, or what a build generates)."""
     return bool(f) and not f.startswith(".sdlc/.work/") and not CONTRACT.search(f) and not verify.GENERATED.search(f)
 
 
 def to_stage(root):
-    tracked = git(root, "diff", "-z", "--name-only", "HEAD").split("\0")
-    untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
-    return sorted({f for f in tracked + untracked if commits(f)})
+    return sorted(set(changed_since(root, "HEAD")))
 
 
 def ship(root, feature, message, review=None, note=None, timeout=1800, waive_baseline=False):
@@ -491,8 +493,7 @@ def accepted_done(root, feature, base):
     commands record (`commands_ok`, written when the user replied to its notice), else the list at the feature's
     Base. None when neither holds one."""
     try:
-        with sdlc_scopes.open_regular(sdlc_scopes._inside(root, ".sdlc/.work/trust-anchor.json")) as f:
-            ok = (json.load(f).get(feature) or {}).get("commands_ok")
+        ok = (sdlc_scopes.read_record(root, ".sdlc/.work/trust-anchor.json").get(feature) or {}).get("commands_ok")
         if isinstance(ok, str):
             return json.loads(ok).get("done")
     except (OSError, ValueError, AttributeError):
@@ -513,11 +514,10 @@ def done_items(root, base, feature):
         raise Refused(f"the Definition of Done in .sdlc/config.json isn't valid: {problem}", "definition_of_done_invalid",
                       fix="fix it with scaffold.py done (or /sdlc:setup done)")
     earlier = accepted_done(root, feature, base)
-    norm = lambda s: " ".join(s.split()).casefold()  # noqa: E731
-    have = {norm(x) for x in items}
+    have = {done_key(x) for x in items}
     held = []
     if isinstance(earlier, list) and earlier and sdlc_scopes.done_problem(earlier) is None:
-        held = [x.strip() for x in earlier if norm(x) not in have]
+        held = [x.strip() for x in earlier if done_key(x) not in have]
     return items + held, held
 
 
@@ -530,12 +530,11 @@ def check_done(root, change, base, feature):
         return
     text = verify.read(os.path.join(root, change)) or ""
     m = re.search(sdlc_scopes.DONE_HEADING + r"(.*?)(?=^##\s|\Z)", text, re.M | re.S)
-    norm = lambda s: " ".join(s.split()).casefold()  # noqa: E731
-    lines = [(hit.group(1) != " ", norm(hit.group(2))) for hit in map(DONE_LINE.match, (m.group(1) if m else "").splitlines())
+    lines = [(hit.group(1) != " ", done_key(hit.group(2))) for hit in map(DONE_LINE.match, (m.group(1) if m else "").splitlines())
              if hit]
 
     def met(item):
-        key = norm(item) + " — "
+        key = done_key(item) + " — "
         for ticked, body in lines:
             if not ticked or not body.startswith(key):
                 continue

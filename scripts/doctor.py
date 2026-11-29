@@ -7,7 +7,6 @@ Usage: python3 doctor.py [--root DIR] [--format json|md]
 Stdlib only, Python 3.9+.
 """
 import argparse
-import fnmatch
 import glob
 import json
 import os
@@ -156,7 +155,7 @@ def check_plugin(r):
 def glob_matches(pattern, files):
     """Whether a rule's glob matches any repo file (hooks/globmatch: a hostile glob can't stall doctor; one too big
     to judge counts as matching, so a rule is never called dead on a guess)."""
-    return not globmatch.judgeable(pattern) or any(globmatch.glob_match(pattern, f) for f in files)
+    return any(globmatch.glob_match(pattern, f) for f in files)
 
 
 def repo_files(root):
@@ -194,13 +193,6 @@ NOT_READ_FIX = "make it a plain, readable file in the repo"
 
 def join_fixes(*parts):
     return "; ".join(x for x in parts if x) or None
-
-
-def rule_paths(text):
-    m = re.match(r"^---\n(.*?)\n---", text, re.S)
-    if not m or "paths:" not in m.group(1):
-        return None
-    return [x.strip().strip("\"'") for x in re.findall(r"^\s*-\s*(.+)$", m.group(1).split("paths:", 1)[1], re.M)]
 
 
 def not_ignored(root, patterns):
@@ -512,7 +504,7 @@ def check_repo(r, root):
         if why:
             linked.append(why)
             continue
-        paths = rule_paths(text)
+        paths = scaffold.rule_scope(text)  # the one `paths:` reader (CRLF handled)
         if paths and not any(glob_matches(x, files) for x in paths):
             dead.append(os.path.basename(path))
     if os.path.isdir(os.path.join(root, ".claude", "rules")):

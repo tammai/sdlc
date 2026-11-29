@@ -73,7 +73,6 @@ import verify_freshness as vf  # noqa: E402  (worktree trees)
 RECORD = os.path.join(".sdlc", ".work", "verify.json")
 AC_ID = re.compile(r"\bAC-\d{3}\b")
 TABLE_ROW = re.compile(r"^\s*\|\s*(AC-\d{3})\s*\|(.*?)\|(.*?)\|\s*$")
-AC_ENTRY = re.compile(r"^\s*[-*]\s+\**AC-\d{3}")
 FR_ID = re.compile(r"\bFR-\d{3}\b")
 # In an AC's text: a `<file>.md`, then the `§<ref>`s that follow it
 SPEC_TOKEN = re.compile(r"(?P<file>[\w./-]+\.md)|§\s*(?P<ref>[\w.-]+)")
@@ -122,18 +121,7 @@ def spec_acs(spec_text):
     return list(dict.fromkeys(AC_ID.findall(spec_text)))
 
 
-def ac_entries(change_text):
-    """{AC: its text} for each `- **AC-nnn** …` entry of `## Acceptance criteria`; a blank line ends an entry."""
-    out, current = {}, None
-    for line in (section(change_text, "Acceptance criteria") or "").splitlines():
-        if AC_ENTRY.match(line):
-            current = AC_ID.search(line).group(0)
-            out[current] = line
-        elif current and line.strip():
-            out[current] += "\n" + line
-        else:
-            current = None
-    return out
+ac_entries = spec_lock.entries  # the one `## Acceptance criteria` entry parser (CH-6)
 
 
 def spec_text(root, name):

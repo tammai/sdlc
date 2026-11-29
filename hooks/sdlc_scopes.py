@@ -190,6 +190,16 @@ def read_repo_text(base, rel):
         return None
 
 
+def read_record(base, rel):
+    """The JSON object record `rel` under `base`, read only as a regular file inside the repo (read_repo_json); {} when
+    it is missing, unreadable, not JSON or not an object. The one reader of the hooks' .sdlc/.work records (CH-11)."""
+    try:
+        data = read_repo_json(base, rel)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def read_repo_json(base, rel):
     """The JSON file `rel` under `base` (a repo root), read only when _inside allows it."""
     import json

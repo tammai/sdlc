@@ -439,12 +439,7 @@ def items(root, base, guards, prefix=""):
 # --- the user's allow ------------------------------------------------------------------------------------------
 
 def load(root):
-    try:
-        with sdlc_scopes.open_regular(sdlc_scopes._inside(root, STORE)) as f:
-            data = json.load(f)
-    except Exception:
-        data = {}
-    data = data if isinstance(data, dict) else {}
+    data = sdlc_scopes.read_record(root, STORE)
     pending = data.get("pending") if isinstance(data.get("pending"), dict) else {}
     allowed = data.get("allowed") if isinstance(data.get("allowed"), dict) else {}
     return {"pending": {f: {k: v for k, v in items_.items() if isinstance(k, str) and isinstance(v, str)}

@@ -693,8 +693,15 @@ def cmd_guardrails(p, a):
     return out
 
 
+def claude_config_dir():
+    """Claude Code's user config folder: CLAUDE_CONFIG_DIR (stripped, `~` expanded, blank as unset, as the hooks read
+    it), else ~/.claude. The one resolver for the scripts (CH-10)."""
+    configured = (os.environ.get("CLAUDE_CONFIG_DIR") or "").strip()
+    return os.path.expanduser(configured) if configured else os.path.join(os.path.expanduser("~"), ".claude")
+
+
 def skill_dirs(root):
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     dirs = [os.path.join(root, d) for d in (".claude", ".agents", ".cursor", ".agent")]
     return dirs + [config, os.path.join(os.path.expanduser("~"), ".agents")]
 
@@ -718,7 +725,7 @@ def skill_installed(root, name):
 def plugin_enabled(root, plugin_id):
     """Whether Claude Code loads the plugin in this repo: `enabledPlugins` in the user's settings, then the project's
     committed and local ones (each overrides the one before). Not listed anywhere means off."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     on = None
     for data in (read_json(os.path.join(config, "settings.json"), {}), read_fixed_json(root, SETTINGS, {}),
                  read_fixed_json(root, LOCAL_SETTINGS, {})):
@@ -2032,7 +2039,7 @@ def cmd_allow(p, a):
 
 def installed_plugins():
     """Claude Code's install record on this machine: {plugin id: entries}."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     records = read_json(os.path.join(config, "plugins", "installed_plugins.json"), {})
     records = records.get("plugins", records) if isinstance(records, dict) else {}
     return records if isinstance(records, dict) else {}
@@ -2085,7 +2092,7 @@ def conflicts():
 def enabled_elsewhere(p):
     """Plugin ids turned on in the user's or the project's committed settings (what this repo's local file would
     otherwise inherit)."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    config = claude_config_dir()
     on = []
     for data in (read_json(os.path.join(config, "settings.json"), {}), read_fixed_json(p.root, SETTINGS, {})):
         plugins = data.get("enabledPlugins")

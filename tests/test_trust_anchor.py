@@ -266,21 +266,6 @@ class TrustAnchorTest(ProjectTestCase):
         self.write(".sdlc/.work/verify.json", "[]")  # malformed or deleted while the hook holds a run: still a notice
         self.assertIn("verify records disagree", self.stop()["systemMessage"])
 
-    def slice_in_one_turn(self, untested_fix=False, end=3):
-        # A whole slice between two Stops, as Lite and back-to-back slices run: no Stop lands in Stages 4-6
-        self.state(stage=2, risk="low", flow="lite")
-        self.stop()
-        self.write("src/login.ts", "export const a = 2\n")
-        self.state(stage=3, risk="low", flow="lite")
-        self.full_run()
-        self.write(".sdlc/.work/dispatches.jsonl", json.dumps({
-            "time": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "stages": ["Stage 3 – Review"],
-            "agent": "sdlc:verifier", "model": "sonnet", "denied": False}) + "\n")
-        if untested_fix:
-            self.write("src/login.ts", "export const a = 3\n")  # a review fix with no full run after it
-        self.state(stage=end, risk="low", flow="lite")  # 3: committed, the next slice starts; 8: feature done
-        return self.stop()
-
 
 
 class WorkFolderTest(ProjectTestCase):

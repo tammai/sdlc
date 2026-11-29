@@ -262,12 +262,7 @@ def config_notice(root, saved, replied):
     own = os.path.realpath(gate) == os.path.realpath(root)
     record = saved
     if not own:
-        try:
-            with sdlc_scopes.open_regular(sdlc_scopes._inside(gate, sdlc_scopes.ANCHOR)) as f:
-                record = json.load(f)
-        except (OSError, ValueError):
-            record = {}
-        record = record if isinstance(record, dict) else {}
+        record = sdlc_scopes.read_record(gate, sdlc_scopes.ANCHOR)
     damaged = None
     entry = record.get(sdlc_scopes.CONFIG_KEY)
     if not sdlc_scopes.valid_record(entry):
@@ -346,8 +341,7 @@ def main():
     corrupt = False
     import sdlc_scopes  # noqa: PLC0415
     try:
-        with sdlc_scopes.open_regular(sdlc_scopes._inside(root, STATE)) as f:  # never a FIFO (it would hang)
-            saved = json.load(f)
+        saved = sdlc_scopes.read_repo_json(root, STATE)  # never a FIFO (it would hang), never through a link
         corrupt = not isinstance(saved, dict) or not all(isinstance(v, dict) for v in saved.values())
     except FileNotFoundError:
         saved = {}

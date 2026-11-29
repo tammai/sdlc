@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 93ad9c1
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: dbd6f9e tree 9a28bdae8befcf8ab53c4689296bfac23078e815
-Slice: B3   Slice base: dbd6f9e   Slice gates: none
+Verified: 6f808cf tree dd3ed55d2cf9e2d365b72b827a300e1fc01b5a19
+Slice: B4   Slice base: 6f808cf   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -48,9 +48,11 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - export `helpers.decision` — AC-017
 
 ## Test lock
+- `plugins/sdlc-stepper/tests/stepper.test.tsx` sha256:07f7efe55e924dfdd9a9a0263d693f8d72e8017d9a23cac6228c3e9563cfd029
 - `tests/test_round2_b1.py` sha256:95723144bffa7b97181df80efe9574c3535650fc16b91f46db767271a27c8c45
 - `tests/test_round2_b2.py` sha256:67ee788a82026b9d044cf4adfca14fd29f2ca735f02d0a75657e1487e06e843a
 - `tests/test_round2_b3.py` sha256:fa9c825fa963319788003555a5a81a06506814863f3f048385704de7e3e6d40a
+- `tests/test_round2_b4.py` sha256:0f16a75f430392488c62b9ab85b545f41d0e8785372e7ce8314e3206feefd423
 
 ## Gate log
 - 2026-11-29 Stage 1: pass — plan approved by the user (Approve); approvals: document the limit; vendored subclass: note, no issue
@@ -68,6 +70,8 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - 2026-11-29 test-change tests/test_round2_b3.py What: B3's tests were written after its code; the red step was proven at Base (verify.py red --at 93ad9c1). Why: the nested-key and ignored-file designs were checked against git's behaviour first. Effect: each B3 test fails at Base, so it still guards the change.
 - 2026-11-29 drift tests/test_trust_anchor.py What: the work-folder test expects the .gitignore in an existing .sdlc/.work. Why: AC-007's rule change. Effect: stricter: a hook's records never show as untracked.
 - 2026-11-29 drift nested_repos key What: plan_approval gains key() and nested_repos(). Why: AC-008 keys a nested repo's feature by its path and lists those repos' waiting features. Effect: namesakes in two repos never share an approval; the session repo's records are unchanged.
+- 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: three desktop expectations now read 'B2 Title row' with one space, as the terminal does; the new AC-012 test records lookups through a Proxy and makes the reserved folders newest. Why: AC-012 makes both surfaces use one statusText, and a reserved folder is only reached when it sorts first.
+- 2026-11-29 drift hooks/ensure_agent_sdk.py hooks/globmatch.py hooks/llm.py scripts/brief.py scripts/context_diet.py scripts/objects.py scripts/spec_lock.py claude_config_dir done_key load read_record What: B4's cleanups touch the files the report names (unused imports, dead functions, the one copy of each helper) and add claude_config_dir, done_key and sdlc_scopes.read_record; load is plan_approval's and guarded_changes' record loaders, now calling read_record. Why: AC-011 and AC-013 name these places; the task listed the folders, not each file. Effect: behaviour unchanged except the config-dir resolver now strips and expands CLAUDE_CONFIG_DIR, as the hooks do.
 
 ## Open questions
 -
