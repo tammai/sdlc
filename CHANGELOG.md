@@ -4,7 +4,28 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.18.0 — 2026-11-29
+
+No migration: `/sdlc:upgrade` replaces an unedited `.sdlc/ci/invariants.py` and regenerates `sdlc-verify.yml`. A brownfield repo whose baseline lists a test gets `fetch-depth: 0` on its test job; the waiver needs that history to read the baseline at an active feature's `Base:`.
+
+Checked on 2026-11-29 on macOS, at commit 8bf112b plus the two smoke-test fixes below:
+- **Tests:** the full suite (1069 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .`, `hosts.py check` and `claude plugin test plugins/sdlc-stepper` (29 tests).
+- **Smoke test, all parts:** A–H and K, in real Claude Code sessions in tmux loading the checkout with `--plugin-dir`, with the installed sdlc plugins switched off. Every must item passed.
+  - Two fixes came out of it. G5: a baseline row that setup wrote with Markdown code marks waived nothing; both matchers and setup's instructions are fixed, and G5 was rerun on that row. C4: the context diet crashed with a `NameError` this release introduced; it is fixed, with a test that runs it.
+  - New checks this release added also passed. G: a test added to the baseline after `Base:` isn't waived, and `fetch-depth: 0`. K: a nested repo's feature is approved as `approve <path>/<feature>`.
+- **Partly exercised:**
+  - A: the marketplace install, so the user's own Claude Code setup was left alone; loading from the checkout was checked instead.
+  - G: G2's audit step (the sample repo was too small), and G3 sized the change S, not M.
+  - E: E8's Define gate. Plan approval stopped the change first; `objects.py check` named both avoided words.
+  - G4 (should) wasn't run.
+
+### Known issues
+- A feature started before the repo's sdlc setup was committed, so that `Base:` has no `.sdlc/config.json`, gets one blocking trust-anchor notice: "the commands, docs_dir or done … differ from Base". Your answer clears it. Seen in smoke test F; a fix is in `.sdlc/todo.md`.
+- `/sdlc:eject` removes the `.gitignore` lines for the runtime state files, so up to a handful of `.sdlc/state/*.json` files show as untracked afterwards (smoke test H5).
+- C9's status line didn't show `approval ml` and `guards …` in the smoke session; whether sdlc's status line was active there wasn't checked.
+
 ### Fixed (from the second /sdlc:code-health run, the open todo items, and #157)
+- **A baseline row written with Markdown code marks (`` `tests/x.py` › `T.test_a` ``, as setup could write it) now waives its test,** in Ship and in CI; setup now writes the name as plain text. Found by the 3.18.0 smoke test (G5).
 - **A `web-fetch` dispatch no longer needs a model name** while a feature is active (#157): it stands in for a fetch tool, as `fork` stands in for the session.
 - **The commit review sees every active feature.** A state file saying `Status: active - paused` was active for every guard but not for the commit-review gate, which then skipped the commit's security review. One rule (`sdlc_layout.is_active`, `base_of`) now serves all of them.
 - **The baseline is read one way everywhere.** Ship, scaffold, doctor, the trust anchor and CI share one reader (`sdlc_scopes.configured_baseline`, `baseline_tests`; CI's copy is parity-tested). Doctor warns on a non-string or blank `baseline` instead of crashing. The trust anchor watches the configured file and says when config moves it. CI's growth check compares with each active feature's `Base:` too, a moved baseline with its old file, and fails closed (`baseline_unchecked`) when it can't read the base. A baseline waiver, in Ship and CI, refuses a short name that matches two listed tests and a coverage threshold missed beside listed failures.

@@ -258,6 +258,7 @@ def failing_tests(out):
 def leaves(name):
     """A test's name and its shorter forms: the part after `::`, ` › `, ` > ` or a dotted name's last `.`, and a
     go subtest's parent."""
+    name = name.replace("`", "")  # a baseline cell written as Markdown code (`file` › `name`) names the same test
     out = {name.strip()}
     for sep in ("::", " › ", " > "):
         if sep in name:
@@ -279,7 +280,7 @@ NON_TEST = re.compile(r"Required test coverage of [^\n]* not reached|coverage th
 def baseline_listed(name, listed):
     """A failing test's name is in the baseline: by its full name (`::`, ` › ` and ` > ` alike), or by a shorter form
     that matches exactly one listed test (a leaf matching two waives neither). CI's invariants.py keeps the same rule."""
-    full = lambda n: re.sub(r"\s*(?:›|>)\s*", "::", n.strip())  # noqa: E731
+    full = lambda n: re.sub(r"\s*(?:›|>)\s*", "::", n.replace("`", "").strip())  # noqa: E731
     if full(name) in {full(cell) for cell in listed}:
         return True
     return len([cell for cell in listed if leaves(name) & leaves(cell)]) == 1
