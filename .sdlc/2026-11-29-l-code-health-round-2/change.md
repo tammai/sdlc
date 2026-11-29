@@ -123,3 +123,19 @@ B7, close-out:
 
 - New findings a third run may turn up.
 - A store for approval records that no same-user process can write (it doesn't exist without a second process; see Decisions).
+
+## Review
+
+- **Recommended and chosen:** code and security. Both fired from the trigger list: the track is L and the risk is high (the commit-review gate, plan approval, guarded changes, the baseline checks and the security hook's guidance block all changed). The user chose a third round at the review cap.
+- **Verdicts** (general-purpose agents on opus with the reviewer brief; their reports came back in-session, not as files):
+  - Round 1, security: PASS with four lows (a `..n` folder keyed as outside; the nested-repo listing following folder links; the guidance tag escaped spelling by spelling; a folder hidden whole by an ignore rule). Code: FAIL (H1 the hidden folder, M1 an ignored file from before Base reported on every feature, M2 a shallow CI checkout failing every waivable run, M3 the tag, M4 other hooks making `.sdlc/.work` without its `.gitignore`; six lows).
+  - Round 2 (closing, code and security): FAIL. N1: a project below the git top level never saw a new ignore rule. N2: the freshness hook, verify and Ship made `.sdlc/.work` directly. Also N3 to N9.
+  - Round 3 (the user's extra round): FAIL. H1: a rule with a leading space slipped past the text match. H2: a folder hidden by `.git/info/exclude` was never seen, and Limitations said otherwise. Also M1 (a same-size rewrite kept the id), M2 (two more `.work` creators) and L1 to L3.
+- **Fixed:** everything above, in dcd560f, cc89181 and 55ad45f, with tests in `tests/test_round2_b1.py` to `b5.py`. Round 3 changed the approach rather than adding spellings. A wholly ignored folder now counts by what it holds: a watched file written since Base (whatever rule hides it), or a `.gitignore` line new since Base, found by git's own line number. Its content is in the item's id. Dependency and build folders count only through a new line. A test fails on any `.sdlc/.work` creator that bypasses `sdlc_scopes.ensure_work_dir`.
+- **Not reviewed again:** the round-3 fixes (55ad45f). The suite (1069 tests), the stepper tests and verify pass on them.
+- **Left, with reasons** (in Limitations, or as a ticket):
+  - `sdlc_layout.active()` keeps a plain `open`. Refusing a linked state file would make every guard skip that feature, which is looser.
+  - A file's time is the agent's to set, as the ignored file itself is.
+  - A watched file put into a dependency folder that was already ignored isn't seen.
+  - Round-3 L3 is a ticket: an old untracked file newly hidden by reordering or deleting a negation in `.gitignore`, without any new line.
+- **Learn:** three entries in `.sdlc/recurring-defects.md`: a delimiter escaped spelling by spelling; "outside" tested with `startswith("..")`; a git listing that collapses what the guard needs. Round 3 showed again that matching rule text doesn't converge (`knowledge/gotchas/text-guards-dont-converge.md`).

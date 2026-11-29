@@ -1,5 +1,5 @@
 # 2026-11-29-l-code-health-round-2
-Status: active
+Status: done
 Process: 3
 Change: .sdlc/2026-11-29-l-code-health-round-2/change.md   (this feature's record for people)
 Track: L   (sized up because: 17 findings, 9 todos and issue #157; parts; footprint: 90 files)
@@ -12,12 +12,12 @@ Owner: tammai.it@gmail.com
 Tool: claude-code
 Verified: 4bd22a8 tree f8efdece94f9361ba3c342094d487f92abfc6209
 Slice: B7   Slice base: 52c631b   Slice gates: none
-Current: Stage 3 – Review
+Current: Stage 4 – Ship
 
 ## Stages
 - [x] 1 Define   — the change file, the plan sections below
 - [x] 2 Build
-- [ ] 3 Review   — the change file's ## Review
+- [x] 3 Review   — the change file's ## Review
 - [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
 
 ## How the build runs
@@ -60,6 +60,7 @@ parts in this session, back to back (the user asked to plan all, then work throu
 ## Gate log
 - 2026-11-29 Stage 1: pass — plan approved by the user (Approve); approvals: document the limit; vendored subclass: note, no issue
 - 2026-11-29 Stage 2: pass — all parts B1-B7 done; full suite 1069 OK; stepper 29 pass
+- 2026-11-29 Stage 3: pass — reviews: code and security, 3 rounds (user chose the third); all findings fixed; round-3 fixes not re-reviewed
 
 ## Deviations
 - 2026-11-29 setup What: sdlc setup none (the plugin's own repo); suite on Python 3.9.6 (no 3.10 here). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand.
