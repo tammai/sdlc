@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.18.0 — 2026-11-29
+
 ### Fixed (from the second /sdlc:code-health run, the open todo items, and #157)
 - **A `web-fetch` dispatch no longer needs a model name** while a feature is active (#157): it stands in for a fetch tool, as `fork` stands in for the session.
 - **The commit review sees every active feature.** A state file saying `Status: active - paused` was active for every guard but not for the commit-review gate, which then skipped the commit's security review. One rule (`sdlc_layout.is_active`, `base_of`) now serves all of them.

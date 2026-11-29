@@ -3,7 +3,7 @@ type: gotcha
 title: Hardening an agent-writable record with a command-text guard doesn't converge
 description: Each review round found new routes past a guard on .sdlc/.work records, and fixes added keys that broke more; cut scope instead.
 tags: [hooks, review, guards]
-updated: 2026-11-25
+updated: 2026-11-29
 ---
 
 # Hardening an agent-writable record with a command-text guard doesn't converge
@@ -25,3 +25,7 @@ After a second failed round whose highs come from the last round's fixes, stop f
 - Leave rare cases (nested-repo namesakes) as todos.
 
 Round 7 passed once the change was back to that core.
+
+## Again in 2026-11-29-l-code-health-round-2
+Guarded changes had to see a `.gitignore` change that hides a watched folder. Matching the new ignore line by its text failed three review rounds. The misses were a folder hidden whole, a project below the git top level, a leading or escaped space, `.git/info/exclude`, and a reordered line. What converged was deciding by what the folder holds: a watched file written since Base, whatever rule hides it. A new committed line now counts only when found by git's own line number. Prefer facts git or the filesystem state to text you parse.
+

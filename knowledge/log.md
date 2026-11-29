@@ -47,3 +47,6 @@
 - 2026-11-20 update knowledge/gotchas/hooks-module-validator-and-test-kit.md — done-at-Ship feature on the bar, /clear fires session.end and no session.start, test stubs before the first $ call (from 3.13.1 release distill)
 - 2026-11-25 add knowledge/gotchas/windows-refused-loopback-waits-2s.md — verify.py paid 2 s per local build probe on Windows (from 3.17.0 release distill)
 - 2026-11-25 update knowledge/gotchas/review-budget-kills-the-suite-here.md — the suite takes about 2 min with tests/run_parallel.py (from 3.17.0 release distill)
+- 2026-11-29 add knowledge/gotchas/ci-checkout-has-one-commit.md — a test reading the feature's Base failed in CI's one-commit checkout; generated CI needs fetch-depth 0 to read the baseline at Base (from 3.18.0 release distill)
+- 2026-11-29 update knowledge/gotchas/text-guards-dont-converge.md — matching .gitignore lines by text failed three review rounds; decide by what the folder holds (from 3.18.0 release distill)
+- 2026-11-29 update .claude/rules/tests.md — a test that reads an older commit skips when CI's clone doesn't have it (from 3.18.0 release distill)
