@@ -12,4 +12,4 @@ Record: `.sdlc/2026-11-29-l-code-health-fixes/change.md` · Branch: `2026-11-29-
 | B6 | One git runner, one config reader, shared review-record helpers, small copies once (CH-13, CH-14, CH-15, CH-19, CH-20, CH-21 rest) | CH-13, CH-14, CH-15, CH-19, CH-20, CH-21 | 15, 16, 17, 18, 21 | B3, B5 | M | done |
 | B7 | Host hook in parallel, workbench command lexed once (CH-16, CH-17) | CH-16, CH-17 | 19, 20 | B6 | S | done |
 | B8 | Test suite: shared fixtures, repeated tests merged, setup built once per class (CH-22 to CH-26) | CH-22, CH-23, CH-24, CH-25, CH-26 | 22, 23 | B4 | M | done |
-| B9 | Docs: spec IDs unique, stale spec and docs lines, track matrix totals, Model selection pointer (CH-6, CH-27, CH-28) | CH-6, CH-27, CH-28 | 24, 25, 26 | B2 | M | todo |
+| B9 | Docs: spec IDs unique, stale spec and docs lines, track matrix totals, Model selection pointer (CH-6, CH-27, CH-28) | CH-6, CH-27, CH-28 | 24, 25, 26 | B2 | M | done |

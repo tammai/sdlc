@@ -32,9 +32,9 @@ One line per criterion, in a story file (rspec) or a change file (sdlc):
 |---|---|---|
 | ID | Spec-backed: `<FEATURE-ID>.AC<n>`, `n` from 1, never renumbered or reused; a removed criterion keeps its ID with `~~strikethrough~~` and a reason. Standalone sdlc: `AC-001`. | `contracts.py id` (error) |
 | Grammar | `Given …, when …, then ….`, one observable behaviour, keywords in English. | error |
-| Example data | The `then` clause contains a literal a test can assert: a quoted string, a number, an identifier pattern (`ENG-12`), or a named state from `domain.md`. Exempt: tag `[manual]` with a reason. | warning in sdlc S/M, error in rspec and sdlc L |
+| Example data | The `then` clause contains a literal a test can assert: a quoted string, a number, an identifier pattern (`ENG-12`), or a named state from `domain.md`. Exempt: tag `[manual]` with a reason. | error in rspec (sdlc doesn't lint criteria since 3.5.0: 03-sdlc S1) |
 | Source tag | Exactly one, for the `then`: `[docs]` `[api]` `[observed]` `[code]` `[3p]` `[inferred]` (reverse spec) · `[request]` `[decision]` `[inferred]` (forward spec). `[decision]` = the author chose it; `[inferred]` = assumed from context. | error |
-| Test level | Declared where the test is bound (C3 or the sdlc Acceptance tests table): `unit` `integration` `e2e` `manual`. A `then` visible to a user or API client needs `integration` or `e2e`. | warning |
+| Test level | Declared where the test is bound (C3 or the sdlc Acceptance tests table): `unit` `integration` `e2e` `manual`. A `then` visible to a user or API client needs `integration` or `e2e`. | warning in rspec (sdlc's Level column was removed in 3.5.0: 03-sdlc S11) |
 
 ## C2 Story sections (reverse spec)
 
@@ -42,7 +42,7 @@ One line per criterion, in a story file (rspec) or a change file (sdlc):
 
 ## C3 Criteria lock: `criteria.lock.json`
 
-Written by the producer of the spec (rspec `check`, sdlc Define in standalone L). Read by everyone else. Never edited by hand.
+Written by the producer of the spec (rspec `check`; sdlc only reads it since 3.5.0, 03-sdlc). Read by everyone else. Never edited by hand.
 
 ```json
 {

@@ -59,6 +59,7 @@ Teams that try to fix this assemble several plugins and conventions by hand, eac
 | 10 | UI follows the project's design system, without AI slop; or the design work goes to impeccable | [10-ui-design-system](specs/10-ui-design-system.md) | setup, the UI review after the build (`ui-reviewer`), `/sdlc:review-pr ui` |
 | 11 | Runs in Claude Code, Codex, Cursor and Antigravity; a second agent joins a set-up repo | [11-multi-agent](specs/11-multi-agent.md) | setup (detects the agent), `scripts/scaffold.py host`/`add-host`/`agents`, `scripts/hosts.py`, `hosts/` |
 | 12 | State changes in one call; control contract v2 (`state.json` with `phase`, `events.jsonl`) | [12-control-contract](specs/12-control-contract.md) | `scripts/state.py` |
+| 13 | The domain model: one file of the product's objects, names, states and rules that Define and reviews read | [13-domain-model](specs/13-domain-model.md) | `/sdlc:setup objects`, `scripts/objects.py`, `<docs>/objects.md` |
 
 ## 6. Key journeys
 
@@ -79,7 +80,7 @@ Teams that try to fix this assemble several plugins and conventions by hand, eac
 | PRD-3 | The plugin never merges a feature, deploys to production, runs migrations or installs tools without the user's explicit go-ahead. It pushes a feature branch and opens a PR only at the end of Ship. Setup, upgrade and eject are the exception: each merges its own branch locally at the end, never pushed. |
 | PRD-4 | Files the plugin writes into a project are tracked by ownership class; a user's edits are never overwritten without asking. |
 | PRD-5 | Vendored material keeps its license and attribution (`NOTICE.md`, `licenses/`). |
-| PRD-6 | Always-loaded context stays small: phase text is read only when that phase starts (the orchestrator core is about 1,000 words), each job has one entry point (duplicates are reference files), and `CLAUDE.md` is never written by the plugin. |
+| PRD-6 | Always-loaded context stays small: phase text is read only when that phase starts (the orchestrator core, `skills/orchestrator/SKILL.md`, is about 1,800 words and kept under the 20,000-character limit a test checks), each job has one entry point (duplicates are reference files), and `CLAUDE.md` is never written by the plugin. |
 | PRD-7 | Works on macOS, Linux and Windows, and in single-package repos and polyglot monorepos. |
 | PRD-8 | What the next step needs is on file: after Define, the build works from the change file and the state file's plan sections at every size, so a later session, a reviewer or a teammate needs nothing from the conversation. Each commit names the record's path. |
 

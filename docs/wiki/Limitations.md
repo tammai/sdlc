@@ -31,7 +31,7 @@ Most gates are instructions plus your approval. These are enforced by code:
 
 ## Other coding agents
 
-Codex, Cursor and Antigravity are **only partly tested**: setup has run in each, plus a Claude Code join after Codex, but nobody has run the phases there yet.
+Codex, Cursor and Antigravity are **only partly tested**: setup has run in each, plus a Claude Code join after Codex, and the hooks were smoke-tested in each (a stale Stage 3 Stop kept the agent going; a hookify rule denied `rm -rf`), but nobody has run the phases there yet.
 
 | | Claude Code | Codex · Cursor · Antigravity |
 |---|---|---|
@@ -53,10 +53,10 @@ From the release notes' smoke-test lines. Newer versions haven't been checked.
 
 | Agent | Checked on | What ran | Release notes |
 |---|---|---|---|
-| Claude Code | 2.1.318 to 2.1.322 | Full smoke test (A–H); later releases ran only the parts they changed | 3.2.0, 3.2.1, 3.6.0 |
+| Claude Code | 2.1.318 to 2.1.329 | Full smoke test (A–H) on 2.1.318–2.1.322; later releases ran only the parts they changed, on macOS and Windows 11 | 3.2.0, 3.2.1, 3.6.0, 3.13.1, 3.15.0, 3.17.0 |
 | Codex | 0.154.0 | Setup and a Claude Code join (smoke test J) | 3.2.0, 3.2.1 |
 | Antigravity CLI | 1.0.16 and 1.5.1 | Setup and a Claude Code join (smoke test J) | 3.2.0, 3.2.1 |
-| Cursor | not yet recorded | Installs with its hooks registered (1.8.1); smoke test not run | 1.8.1 |
-| Windows (any agent) | not yet recorded | Smoke test I not run | 3.2.0, 3.2.1 |
+| Cursor | cursor-agent 2026.10.22 (WSL) | Installs with its hooks registered (1.8.1); the hooks' smoke test (spec 11), not the phases | 1.8.1 |
+| Windows (any agent) | Windows 11, 2026-11-23 and 2026-11-25 | Claude Code headless: smoke tests A–H and K (3.15.0), then A+B, G and K (3.17.0) | 3.15.0, 3.17.0 |
 
 Codex releases before 0.141.0 install the plugin but run no plugin hooks, as reported by another plugin's tests (microsoft/TokenEconomizer).

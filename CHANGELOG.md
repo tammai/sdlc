@@ -4,6 +4,30 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+### Fixed (from the first /sdlc:code-health run on this repo)
+- **The project's security guidance reaches the security reviewer again.** The agentic review built its own copies of review_api's prompts, and the investigate prompt had lost `claude-security-guidance.md`'s block. It now builds every prompt, the diff anchoring and the findings text through `hooks/review_api.py`, so the guidance is sent and the prompts exist once.
+- **`state.py slice start B1` takes a bolded backlog row** (`**B1**`), as `backlog.py next` already did. All three readers share one table reader.
+- **`verify.py` refuses a `.sdlc/config.json` that isn't a JSON object** with `not run:`, instead of a traceback. Repo config is read one way (`sdlc_scopes.repo_config`).
+- **Hot paths no longer grow with every finished feature:**
+  - A Review-stage commit review runs a few git calls per commit, where it ran about two per done feature.
+  - Every hook reads only the header of a finished feature's state file.
+  - The stepper band skips finished features it has already read.
+  - A Stop reads the transcript once, however many rules check it.
+  - On Codex, Cursor and Antigravity, an event's hook scripts run in parallel.
+  - A workbench's guards lex a command once.
+- **Every git call goes through one runner** (`hooks/gitq.py`), so `core.fsmonitor=false` is always set: a downloaded repo's `.git/config` can't start a command through it. The runner decodes UTF-8 with replacement and never raises.
+- **CI cancels a pull request's superseded runs** (a `concurrency` group), and the suite now runs the vendored contract tests, which no workflow ran before.
+- **Docs that had drifted from the code are fixed:**
+  - the stage numbers in `flow.md`'s state template and specs 02 and 12;
+  - four requirement IDs used twice;
+  - the track matrix's totals;
+  - the runbook's command table;
+  - the "Model selection" pointer (the orchestrator skill has that section again).
+
+  A test now keeps spec requirement IDs unique and the matrix's totals equal to its grid.
+- **Unused code is removed:** a disabled areas-of-concern review, an old counter, a stepper state nothing produced, and unused parts of the brainstorm companion (recorded in NOTICE.md).
+- **The seeded `.sdlc/ci/invariants.py` reads `workbench.json` once per run.** `/sdlc:upgrade` brings the new copy.
+
 ### Added
 - **`/sdlc:code-health [path …]`: a whole-codebase audit** ([Code health](docs/wiki/Code-health.md), spec 08). Every review sdlc runs is scoped to a diff, so what builds up over many changes was never looked at as a whole. It looks for duplicated logic, slow data access (N+1), duplicated tests, tests run more than needed, CI waste, dead code, leftovers of a replaced rule and stale knowledge. It reads and reasons only, and runs `/sdlc:doctor` too. `scripts/code_health.py` sorts the files into four lanes, shows the cost and the agent plan (at most 8 agents), and finds duplicate blocks across folders and paths the docs name that are gone. Nothing runs until you say go. Then one `code-health-auditor` per chunk returns findings with `path:line` evidence, cost, action, effort and confidence. They are ranked, and marked new, still open or gone against the last report (`.sdlc/.work/code-health/`). The findings you pick become todos or `/sdlc:start` lines, and dismissed ones go into `.sdlc/code-health-ignore.md` and stay away. It never edits code. Brownfield setup offers a first run when it finishes.
 

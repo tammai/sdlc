@@ -107,7 +107,7 @@ When `areas.ui` is touched and a browser tool is available, `ui-reviewer` gets s
 When a builder finds a cited criterion ambiguous, wrong, or untestable as written:
 
 - Standalone: ask the user, as today.
-- Spec-backed: `$S question <f> <criterion> "<question>"` writes `.sdlc/.work/spec-questions/<feature>.json` (a `finding-v1` with `source: sdlc-question`, `class: spec-gap`, routed without a verifier per C6's exception, contracts ≥ 1.1.0), blocks the backlog part, and the run continues with other ready parts. The orchestrator (product-rebuild, or rspec's pipeline driving sdlc) answers through `/rspec:amend`; the part unblocks when the lock shows the new hash.
+- Spec-backed: `$S question <f> <criterion> "<question>"` writes `.sdlc/.work/spec-questions/<feature>-SQ-<nnnn>.json`, one file per question (a `finding-v1` with `source: sdlc-question`, `class: spec-gap`, routed without a verifier per C6's exception, contracts ≥ 1.1.0), blocks the backlog part, and the run continues with other ready parts. The orchestrator (product-rebuild, or rspec's pipeline driving sdlc) answers through `/rspec:amend`; the part unblocks when the lock shows the new hash.
 
 ### S11 Test level — removed (see Scope)
 

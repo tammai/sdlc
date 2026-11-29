@@ -59,8 +59,8 @@ The same matrix as a table, with the step names in full:
 | 4.5 Push and open the PR | · | ● | ● | ● | ● | ● |
 | 4.6 Watch CI | · | ◐ | ◐ | ◐ | ◐ | ◐ |
 | 4.7 **Stop:** PR open, merge on your word | · | ● | ● | ● | ● | ● |
-| **Always** | **4** | **15** | **16** | **21** | **18** | **20** |
-| **Conditional** | **0** | **10** | **14** | **10** | **15** | **15** |
+| **Always** | **4** | **15** | **16** | **22** | **19** | **21** |
+| **Conditional** | **0** | **11** | **14** | **10** | **14** | **14** |
 
 The step numbers are for talking about the matrix; they aren't in the flow files. The phase numbers (1 to 4) are the `Current: Stage` values in the state file, and they match the first digit of the step numbers. Before 3.0 they were 1, 4, 5 and 8 ([ADR 0022](adr/0022-phases-numbered-one-to-four.md)).
 

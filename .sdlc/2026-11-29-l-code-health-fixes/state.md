@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 4527858
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: c45e112 tree 38e6762b36b0cda67efd63da49f5be6d9222737e
-Slice: B8   Slice base: c45e112   Slice gates: none
+Verified: 208878d tree 59afc782d5ec9dc825fabb0f218d038ab5d5376c
+Slice: B9   Slice base: 208878d   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -62,6 +62,7 @@ parts in this session, back to back (autopilot here at the user's request)
 - `tests/test_code_health_fixes_b6.py` sha256:a95ff7070351fafaea5fdecaac5381c2206ab77d25da022d4ec5d0e73990041a
 - `tests/test_code_health_fixes_b7.py` sha256:6374ebdfef5e349f422dc0ce29a383ea3ea9ff46c092d6774e8b18dad8f3d264
 - `tests/test_code_health_fixes_b8.py` sha256:5997b06271d5ff91b64e95a0e08cafa18071eb044f1261e4efffe5bd06181cdc
+- `tests/test_code_health_fixes_b9.py` sha256:a9b7fc554bc6a4ed66a8b44a38451471e677109181fae7dda4caefff2c3711a0
 
 ## Gate log
 - 2026-11-29 autopilot: in this session, at the user's request (solve all 28 findings, carry on between parts)
@@ -89,6 +90,8 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: the three empty-band tests are one generated test per case, and the engine fallback is withEngineFallback(on), used eight times. Why: CH-26 (B8).
 - 2026-11-29 tests/helpers.py tests (B8) What: helpers gains git, git_out, scaffold, write_config (records the approval policy too, which modes' copy left out), ask_user_question and ProjectTestCase.git/write_config; 14 files lose their own git helpers; approval, modes and guards use write_config; approval, guarded_changes and guarded_hardening use ask_user_question; merged or removed with each unique assertion kept: the six repeated deny cases, a test that was a subset of another, Ship's three control-character tests, the read-only recorded-tests test, the forged-answer repeats (test_user_answer keeps the rule), spec_backed_mode's re-red tail (test_test_lock's re_red_at_base), objects' two link tests, CiToolchains on ProjectTestCase, test_code_health_plan/_review folded into test_code_health; doctor builds its set-up repo once per class; six workbench tests moved off the fake API server. Why: CH-22 to CH-26. Effect: 1045 tests, no assertion dropped. Not done, by judgment: the .git/.claude/.sdlc spelling loops (each list holds spellings the other lacks), workbench's pre and pre_hook (they set a different project folder), the round-trip and detached-repo workbench tests rated medium (each still checks something the other doesn't), the vendored contract subclass (upstream).
 - 2026-11-29 tests/test_ci_baseline.py tests/test_code_health.py tests/test_code_health_plan.py tests/test_code_health_review.py tests/test_contract_check.py tests/test_definition_of_done.py tests/test_diff_stats.py tests/test_guarded_changes.py tests/test_guarded_hardening.py tests/test_guards.py tests/test_invariants.py tests/test_objects_review.py tests/test_prune.py tests/test_recorded_tests.py tests/test_review_rounds.py tests/test_scaffold.py tests/test_sdlc_review_gate.py tests/test_setup_skill_shell.py tests/test_ship.py tests/test_spec_backed.py tests/test_spec_backed_mode.py tests/test_stack_blueprints.py tests/test_test_lock.py tests/test_trust_anchor.py tests/test_verify.py tests/test_worktree_root.py  What: the test files B8 touched (shared helpers in, their own copies out; repeated tests merged). Why: CH-22 to CH-26 (B8; detail in the tests/helpers.py line above). Effect: no assertion dropped; the suite passes (1045).
+- 2026-11-29 test-change tests/test_code_health_fixes_b9.py What: AC-025 reads the diagram's totals in its own form ("Trivial 4, S 15, …" and "Conditional counts: …"), not slash-separated. Why: the first check assumed a format the SVG never used.
+- 2026-11-29 docs/diagrams/sdlc_track_matrix.svg docs/specs/rebuild-upgrade/01-shared-contracts.md docs/specs/rebuild-upgrade/03-sdlc.md docs/specs/12-control-contract.md docs/wiki/Limitations.md What: B9's docs beyond its task list (the matrix diagram's totals, the shared-contracts and 03-sdlc specs, the Limitations table filled from the CHANGELOG and spec 11). Why: CH-27, CH-28. Effect: docs only. Left as a ticket: spec 11 says Codex 0.162 was smoke-tested, other records 0.154.0; the repo can't say which is right.
 
 ## Open questions
 -
