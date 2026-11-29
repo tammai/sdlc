@@ -164,6 +164,13 @@ class BaselineTest(ProjectTestCase):
         self.assertIsNotNone(ship.baseline_match(last, listed)[0])
         exact = {"failures": ["test: exit 1"], "test_output": {"test": LOG.replace("t.py::", "a.py::").format(name="test_x")}}
         self.assertIsNone(ship.baseline_match(exact, listed)[0])  # its full name still matches one
+        # a cell written as Markdown code, as setup wrote it in the 3.18.0 smoke test (G5), names the same test
+        ticked = ["`a.py` › `test_x`"]
+        self.assertIsNone(ship.baseline_match(exact, ticked)[0])
+        self.write("docs/baseline.md", BASELINE.format(rows="| api | `a.py` › `test_x` | x | y |"))
+        self.git("add", "-A")
+        log = self.write("test.log", LOG.replace("t.py::", "a.py::").format(name="test_x"))
+        self.assertEqual(run("--baseline-tests", log)[0], 0)
         cov = {"failures": ["test: exit 1"], "test_output": {"test": exact["test_output"]["test"] + COVERAGE}}
         self.assertIsNotNone(ship.baseline_match(cov, listed)[0])
 

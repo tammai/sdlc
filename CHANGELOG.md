@@ -7,6 +7,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 ## 3.18.0 — 2026-11-29
 
 ### Fixed (from the second /sdlc:code-health run, the open todo items, and #157)
+- **A baseline row written with Markdown code marks (`` `tests/x.py` › `T.test_a` ``, as setup could write it) now waives its test,** in Ship and in CI; setup now writes the name as plain text. Found by the 3.18.0 smoke test (G5).
 - **A `web-fetch` dispatch no longer needs a model name** while a feature is active (#157): it stands in for a fetch tool, as `fork` stands in for the session.
 - **The commit review sees every active feature.** A state file saying `Status: active - paused` was active for every guard but not for the commit-review gate, which then skipped the commit's security review. One rule (`sdlc_layout.is_active`, `base_of`) now serves all of them.
 - **The baseline is read one way everywhere.** Ship, scaffold, doctor, the trust anchor and CI share one reader (`sdlc_scopes.configured_baseline`, `baseline_tests`; CI's copy is parity-tested). Doctor warns on a non-string or blank `baseline` instead of crashing. The trust anchor watches the configured file and says when config moves it. CI's growth check compares with each active feature's `Base:` too, a moved baseline with its old file, and fails closed (`baseline_unchecked`) when it can't read the base. A baseline waiver, in Ship and CI, refuses a short name that matches two listed tests and a coverage threshold missed beside listed failures.
