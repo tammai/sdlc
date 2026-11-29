@@ -7,6 +7,7 @@
 | `/sdlc:upgrade [--dry-run] [--revisit]` | Bring the repo's scaffold up to the installed plugin version |
 | `/sdlc:eject` | Remove the plugin's files from the repo, keeping your work |
 | `/sdlc:doctor` | Health check of the machine, the plugin and the repo, with a fix for each problem. Changes nothing |
+| `/sdlc:code-health [path …]` | Read-only audit of the whole codebase, or the paths named, for what diff reviews never see: duplicated logic, slow data access (N+1), duplicated tests, tests run more than needed, CI waste, dead code, leftovers of a replaced rule, stale knowledge. Runs doctor too, shows the cost and waits for your go, then ranks findings with `path:line` evidence and a proposed fix. You pick what becomes a todo or a `/sdlc:start`, and what to dismiss for good ([Code health](Code-health.md)) |
 | `/sdlc:status` | Setup state and version drift, then one line per feature: track, phase, last gate, open questions. Changes nothing |
 | `/sdlc:deploy [feature] [environment]` | Deploy on request through the project's own deploy path and runbook, with your go-ahead for every environment not marked routine (production, a DB migration) |
 | `/sdlc:prune [--older-than 45d]` | Delete the working files of merged, finished features; keeps the change file and state. Asks first, one commit |

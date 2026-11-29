@@ -5,6 +5,7 @@
   config.json                  your commands and overrides on plugin defaults (yours)
   scaffold.lock.json           what the plugin placed, versions, migrations (never edit)
   baseline.md                  failures from before setup (yours)
+  code-health-ignore.md        findings /sdlc:code-health no longer reports, with why (yours; reports go to .work/code-health/)
   state/<feature>.md           the agent's record: track, phase, plan, gate log, deviations
   state/<feature>/             work folder: backlog.md, plan-B<n>.md, qa-report.md, release.md
   state/<feature>.json         control contract + <feature>.events.jsonl (git-ignored)

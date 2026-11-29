@@ -77,6 +77,7 @@ Run `/sdlc:start` with no argument in a new session to resume where you left off
 | `/sdlc:start [request]` | Start work, or resume the active feature |
 | `/sdlc:status` | Where each feature stands |
 | `/sdlc:doctor` | Health check, with a fix for each problem |
+| `/sdlc:code-health [path …]` | Audit the whole codebase for what diff reviews never see (duplicated logic, slow data access, redundant tests, CI waste, dead code, stale rules and docs), and propose ranked fixes |
 | `/sdlc:upgrade` | Bring the repo up to the installed plugin version |
 | `/sdlc:deploy` | Deploy a shipped feature, with your go-ahead |
 | `/sdlc:review-pr`, `/sdlc:code-review` | Review a local diff, or a GitHub PR |
