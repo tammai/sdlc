@@ -345,7 +345,7 @@ def report_order(name):
     run order, then `<day>-<HHMMSS>[-n].md` by time. By name alone, never mtime (a checkout gives them all one)."""
     m = re.match(r"^(\d{4}-\d{2}-\d{2})(?:-(\d{6}))?(?:-(\d+))?\.md$", name)
     if not m:
-        return (name[:10], 2, name, 0)
+        return (name[:10], -1, name, 0)  # a hand-named file sorts before the day's runs, never "last"
     day, time_, n = m.group(1), m.group(2), int(m.group(3) or 1)
     return (day, 1, time_, n) if time_ else (day, 0, "", n)
 

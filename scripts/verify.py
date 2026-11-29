@@ -241,7 +241,8 @@ def save_record(root, rec, *runs):
     (a subagent's `verify.py; git status` is one the hook doesn't match). A later hand edit to either still shows as
     "records disagree"."""
     path = os.path.join(root, RECORD)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    import sdlc_scopes  # noqa: PLC0415  (the folder ignores itself, whoever makes it)
+    sdlc_scopes.ensure_work_dir(root)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(rec, f, indent=2)
     vf.record_verify(root, rec["feature"], list(runs))

@@ -56,7 +56,8 @@ def nested_repos(project):
             names = sorted(os.listdir(d))
         except OSError:
             return []
-        return [os.path.join(d, n) for n in names if n not in SKIP and not os.path.islink(os.path.join(d, n))
+        return [os.path.join(d, n) for n in names if n not in SKIP and not n.startswith(".")  # .claude/worktrees: its own
+                and not os.path.islink(os.path.join(d, n))
                 and os.path.isdir(os.path.join(d, n))]
     for first in folders(project):
         for repo in [first] + folders(first):

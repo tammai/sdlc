@@ -148,12 +148,13 @@ def _load_guidance(cwd: Optional[str]) -> str:
 
 
 def _escape_closing(text: str) -> str:
-    """The guidance with its block's tag name neutralised wherever it appears, so no spelling of a closing tag
-    (spacing, attributes, a zero-width or full-width character) can end the block early (SEC-3): format characters
-    are dropped, then every `project-security-guidance`, in any case and with any dash, loses its dashes."""
+    """The guidance with no tag left in it, so no spelling of a closing tag (spacing, attributes, a zero-width,
+    full-width or look-alike character) can end the block early (SEC-3): format characters are dropped, the block's
+    tag name loses its dashes, and every `<` becomes `‹`."""
     import unicodedata
     text = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf")
-    return re.sub(r"project[\W_]{0,3}security[\W_]{0,3}guidance", "project security guidance", text, flags=re.I)
+    text = re.sub(r"project[\W_]{0,3}security[\W_]{0,3}guidance", "project security guidance", text, flags=re.I)
+    return text.replace("<", "‹")  # no tag of any spelling opens or closes inside the block (round-2 review N5)
 
 
 def _wrap_guidance(guidance: str) -> str:

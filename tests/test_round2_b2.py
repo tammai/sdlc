@@ -122,6 +122,8 @@ class BaselineTest(ProjectTestCase):
         # a configured path holding a control character is never printed (review r1 L6)
         self.configure("docs/base\x1bline.md")
         self.assertIn("another path", stop()["systemMessage"])
+        import trust_anchor  # every notice value is made printable (round-2 review N6)
+        self.assertEqual(trust_anchor.printable("t › a\x1b[2J\u202e"), "t › a?[2J?")
 
     def test_ci_reads_the_baseline_at_base_and_waives_strictly(self):
         def run(*args):

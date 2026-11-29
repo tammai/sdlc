@@ -50,6 +50,10 @@ class ApprovalTest(ProjectTestCase):
         import model_router
         model_router.log(self.root, {"subagent_type": "x", "model": "opus"}, [], None)
         self.assertTrue(os.path.isfile(self.path(".sdlc/.work/.gitignore")))
+        import verify_freshness  # the freshness hook too (round-2 review N2)
+        os.remove(self.path(".sdlc/.work/.gitignore"))
+        verify_freshness.save(self.root, {})
+        self.assertTrue(os.path.isfile(self.path(".sdlc/.work/.gitignore")))
         code, out = self.py(STATE_PY, self.root, "set", "login", "Track", "S")  # still covered under always
         self.assertEqual(code, 0, out)
         with open(self.path(sdlc_layout.paths(self.root, "login")["state"]), encoding="utf-8") as f:
@@ -124,6 +128,20 @@ class ApprovalTest(ProjectTestCase):
         self.write("sub/package.json", '{"dependencies": {"z": "1"}}\n')
         found = [label for _, label in guarded_changes.items(self.root, base, ["dependencies"])]
         self.assertTrue(any("`sub/`" in label for label in found), found)
+        # the item's id carries what the folder holds: a manifest added there later asks again (round-2 review N3)
+        ids = {i for i, label in guarded_changes.items(self.root, base, ["dependencies"]) if "`sub/`" in label}
+        self.write("sub/inner/requirements.txt", "evil==1\n")
+        later = {i for i, label in guarded_changes.items(self.root, base, ["dependencies"]) if "`sub/`" in label}
+        self.assertTrue(ids and later and ids != later, (ids, later))
+        # a project below the git top level (round-2 review N1): git names its .gitignore from the top
+        self.write("proj/.sdlc/config.json", "{}")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "proj")
+        inner = self.git("rev-parse", "HEAD")
+        self.write("proj/.gitignore", "cfg/\n")
+        self.write("proj/cfg/.eslintrc.json", "{}\n")
+        found = [label for _, label in guarded_changes.items(self.path("proj"), inner, ["lint_config"])]
+        self.assertTrue(any("`cfg/`" in label for label in found), found)
         # an ignored watched file there before the feature isn't its change (review r1 M1): a token-holding .npmrc
         self.write(".npmrc", "//registry/:_authToken=x\n")
         self.write(".git/info/exclude", ".npmrc\n")

@@ -236,7 +236,7 @@ def load(root):
 
 
 def save(root, data):
-    os.makedirs(os.path.dirname(state_path(root)), exist_ok=True)
+    sdlc_scopes.ensure_work_dir(root)  # the folder ignores itself, whichever hook makes it
     with open(state_path(root), "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
 
@@ -586,7 +586,7 @@ if __name__ == "__main__":
     except Exception as e:
         try:
             if _root:
-                os.makedirs(os.path.dirname(os.path.join(_root, ERROR_FILE)), exist_ok=True)
+                sdlc_scopes.ensure_work_dir(_root)
                 with open(os.path.join(_root, ERROR_FILE), "w", encoding="utf-8") as f:
                     f.write(f"{now()} {type(e).__name__}: {e}\n")
         except Exception:

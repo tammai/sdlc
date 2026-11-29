@@ -117,36 +117,63 @@ def _mtime(root, rel):
         return float("inf")  # can't tell: it counts
 
 
-def holds_watched(root, folder, limit=20000):
-    """Whether a wholly ignored folder holds a file a guard watches by name; at most `limit` entries looked at, links
-    never followed (bounded: node_modules can be huge)."""
-    seen = 0
+def watched_inside(root, folder, limit=200000):
+    """A fingerprint of the files a guard watches by name inside a wholly ignored folder (their paths, sizes and
+    times), "" when it holds none; links never followed. Past `limit` entries: "many" (unsure, so it counts, under one
+    id an allow can keep). The fingerprint goes into the item's id, so a watched file added or changed there later
+    asks again (round-2 review N3)."""
+    seen, found = 0, []
     for d, dirs, files in os.walk(os.path.join(root, folder)):
-        for name in files:
+        dirs[:] = sorted(x for x in dirs if not os.path.islink(os.path.join(d, x)))
+        for name in sorted(files):
             seen += 1
-            if any(fnmatch.fnmatchcase(name.lower(), w.lower()) for w in WATCHED if "/" not in w) or seen > limit:
-                return True  # past the limit: unsure, so it counts (fail closed)
-        dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(d, x))]
-    return False
+            if seen > limit:
+                return "many"
+            if any(fnmatch.fnmatchcase(name.lower(), w.lower()) for w in WATCHED if "/" not in w):
+                try:
+                    st = os.lstat(os.path.join(d, name))
+                except OSError:
+                    continue
+                found.append(f"{os.path.relpath(os.path.join(d, name), root)}:{st.st_size}:{st.st_mtime_ns}")
+    return short("\n".join(found)) if found else ""
 
 
-def hiding_rules(root, base, changed, hidden):
-    """[(gitignore path, line)]: lines a .gitignore gained since base that hide a whole folder holding a file the guards
-    watch (git lists such a folder as one `dir/` entry, never its files). `.git/info/exclude` has no base to compare
-    with, so only a committed .gitignore's new lines count (docs/wiki/Limitations.md)."""
-    gitignores = {p for p in changed if os.path.basename(p) == ".gitignore"}
-    if not gitignores or not hidden:
+def hiding_rules(root, base, hidden):
+    """[(ignore file, line, fingerprint)]: lines a committed .gitignore gained since base that hide a whole folder
+    holding a file the guards watch (git lists such a folder as one `dir/` entry, never its files). The ignore file is
+    found from git's own answer (top-level relative), wherever it sits, the project below the top level or the file
+    above the project included. `.git/info/exclude` and a global excludes file have no base to compare with: not
+    counted (docs/wiki/Limitations.md). Raises NotChecked when git can't say."""
+    if not hidden:
         return []
-    added = {p: set(now(root, p).splitlines()) - set(at_base(root, base, p).splitlines()) for p in gitignores}
+    import gitq  # noqa: PLC0415
+    code, top, _ = gitq.run(root, "rev-parse", "--show-toplevel", timeout=30)
+    if code != 0:
+        raise NotChecked("git couldn't name the repo's top folder")
+    top = top.strip()
     found = []
     for folder in hidden:
-        import gitq  # noqa: PLC0415
-        code, raw, _ = gitq.run(root, "check-ignore", "-v", "-z", "--no-index", "--stdin", input=(folder + "\0").encode("utf-8"),
-                                timeout=30, text=False)
+        code, raw, _ = gitq.run(root, "check-ignore", "-v", "-z", "--no-index", "--stdin",
+                                input=(folder + "\0").encode("utf-8"), timeout=30, text=False)
+        if code not in (0, 1):  # an error or a stall: unread is not "not hidden" (round-2 review N4)
+            raise NotChecked(f"git couldn't say what hides {folder}")
         fields = decode(raw).split("\0") if code == 0 and raw else []  # source, line number, pattern, path
-        if len(fields) >= 3 and fields[0] in added and fields[2] in {x.strip() for x in added[fields[0]]} \
-                and holds_watched(root, folder):
-            found.append((fields[0], fields[2]))
+        if len(fields) < 3 or os.path.basename(fields[0]) != ".gitignore" or os.path.isabs(fields[0]):
+            continue
+        source = fields[0].replace("\\", "/")
+        try:
+            with open(os.path.join(top, source), "rb") as f:
+                lines_now = decode(f.read()).splitlines()
+        except OSError:
+            lines_now = []
+        old = git(root, "show", f"{base}:{source}")  # top-level relative, wherever the project sits
+        added = {x.strip() for x in set(lines_now) - set(decode(old).splitlines() if old is not None else [])}
+        if fields[2] not in added:
+            continue
+        mark = watched_inside(root, folder)
+        if mark:
+            shown = os.path.relpath(os.path.join(top, source), root).replace(os.sep, "/")
+            found.append((shown, fields[2], mark))
     return sorted(set(found))
 
 
@@ -466,10 +493,10 @@ def items(root, base, guards, prefix=""):
                 found.append((f"config:{shown}#lint:{short(part)}",
                               f"lint config {shown}, its lint sections ({short(part)})"))
     if {"lint_config", "dependencies"} & set(guards):
-        for path, line in hiding_rules(root, base, changed, hidden):
+        for path, line, mark in hiding_rules(root, base, hidden):
             shown = clean(prefix + path)
-            found.append((f"ignore:{shown}:{short(line)}", f"ignore rule `{clean(line)}` in {shown} hides files the "
-                          "guards watch"))
+            found.append((f"ignore:{shown}:{short(line)}:{mark}", f"ignore rule `{clean(line)}` in {shown} hides "
+                          "files the guards watch"))
     if "lint_config" in guards:
         sources = {p for p in changed if p.lower().endswith(SOURCE)}
         counts = suppression_counts(root, base, {p for p in sources - untracked if os.path.isfile(os.path.join(root, p))})

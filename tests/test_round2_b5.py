@@ -124,6 +124,8 @@ class SpeedTest(ProjectTestCase):
         self.assertEqual(sorted(order, key=code_health.report_order),
                          ["2026-11-28-235959.md", "2026-11-29.md", "2026-11-29-2.md", "2026-11-29-101500.md",
                           "2026-11-29-101500-2.md"])
+        self.assertEqual(sorted(["2026-11-29-101500.md", "2026-11-29-notes.md"], key=code_health.report_order)[-1],
+                         "2026-11-29-101500.md")  # a hand-named file is never "last" (round-2 review N8)
         few = [f"a/l{i}" for i in range(5)]
         self.assertEqual(code_health.agent_links(few), few)
         many = [f"a/l{i}" for i in range(150)] + [f"b/c/m{i}" for i in range(100)] + ["top"]

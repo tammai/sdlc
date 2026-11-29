@@ -380,7 +380,7 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
     files = to_stage(root)
     if files:
         git(root, "add", "-A", "--", *files)
-    os.makedirs(os.path.join(root, ".sdlc", ".work"), exist_ok=True)
+    sdlc_scopes.ensure_work_dir(root)  # the folder ignores itself, whoever makes it
     with open(os.path.join(root, MESSAGE), "w", encoding="utf-8", newline="\n") as f:
         f.write(f"{message}\n\nRecord: {paths['change']}\n" + (f"\nUI evidence:\n{evidence}\n" if evidence else ""))
     out = {"ok": True, "head": head, "tree": tree, "branch": branch, "staged": files, "message": MESSAGE}

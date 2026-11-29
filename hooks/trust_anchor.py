@@ -61,6 +61,13 @@ def baseline_failures(text):
     return sorted({f"{pkg} | {test}" for pkg, test in sdlc_scopes.baseline_tests(text)})
 
 
+def printable(text):
+    """A notice as the user sees it: control, format and line-separator characters (ESC sequences, bidi overrides)
+    become `?`, whatever file the value came from (baseline rows, state fields, file names; round-2 review N6)."""
+    import unicodedata  # noqa: PLC0415
+    return "".join("?" if unicodedata.category(c) in ("Cc", "Cf", "Zl", "Zp") else c for c in text)
+
+
 def shown_path(path):
     """A configured path as a notice may print it: one holding a control character is "another path", as Ship says."""
     import sdlc_scopes  # noqa: PLC0415
@@ -398,6 +405,7 @@ def main():
             new += [f"{name}: {n}" for n in fresh]
         if corrupt:
             new.append("the trust anchor's own record (.sdlc/.work/trust-anchor.json) was damaged and was reset")
+        new, shown = [printable(n) for n in new], [printable(n) for n in shown]  # values come from agent-written files
         if shown and not new:
             print(json.dumps({"systemMessage": "Stricter process: " + "; ".join(shown) + "."}))
         if new:
