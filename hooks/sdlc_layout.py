@@ -154,6 +154,22 @@ def features(root):
     return found
 
 
+STAGE_RE = re.compile(r"^Current:\s*Stage\s*(\d+)", re.M | re.I)
+
+
+def stage_of(text):
+    """The stage number on a state file's `Current:` line, or None: the one stage pattern the hooks use."""
+    m = STAGE_RE.search(text or "")
+    return int(m.group(1)) if m else None
+
+
+def active_at(root, *stages):
+    """(name, state text) for each active feature (active()) at one of `stages`."""
+    for name, text in active(root):
+        if stage_of(text) in stages:
+            yield name, text
+
+
 def active(root):
     """(name, state text) for each current-process feature (`Process: 3`) whose state says `Status: active`; an
     unreadable state, or one from an older sdlc, is skipped, so the hooks stay silent on it."""

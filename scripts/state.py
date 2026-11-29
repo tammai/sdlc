@@ -216,19 +216,10 @@ def check(text):
 def set_backlog_status(raw, slice_id, status):
     """backlog.md's text with the slice's Status cell set; columns found by header, like backlog.py."""
     lines = raw.split("\n")
-    cols = None
-    for i, line in enumerate(lines):
-        stripped = line.strip().rstrip("\r")
-        if not stripped.startswith("|"):
-            continue
-        cells = backlog.cells(stripped)
-        if cols is None:
-            names = [c.lower() for c in cells]
-            if {"id", "status"} <= set(names):
-                cols = (names.index("id"), names.index("status"))
-            continue
-        if len(cells) > max(cols) and cells[cols[0]].upper() == slice_id:
-            cells[cols[1]] = status
+    for i, cells, cols in backlog.table_rows(lines, ("id", "status")):
+        if backlog.row_id(cells[cols["id"]]) == slice_id:
+            cells[cols["status"]] = status
+            line = lines[i]
             lead = line[:len(line) - len(line.lstrip())]
             lines[i] = lead + "| " + " | ".join(cells) + " |" + ("\r" if line.endswith("\r") else "")
             return "\n".join(lines)
@@ -237,19 +228,9 @@ def set_backlog_status(raw, slice_id, status):
 
 def backlog_status(raw, slice_id):
     """The slice's Status cell as written (backlog.slices lowercases it), or None."""
-    cols = None
-    for line in (raw or "").split("\n"):
-        stripped = line.strip().rstrip("\r")
-        if not stripped.startswith("|"):
-            continue
-        cells = backlog.cells(stripped)
-        if cols is None:
-            names = [c.lower() for c in cells]
-            if {"id", "status"} <= set(names):
-                cols = (names.index("id"), names.index("status"))
-            continue
-        if len(cells) > max(cols) and re.sub(r"[*_`~\s]", "", cells[cols[0]]).upper() == slice_id:
-            return cells[cols[1]]
+    for _, cells, cols in backlog.table_rows((raw or "").split("\n"), ("id", "status")):
+        if backlog.row_id(cells[cols["id"]]) == slice_id:
+            return cells[cols["status"]]
     return None
 
 

@@ -327,9 +327,9 @@ def decide(repo_root, shas, reviewed):
         if not _always() and not _active_features(repo_root, shas):
             return {"defer": True, "off": True, "shas": [], "own": [], "range": None, "active": False}
         text = _active_feature(repo_root, shas)
-        stage = re.search(r"^Current:\s*Stage\s*(\d+)\b", text or "", re.M)
+        stage = sdlc_layout.stage_of(text)
         base = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", text or "", re.M)
-        if not (stage and base) or _git(repo_root, "merge-base", "--is-ancestor", base.group(1), "HEAD") is None:
+        if stage is None or not base or _git(repo_root, "merge-base", "--is-ancestor", base.group(1), "HEAD") is None:
             return given
         start = _git(repo_root, "rev-parse", "--verify", "-q", base.group(1))
         point = _branch_point(repo_root)  # None on the default branch: nothing to count from, so never defer
@@ -339,7 +339,7 @@ def decide(repo_root, shas, reviewed):
         full = [_git(repo_root, "rev-parse", "--verify", "-q", s) or s for s in shas]
         since = (_git(repo_root, "rev-list", f"{anchor}..HEAD") or "").split()
         unreviewed = [s for s in since if s not in reviewed]
-        if (point and int(stage.group(1)) < sdlc_layout.REVIEW and len(unreviewed) < MAX_DEFER
+        if (point and stage < sdlc_layout.REVIEW and len(unreviewed) < MAX_DEFER
                 and not _touches_guarded_paths(repo_root, full)):
             return {"defer": True, "shas": [], "own": [], "range": None, "active": True}
         if (not _touches_guarded_paths(repo_root, full, NEVER_SKIP)

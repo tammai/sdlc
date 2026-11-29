@@ -86,7 +86,7 @@ def started(root, feature):
 
 def waiting(root):
     """Active features still at Define (Stage 1)."""
-    return [name for name, text in sdlc_layout.active(root) if re.search(r"^Current:\s*Stage 1\b", text, re.M)]
+    return [name for name, _ in sdlc_layout.active_at(root, sdlc_layout.DEFINE)]
 
 
 def record(root, feature, by):

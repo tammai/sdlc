@@ -19,30 +19,43 @@ def cells(line):
     return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
+def row_id(cell):
+    """A row's slice ID: `**B1**` or `` `B1` `` is B1; anything else stays as written (upper-cased), so autopilot
+    still refuses `B1 & calc`."""
+    slice_id = re.fullmatch(r"[*_`~\s]*(B\d+)[*_`~\s]*", cell, re.I)
+    return (slice_id.group(1) if slice_id else cell).upper()
+
+
+def table_rows(lines, required=("id", "deps", "status")):
+    """(line index, cells, cols) for each body row of the first table whose header names every `required` column;
+    cols maps id, deps, status and acs (those present) to their index. The separator row and rows too short to
+    read are skipped. The one reader of the backlog table: backlog.py and state.py (which edits a row) share it."""
+    cols, seen = None, False
+    for i, line in enumerate(lines):
+        stripped = line.strip().rstrip("\r")
+        if not stripped.startswith("|"):
+            if cols and seen:
+                return
+            continue
+        row = cells(stripped)
+        if cols is None:
+            names = [c.lower() for c in row]
+            if set(required) <= set(names):
+                cols = {n: names.index(n) for n in ("id", "deps", "status", "acs") if n in names}
+            continue
+        if set(stripped.replace("|", "").strip()) <= set("-: ") or len(row) <= max(cols[n] for n in required):
+            continue
+        seen = True
+        yield i, row, cols
+
+
 def slices(text):
     """[{id, deps, status, acs}] from the first table whose header has ID, Deps and Status columns; `acs` is the
     ACs cell as written ("" without that column)."""
-    rows, cols = [], None
-    for line in text.splitlines():
-        line = line.strip()
-        if not line.startswith("|"):
-            if cols and rows:
-                break
-            continue
-        row = cells(line)
-        if cols is None:
-            names = [c.lower() for c in row]
-            if {"id", "deps", "status"} <= set(names):
-                cols = {n: names.index(n) for n in ("id", "deps", "status", "acs") if n in names}
-            continue
-        if set(line.replace("|", "").strip()) <= set("-: ") or len(row) <= max(cols[n] for n in ("id", "deps", "status")):
-            continue  # the separator row, or a row too short to read
-        # `**B1**` or `` `B1` `` is B1; anything else stays as written, so autopilot still refuses `B1 & calc`
-        slice_id = re.fullmatch(r"[*_`~\s]*(B\d+)[*_`~\s]*", row[cols["id"]], re.I)
-        rows.append({"id": (slice_id.group(1) if slice_id else row[cols["id"]]).upper(), "deps": [d.upper() for d in re.findall(r"B\d+", row[cols["deps"]], re.I)],
-                     "status": row[cols["status"]].lower(),
-                     "acs": row[cols["acs"]] if "acs" in cols and len(row) > cols["acs"] else ""})
-    return rows
+    return [{"id": row_id(row[cols["id"]]), "deps": [d.upper() for d in re.findall(r"B\d+", row[cols["deps"]], re.I)],
+             "status": row[cols["status"]].lower(),
+             "acs": row[cols["acs"]] if "acs" in cols and len(row) > cols["acs"] else ""}
+            for _, row, cols in table_rows(text.splitlines())]
 
 
 # (?<![\w-]): a match starts at an AC- token or a standalone number, never at the digits ending a word (OAuth2, B3)

@@ -161,7 +161,7 @@ def initial_workbench_state(root, feature, scopes, states):
 
 def active_verify_feature(root):
     for name, text in sdlc_layout.active(root):
-        if re.search(rf"^Current:\s*Stage\s*{sdlc_layout.REVIEW}\b", text, re.M | re.I):
+        if sdlc_layout.stage_of(text) == sdlc_layout.REVIEW:
             m = re.search(r"test:\s*`([^`]+)`", text)
             return name, (m.group(1).strip() if m else None)
     return None, None
@@ -424,7 +424,7 @@ def verify_runs(command, root, cwd, feature):
 
 def active_build_or_prove_feature(root):
     return next((name for name, text in sdlc_layout.active(root)
-                 if re.search(rf"^Current:\s*Stage\s*[{sdlc_layout.BUILD}{sdlc_layout.REVIEW}]\b", text, re.M | re.I)), None)
+                 if sdlc_layout.stage_of(text) in (sdlc_layout.BUILD, sdlc_layout.REVIEW)), None)
 
 
 def record_verify(root, feature, runs, exit_result=None):

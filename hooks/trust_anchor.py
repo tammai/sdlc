@@ -46,8 +46,7 @@ def field(text, name):
 
 
 def stage(text):
-    m = re.search(r"^Current:\s*Stage\s*(\d+)", text, re.M | re.I)
-    return int(m.group(1)) if m else None
+    return sdlc_layout.stage_of(text)
 
 
 def stricter(name, before, after):
