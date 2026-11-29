@@ -16,13 +16,12 @@ class VendoredContractsTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn("matches MANIFEST (contracts 1.", p.stdout)
 
-    def test_the_finding_check_prints_on_a_console_that_is_not_utf8(self):
-        fixture = os.path.join(VENDORED, "fixtures", "finding", "valid", "SQ-0001-spec-question.json")
-        p = subprocess.run([sys.executable, os.path.join(VENDORED, "contracts.py"), "finding", fixture],
-                           capture_output=True, encoding="cp1252", errors="replace",
-                           env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+    def test_the_vendored_contract_tests_pass(self):
+        # run_parallel.py discovers tests/ only: the vendored file (its cp1252 console check among them) runs here,
+        # from its own folder, as upstream runs it
+        p = subprocess.run([sys.executable, "-m", "unittest", "test_contracts"], cwd=VENDORED,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=300)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn("SQ-0001", p.stdout)
 
 
 if __name__ == "__main__":

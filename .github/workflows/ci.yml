@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# A push to a PR branch makes the run before it moot; main's runs all finish, so every merge keeps its result
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
