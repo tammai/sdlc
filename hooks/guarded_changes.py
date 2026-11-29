@@ -23,7 +23,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 
 import sdlc_scopes  # sibling module: the guards honoured, guarded reads and writes
@@ -70,11 +69,9 @@ class NotChecked(Exception):
 
 def git(root, *args):
     """Git's stdout as bytes, or None on any failure (a timeout included)."""
-    try:
-        p = subprocess.run(["git", "-C", root, *args], capture_output=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return p.stdout if p.returncode == 0 else None
+    import gitq
+    code, out, _ = gitq.run(root, *args, timeout=30, text=False)
+    return out if code == 0 else None
 
 
 def decode(raw):

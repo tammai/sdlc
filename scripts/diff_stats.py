@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
 import sdlc_layout  # noqa: E402  (where feature state and documents live, in either layout)
+import gitq  # noqa: E402  (hooks/: the one way to run git)
 import sdlc_scopes  # noqa: E402  (a workbench feature's `## Repos`)
 
 C_LIKE = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte",
@@ -40,10 +41,10 @@ COMMENT_RATIO_MIN_LINES = 20
 
 
 def git(root, *args, check=True):
-    p = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace")
-    if check and p.returncode != 0:
-        raise RuntimeError(f"git {' '.join(args)}: {p.stderr.strip()}")
-    return p.stdout if p.returncode == 0 else None
+    code, out, err = gitq.run(root, *args)
+    if check and code != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {err.strip()}")
+    return out if code == 0 else None
 
 
 def feature_base(root, plan=None):

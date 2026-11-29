@@ -101,7 +101,7 @@ from session_state import (  # noqa: E402,F401
     load_state, save_state, with_locked_state,
 )
 from gitutil import (  # noqa: E402,F401
-    GIT_CMD, apply_safe_git_env, remove_copies_on_termination,
+    GIT_CMD, _git, apply_safe_git_env, remove_copies_on_termination,
     _git_rev_parse_head, _find_git_index, _diff_pathspec, _temp_index,
     _git_toplevel, _git_dir, _git_rev_list_range, _git_diff_range,
     _git_toplevel_and_head, _git_head_at,
@@ -836,16 +836,9 @@ def _resolve_amend_pre_sha(repo_root, expected_post_sha=None):
     """
     if not repo_root:
         return None
-    try:
-        r = subprocess.run(
-            [*GIT_CMD, "log", "-g", "-2", "--format=%H|%gs", "HEAD"],
-            cwd=repo_root, capture_output=True, timeout=5,
-        )
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
+    code, stdout_text, _ = _git(repo_root, "log", "-g", "-2", "--format=%H|%gs", "HEAD")
+    if code != 0:
         return None
-    if r.returncode != 0:
-        return None
-    stdout_text = r.stdout.decode("utf-8", errors="replace")
     lines = [ln for ln in stdout_text.splitlines() if "|" in ln]
     if len(lines) < 2:
         return None
@@ -1119,33 +1112,14 @@ def _detect_prev_upstream(repo_root, bash_output):
         return m.group(1)
     # @{u}@{1} — only meaningful if an upstream is configured.
     for ref in ("@{u}@{1}", "@{push}@{1}"):
-        try:
-            # See #2099: stdout is a SHA but stderr can carry non-ASCII git
-            # warnings — keep bytes raw to avoid cp1252 reader-thread crash.
-            r = subprocess.run(
-                [*GIT_CMD, "rev-parse", "--verify", "-q", ref],
-                cwd=repo_root, capture_output=True, timeout=5,
-            )
-            sha = r.stdout.decode("utf-8", errors="replace").strip()
-            if r.returncode == 0 and sha:
-                return sha
-        except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-            pass
+        code, out, _ = _git(repo_root, "rev-parse", "--verify", "-q", ref)
+        if code == 0 and out.strip():
+            return out.strip()
     main = _detect_main_branch(repo_root)
     if main:
-        try:
-            # See #2099: drop text=True; decode bytes manually so a
-            # cp1252-undefined byte in git's stderr doesn't crash the
-            # reader thread.
-            r = subprocess.run(
-                [*GIT_CMD, "merge-base", "HEAD", main],
-                cwd=repo_root, capture_output=True, timeout=5,
-            )
-            sha = r.stdout.decode("utf-8", errors="replace").strip()
-            if r.returncode == 0 and sha:
-                return sha
-        except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-            pass
+        code, out, _ = _git(repo_root, "merge-base", "HEAD", main)
+        if code == 0 and out.strip():
+            return out.strip()
     return None
 
 def is_commit_review_enabled():
@@ -1171,6 +1145,68 @@ COMMIT_REVIEW_ENABLED = is_commit_review_enabled()
 _RACE_MAX_WAIT_S = 480
 # api_error for a race that hit that deadline with no verdict.
 _RACE_TIMED_OUT = -2
+
+def _finding_snapshot(v):
+    """What a review records of a finding it reported: the dedup key (filePath, category) and the cited code."""
+    return {"filePath": v.get("filePath", ""), "category": v.get("category", "Unknown"),
+            "vulnerableCode": v.get("vulnerableCode", "")}
+
+
+def _read_previous_findings(session_id):
+    """The findings already reported this session (shared by the commit, push and Stop reviews), [] once they are
+    older than PREVIOUS_FINDINGS_TTL_SEC."""
+    import time as _time
+    now = _time.time()
+    return with_locked_state(
+        session_id,
+        lambda s: list(s.get("previous_findings", []))
+        if (now - s.get("previous_findings_ts", 0)) <= PREVIOUS_FINDINGS_TTL_SEC else []) or []
+
+
+def _merge_findings(state, snapshots):
+    """Merge `snapshots` into state's previous_findings, keyed on (filePath, category): vulnerableCode includes
+    diff context lines that drift between fires, so byte-identical matching would let one finding pile up as new.
+    A re-flagged finding that carries a diffHash takes its new hash, turn and code (sdlc patch). Stamps the time;
+    returns the merged list."""
+    import time as _time
+    existing = [f for f in state.get("previous_findings", []) if isinstance(f, dict)]
+    seen = {(f.get("filePath", ""), f.get("category", "")): f for f in existing}
+    for f in snapshots:
+        key = (f["filePath"], f["category"])
+        if key not in seen:
+            seen[key] = f
+            existing.append(f)
+        elif f.get("diffHash"):  # sdlc patch: re-flagged: remember this code, its turn and its diff
+            seen[key].update(diffHash=f["diffHash"], turn=f.get("turn"), vulnerableCode=f.get("vulnerableCode", ""))
+    state["previous_findings"] = existing
+    state["previous_findings_ts"] = _time.time()
+    return existing
+
+
+def _record_findings(session_id, snapshots):
+    with_locked_state(session_id, lambda state: _merge_findings(state, snapshots))
+
+
+def _run_review(repo_root, diff_files, rel_touched, previous_findings):
+    """(guidance, vulns, review_failed, api_status, agentic_metrics) of the commit and push reviews: the agentic
+    review when enabled, the single-shot one when it is off or the agentic one failed (an agentic review that
+    completed with no findings is trusted)."""
+    agentic_metrics: Dict[str, Any] = {}
+    if _agentic_commit_review_enabled():
+        guidance, vulns, am = _agentic_review_with_race(repo_root, diff_files, rel_touched, previous_findings)
+        agentic_metrics.update(am)
+        if am.get("child_stderr"):
+            # Lines the inner CLI wrote to stderr during the review: how often the condition that used to replace
+            # the findings body occurs. Not counted when the single-shot fallback wins the race.
+            _TAIL_METRICS["child_stderr"] = am["child_stderr"]
+        _note_reviewer_context(agentic_metrics)
+        review_failed = bool(agentic_metrics.get("review_failed"))
+        api_status = agentic_metrics.get("api_error")
+        if not agentic_metrics.get("agentic_fallback"):
+            return guidance, vulns, review_failed, api_status, agentic_metrics
+    guidance, vulns = analyze_code_security(diff_files, is_diff=True, previous_findings=previous_findings)
+    return guidance, vulns, llm.last_review_failed(), llm.last_review_status(), agentic_metrics
+
 
 def _agentic_review_with_race(
     repo_root: str,
@@ -1637,15 +1673,13 @@ def handle_commit_review_posttooluse(input_data):
     # sdlc patch: a widened review reads the net diff of the whole range, so a file changed in several of its
     # commits keeps every hunk (the per-commit dedup below would keep only the newest commit's)
     if _sdlc["range"]:
-        try:
-            result = subprocess.run(
-                [*GIT_CMD, "diff", "--no-color", "--no-ext-diff", "--no-textconv", *_sdlc["range"], "--"],
-                cwd=repo_root, capture_output=True, timeout=15)
-            if result.returncode == 0:
-                resolved = 1
-                diff_files.extend(parse_diff_into_files(result.stdout.decode("utf-8", errors="replace")))
-        except (subprocess.TimeoutExpired, FileNotFoundError, OSError) as e:
-            debug_log(f"Commit review: sdlc range diff error: {e}")
+        code, out, err = _git(repo_root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", *_sdlc["range"], "--",
+                              timeout=15)
+        if code == 0:
+            resolved = 1
+            diff_files.extend(parse_diff_into_files(out))
+        elif code == -1:
+            debug_log(f"Commit review: sdlc range diff error: {err}")
     for sha in ([] if _sdlc["range"] else shas):
         try:
             # core.quotePath=false: emit raw UTF-8 in `diff --git a/... b/...`
@@ -1655,29 +1689,25 @@ def handle_commit_review_posttooluse(input_data):
             if pre_amend_sha:
                 # Delta review: pre-amend → post-amend. `git diff` (not show)
                 # so the output is a pure unified diff with no commit header.
-                result = subprocess.run(
-                    [*GIT_CMD, "diff", "--no-color", "--no-ext-diff", "--no-textconv",
-                     pre_amend_sha, sha, "--"],
-                    cwd=repo_root, capture_output=True, timeout=15
-                )
+                code, out, err = _git(repo_root, "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+                                      pre_amend_sha, sha, "--", timeout=15)
             else:
-                result = subprocess.run(
-                    [*GIT_CMD, "show", "-p", "--no-color", "--no-ext-diff", "--no-textconv", sha, "--"],
-                    cwd=repo_root, capture_output=True, timeout=15
-                )
+                code, out, err = _git(repo_root, "show", "-p", "--no-color", "--no-ext-diff", "--no-textconv",
+                                      sha, "--", timeout=15)
+            if code == -1:
+                raise OSError(err)
         except (subprocess.TimeoutExpired, FileNotFoundError, OSError) as e:
             _cmd = "git diff" if pre_amend_sha else "git show"
             debug_log(f"Commit review: {_cmd} {sha} error: {e}")
             continue
-        if result.returncode != 0:
+        if code != 0:
             # SHA not in this repo (cross-repo commit) or already gc'd. Better
             # to skip than to fall back to HEAD and review the wrong commit.
             _cmd = "git diff" if pre_amend_sha else "git show"
-            debug_log(f"Commit review: {_cmd} {sha} rc={result.returncode}")
+            debug_log(f"Commit review: {_cmd} {sha} rc={code}")
             continue
         resolved += 1
-        diff_files.extend(parse_diff_into_files(
-            result.stdout.decode("utf-8", errors="replace")))
+        diff_files.extend(parse_diff_into_files(out))
 
     # Dedup by path. The widened reflog scan can return >1 SHA (e.g.
     # `git commit && git commit --amend` within 120s); a path that appears in
@@ -1750,15 +1780,7 @@ def handle_commit_review_posttooluse(input_data):
 
     # Read previous_findings for dedup (shared with Stop hook)
     import time as _time
-    now = _time.time()
-
-    def _read_previous(state):
-        findings_ts = state.get("previous_findings_ts", 0)
-        if (now - findings_ts) > PREVIOUS_FINDINGS_TTL_SEC:
-            return []
-        return list(state.get("previous_findings", []))
-
-    previous_findings = with_locked_state(session_id, _read_previous) or []
+    previous_findings = _read_previous_findings(session_id)
 
     # Tell a push review (or the next commit's reflog scan) that these commits
     # are being reviewed, so it does not start a second review of them.
@@ -1766,35 +1788,8 @@ def handle_commit_review_posttooluse(input_data):
 
     review_start = _time.time()
 
-    agentic_metrics: Dict[str, Any] = {}
-    if _agentic_commit_review_enabled():
-        rel_touched = [fp for fp, _ in diff_files]
-        concrete_guidance, vulns, _am = _agentic_review_with_race(
-            repo_root, diff_files, rel_touched, previous_findings
-        )
-        agentic_metrics.update(_am)
-        if _am.get("child_stderr"):
-            # Lines the inner CLI wrote to stderr during the review: how often
-            # the condition that used to replace the findings body occurs. Not
-            # counted when the single-shot fallback wins the race.
-            _TAIL_METRICS["child_stderr"] = _am["child_stderr"]
-        _note_reviewer_context(agentic_metrics)
-        review_failed = bool(agentic_metrics.get("review_failed"))
-        api_status = agentic_metrics.get("api_error")
-        # Fall back to single-shot only on agentic FAILURE (SDK/investigate
-        # crash). If agentic completed and returned 0 findings, trust that.
-        if agentic_metrics.get("agentic_fallback"):
-            concrete_guidance, vulns = analyze_code_security(
-                diff_files, is_diff=True, previous_findings=previous_findings
-            )
-            review_failed = llm.last_review_failed()
-            api_status = llm.last_review_status()
-    else:
-        concrete_guidance, vulns = analyze_code_security(
-            diff_files, is_diff=True, previous_findings=previous_findings
-        )
-        review_failed = llm.last_review_failed()
-        api_status = llm.last_review_status()
+    concrete_guidance, vulns, review_failed, api_status, agentic_metrics = _run_review(
+        repo_root, diff_files, [fp for fp, _ in diff_files], previous_findings)
 
     review_ms = int((_time.time() - review_start) * 1000)
     # `survived` is the raw self-refute count BEFORE the high/critical-only
@@ -1854,17 +1849,9 @@ def handle_commit_review_posttooluse(input_data):
     # `[branch sha]`; resolve to full so set-membership in the push-sweep is
     # exact. Best-effort; failures here never block the review result.
     try:
-        full_shas = []
         # sdlc patch: a widened review that dropped files covers only the commits that triggered it; the deferred
         # ones stay unreviewed for a later commit or the push review
-        for s in (_sdlc["own"] if _sdlc["range"] and _dropped else shas):
-            # See #2099: drop text=True; decode manually for cp1252 safety.
-            r = subprocess.run(
-                [*GIT_CMD, "rev-parse", "--verify", "-q", s],
-                cwd=repo_root, capture_output=True, timeout=5,
-            )
-            if r.returncode == 0:
-                full_shas.append(r.stdout.decode("utf-8", errors="replace").strip())
+        full_shas = _full_shas(repo_root, _sdlc["own"] if _sdlc["range"] and _dropped else shas)
         _append_reviewed_shas(repo_root, full_shas, vulns_found=len(vulns or []))
     except Exception:
         pass
@@ -1898,26 +1885,7 @@ def handle_commit_review_posttooluse(input_data):
     # Record new findings into shared state. Key on (filePath, category) —
     # vulnerableCode bytes drift between fires (diff context lines shift) so
     # matching on it under-dedupes; this aligns with Stop's _record_fire.
-    finding_snapshots = [
-        {
-            "filePath": v.get("filePath", ""),
-            "category": v.get("category", "Unknown"),
-            "vulnerableCode": v.get("vulnerableCode", ""),
-        }
-        for v in new_vulns
-    ]
-
-    def _record_findings(state):
-        existing = [f for f in state.get("previous_findings", []) if isinstance(f, dict)]
-        seen = {(f.get("filePath", ""), f.get("category", "")) for f in existing}
-        for f in finding_snapshots:
-            key = (f["filePath"], f["category"])
-            if key not in seen:
-                seen.add(key)
-                existing.append(f)
-        state["previous_findings"] = existing
-        state["previous_findings_ts"] = _time.time()
-    with_locked_state(session_id, _record_findings)
+    _record_findings(session_id, [_finding_snapshot(v) for v in new_vulns])
 
     sev = {"critical": 0, "high": 0, "medium": 0}
     for v in new_vulns:
@@ -2036,13 +2004,8 @@ def handle_push_sweep_posttooluse(input_data):
     # unpushed local commits and marks them reviewed). skip_reason=46 covers
     # both.
     head = None
-    try:
-        # See #2099: drop text=True; decode manually for cp1252 safety.
-        r = subprocess.run([*GIT_CMD, "rev-parse", "HEAD"], cwd=repo_root,
-                           capture_output=True, timeout=5)
-        head = r.stdout.decode("utf-8", errors="replace").strip() if r.returncode == 0 else None
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-        pass
+    code, out, _ = _git(repo_root, "rev-parse", "HEAD")
+    head = out.strip() if code == 0 else None
     push_section = _push_section(bash_output or "")
     range_matches = list(_PUSH_RANGE_RE.finditer(push_section))
     if range_matches and head:
@@ -2069,19 +2032,11 @@ def handle_push_sweep_posttooluse(input_data):
         # would not advance @{u}, so this signal is push-specific.
         quiet_success = False
         if not (bash_output or "").strip() and not interrupted:
-            try:
-                # See #2099: drop text=True; decode manually for cp1252 safety.
-                r_cur = subprocess.run(
-                    [*GIT_CMD, "rev-parse", "--verify", "-q", "@{u}"],
-                    cwd=repo_root, capture_output=True, timeout=5)
-                r_prev = subprocess.run(
-                    [*GIT_CMD, "rev-parse", "--verify", "-q", "@{u}@{1}"],
-                    cwd=repo_root, capture_output=True, timeout=5)
-                cur = r_cur.stdout.decode("utf-8", errors="replace").strip() if r_cur.returncode == 0 else ""
-                prev_u = r_prev.stdout.decode("utf-8", errors="replace").strip() if r_prev.returncode == 0 else ""
-                quiet_success = bool(cur and prev_u and cur == head and prev_u != cur)
-            except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-                pass
+            code_cur, cur, _ = _git(repo_root, "rev-parse", "--verify", "-q", "@{u}")
+            code_prev, prev_u, _ = _git(repo_root, "rev-parse", "--verify", "-q", "@{u}@{1}")
+            cur = cur.strip() if code_cur == 0 else ""
+            prev_u = prev_u.strip() if code_prev == 0 else ""
+            quiet_success = bool(cur and prev_u and cur == head and prev_u != cur)
         if not (new_branch_matches or up_to_date or quiet_success):
             debug_log("Push sweep: no push-success signal in bash output")
             emit_metrics({"skipped": True, "skip_reason": 46, **_base})
@@ -2091,15 +2046,8 @@ def handle_push_sweep_posttooluse(input_data):
         # would otherwise review feature1's commits and poison its
         # reviewed-shas state.
         for local_ref in new_branch_matches:
-            try:
-                # See #2099: drop text=True; decode manually for cp1252 safety.
-                r = subprocess.run(
-                    [*GIT_CMD, "rev-parse", "--verify", "-q", local_ref],
-                    cwd=repo_root, capture_output=True, timeout=5,
-                )
-                local_sha = r.stdout.decode("utf-8", errors="replace").strip() if r.returncode == 0 else ""
-            except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-                local_sha = ""
+            code, out, _ = _git(repo_root, "rev-parse", "--verify", "-q", local_ref)
+            local_sha = out.strip() if code == 0 else ""
             if local_sha and local_sha != head:
                 debug_log(f"Push sweep: new-branch {local_ref} ({local_sha[:12]}) != HEAD {head[:12]}")
                 emit_metrics({"skipped": True, "skip_reason": 44, **_base})
@@ -2197,38 +2145,12 @@ def handle_push_sweep_posttooluse(input_data):
     _mark_inflight(repo_root, tail)
 
     import time as _time
-    now = _time.time()
-    previous_findings = with_locked_state(
-        session_id,
-        lambda s: list(s.get("previous_findings", []))
-        if (now - s.get("previous_findings_ts", 0)) <= PREVIOUS_FINDINGS_TTL_SEC
-        else []
-    ) or []
+    previous_findings = _read_previous_findings(session_id)
 
     review_start = _time.time()
     rel_touched = [fp for fp, _ in diff_files]
-    if _agentic_commit_review_enabled():
-        concrete_guidance, vulns, agentic_metrics = _agentic_review_with_race(
-            repo_root, diff_files, rel_touched, previous_findings
-        )
-        if agentic_metrics.get("child_stderr"):
-            _TAIL_METRICS["child_stderr"] = agentic_metrics["child_stderr"]
-        _note_reviewer_context(agentic_metrics)
-        review_failed = bool(agentic_metrics.get("review_failed"))
-        api_status = agentic_metrics.get("api_error")
-        if agentic_metrics.get("agentic_fallback"):
-            concrete_guidance, vulns = analyze_code_security(
-                diff_files, is_diff=True, previous_findings=previous_findings
-            )
-            review_failed = llm.last_review_failed()
-            api_status = llm.last_review_status()
-    else:
-        concrete_guidance, vulns = analyze_code_security(
-            diff_files, is_diff=True, previous_findings=previous_findings
-        )
-        review_failed = llm.last_review_failed()
-        api_status = llm.last_review_status()
-        agentic_metrics = {}
+    concrete_guidance, vulns, review_failed, api_status, agentic_metrics = _run_review(
+        repo_root, diff_files, rel_touched, previous_findings)
     review_ms = int((_time.time() - review_start) * 1000)
     if review_failed:
         # Not marked reviewed. A later push does not re-check these commits:
@@ -2288,23 +2210,7 @@ def handle_push_sweep_posttooluse(input_data):
     # push-sweep itself won't re-find them; leaving them out of
     # previous_findings keeps the door open for the per-commit hook to
     # surface them later if the code is touched again.
-    snapshots = [
-        {"filePath": v.get("filePath", ""),
-         "category": v.get("category", "Unknown"),
-         "vulnerableCode": v.get("vulnerableCode", "")}
-        for v in reported
-    ]
-    def _record(state):
-        existing = [f for f in state.get("previous_findings", [])
-                    if isinstance(f, dict)]
-        seen = {(f.get("filePath", ""), f.get("category", "")) for f in existing}
-        for f in snapshots:
-            k = (f["filePath"], f["category"])
-            if k not in seen:
-                seen.add(k); existing.append(f)
-        state["previous_findings"] = existing
-        state["previous_findings_ts"] = _time.time()
-    with_locked_state(session_id, _record)
+    _record_findings(session_id, [_finding_snapshot(v) for v in reported])
 
     # Prefer the LLM's formatted guidance (richer context, fix suggestions)
     # when NOTHING was dropped from the LLM's full vuln list; fall back to
@@ -2568,16 +2474,7 @@ def handle_stop_hook(input_data):
                 # Dedupe on (filePath, category) — vulnerableCode includes diff
                 # context lines that drift between fires, so byte-identical
                 # matching let the same finding accumulate as "new" each fire.
-                existing = [f for f in state.get("previous_findings", []) if isinstance(f, dict)]
-                seen = {(f.get("filePath", ""), f.get("category", "")): f for f in existing}
-                for f in finding_snapshots:
-                    key = (f["filePath"], f["category"])
-                    if key not in seen:
-                        seen[key] = f
-                        existing.append(f)
-                    elif f.get("diffHash"):  # sdlc patch: re-flagged: remember this code, its turn and its diff
-                        seen[key].update(diffHash=f["diffHash"], turn=f.get("turn"),
-                                         vulnerableCode=f.get("vulnerableCode", ""))
+                existing = _merge_findings(state, finding_snapshots)
                 # sdlc patch: a stored finding in a file this fire reviewed without flagging it no longer stands on
                 # that file's code (fixed, maybe reverted later): it can't drop a later report of it
                 flagged = {(f["filePath"], f["category"]) for f in finding_snapshots}
@@ -2585,8 +2482,6 @@ def handle_stop_hook(input_data):
                 for f in existing:
                     if f.get("filePath") in reviewed and (f.get("filePath"), f.get("category")) not in flagged:
                         f["diffHash"] = None
-                state["previous_findings"] = existing
-                state["previous_findings_ts"] = _time.time()
                 if new_sha:
                     state["baseline_sha"] = new_sha
                     state["untracked_at_baseline"] = new_untracked_baseline

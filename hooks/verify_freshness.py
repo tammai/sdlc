@@ -242,22 +242,13 @@ def save(root, data):
 
 
 def git_head(root):
-    import subprocess
-    try:
-        return subprocess.run(
-            ["git", "-C", root, "rev-parse", "--short", "HEAD"],
-            capture_output=True, encoding="utf-8", errors="replace", timeout=5,
-        ).stdout.strip() or None
-    except Exception:
-        return None
+    import gitq
+    return gitq.run(root, "rev-parse", "--short", "HEAD", timeout=5)[1].strip() or None
 
 
 def git(root, *args, env=None):
-    import subprocess
-    # git writes paths as UTF-8; the default (Windows code page) decoding crashes on a non-ASCII repo folder
-    p = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace",
-                       timeout=5, env=env)
-    return p.stdout.strip() if p.returncode == 0 else None
+    import gitq  # decodes as UTF-8: the Windows code page crashes on a non-ASCII repo folder
+    return gitq.text(root, *args, timeout=5, env=env)
 
 
 def worktree_tree(root):

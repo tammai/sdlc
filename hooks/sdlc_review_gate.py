@@ -25,7 +25,6 @@ Anything else, or any error: the commits are reviewed exactly as given. The push
 import json
 import os
 import re
-import subprocess
 
 import globmatch  # sibling module: committed globs matched in bounded time
 import sdlc_layout  # sibling module: where feature state lives
@@ -40,12 +39,8 @@ NEVER_SKIP = re.compile(rf"^({_STEERING}|\.sdlc/config\.json$)")
 
 
 def _git(root, *args):
-    try:
-        p = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace",
-                           timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return p.stdout.strip() if p.returncode == 0 else None
+    import gitq
+    return gitq.text(root, *args, timeout=10)
 
 
 def _finished_by(root, state, shas):

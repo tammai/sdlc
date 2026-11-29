@@ -50,6 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "hooks"))
 sys.path.insert(0, HERE)
 import sdlc_layout  # noqa: E402
+import gitq  # noqa: E402  (hooks/: the one way to run git)
 import sdlc_scopes  # noqa: E402  (a workbench: its repos, the feature's ## Repos and ## PRs, merge order)
 import capabilities  # noqa: E402  (the living spec, #73: checked first, written after verify)
 import problems as P  # noqa: E402  (a refusal's code and fix, for --json)
@@ -74,10 +75,10 @@ class Refused(Exception):
 
 
 def git(root, *args, check=True):
-    p = subprocess.run(["git", "-C", root, *args], capture_output=True, encoding="utf-8", errors="replace")
-    if check and p.returncode:
-        raise Refused(f"git {args[0]}: {(p.stderr or p.stdout).strip()}", "git_failed")
-    return p.stdout
+    code, out, err = gitq.run(root, *args)
+    if check and code:
+        raise Refused(f"git {args[0]}: {(err or out).strip()}", "git_failed")
+    return out
 
 
 def field(text, name):
@@ -131,10 +132,7 @@ def in_repo(root, path):
 
 
 def baseline_path(root):
-    try:
-        cfg = sdlc_scopes.read_repo_json(root, ".sdlc/config.json")
-    except (OSError, ValueError):
-        cfg = None
+    cfg, _ = sdlc_scopes.repo_config(root, missing=None)
     return configured_baseline(root, cfg)
 
 
@@ -429,9 +427,11 @@ def ui_globs(root):
     areas, never take one away (as the commit review's security areas)."""
     import scaffold  # noqa: PLC0415
     globs = list(scaffold.effective_config({}).get("areas", {}).get("ui", []))
-    cfg = sdlc_scopes.read_repo_json(root, ".sdlc/config.json") or {}
-    if not isinstance(cfg, dict):
-        raise ValueError(".sdlc/config.json isn't an object")
+    cfg, why = sdlc_scopes.repo_config(root, missing=None)
+    if why:
+        raise ValueError(why)
+    if cfg is None:
+        raise FileNotFoundError(f"{root}/.sdlc/config.json")  # as before: an app repo without one isn't checked
     areas = cfg.get("areas", {})
     own = areas.get("ui", []) if isinstance(areas, dict) else None
     if not isinstance(own, list) or not all(isinstance(g, str) for g in own):
@@ -591,7 +591,7 @@ def check_repos(root, state):
         raise Refused("; ".join(why for _, why in dropped) + ": sdlc doesn't stage or commit there. Fix workbench.json "
                       "or the state file's ## Repos line, then run ship.py again", "repo_not_writable")
     for name in listed:
-        ignored = subprocess.run(["git", "-C", root, "check-ignore", "-q", f"{name}/"], capture_output=True).returncode
+        ignored = gitq.run(root, "check-ignore", "-q", f"{name}/")[0]
         if os.path.isdir(os.path.join(root, name)) and ignored != 0:
             raise Refused(f"{name}/ isn't gitignored in the workbench, so its commit would take the repo in: add "
                           f"/{name}/ to .gitignore (scaffold.py workbench add does) and run ship.py again", "repo_not_ignored")

@@ -331,14 +331,14 @@ def _git_check(repo, *args):
     """(exit code, git's error:/fatal: lines, stdout) of a read-only git check, bounded and never prompting (a partial
     clone's lazy fetch can't stall verify), in the C locale so its messages read the same everywhere. DriftUnchecked
     when git can't run or stalls."""
-    try:
-        p = subprocess.run(["git", "-C", repo, *args], capture_output=True, encoding="utf-8", errors="replace",
-                           timeout=60, env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="C"))
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise DriftUnchecked(P.problem("drift_unchecked", f"drift not checked: git can't run in {repo}: {e}",
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    code, out, err = gitq.run(repo, *args, timeout=60,
+                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C", LANGUAGE="C"))
+    if code == -1:
+        raise DriftUnchecked(P.problem("drift_unchecked", f"drift not checked: git can't run in {repo}: {err}",
                                        target="Base", fix="check that git runs here, then run verify again"))
-    said = [line.strip() for line in p.stderr.splitlines() if line.strip().startswith(("error:", "fatal:"))]
-    return p.returncode, "; ".join(said), p.stdout
+    said = [line.strip() for line in err.splitlines() if line.strip().startswith(("error:", "fatal:"))]
+    return code, "; ".join(said), out
 
 
 def unresolved(repo, base):
@@ -507,11 +507,8 @@ def repo_failures(root, feature, timeout):
     failures = [why if why.startswith("not run:") else f"not run: {why}" for why in dropped]
     for name, _ in kept:
         repo = os.path.join(root, name)
-        try:
-            import sdlc_scopes  # noqa: PLC0415  (an app repo's config linked out of it reads as absent)
-            config = json.loads(sdlc_scopes.read_repo_text(repo, ".sdlc/config.json") or "null")
-        except ValueError:
-            config = None
+        import sdlc_scopes  # noqa: PLC0415  (an app repo's config linked out of it reads as absent)
+        config, _ = sdlc_scopes.repo_config(repo, missing=None)
         if not isinstance(config, dict):
             failures.append(P.problem("repo_config_missing", f"{name}: no readable .sdlc/config.json (its small sdlc setup holds its commands)", target=name, fix=f"run /sdlc:setup in {name}"))
             continue
@@ -537,11 +534,11 @@ def full(root, feature, timeout=1800, whole=False):
         rec = {"feature": feature}
     failures, notes = [], []
     import sdlc_scopes  # noqa: PLC0415  (a config linked out of the repo is never read: verify fails instead)
-    text = sdlc_scopes.read_repo_text(root, ".sdlc/config.json")
-    if text is None and os.path.lexists(os.path.join(root, ".sdlc", "config.json")):
-        failures.append(P.problem("config_unreadable", ".sdlc/config.json is a link out of the repo, or can't be read "
-                                  "as UTF-8: fix it before verify can run its commands", target="config"))
-    config = json.loads(text or "{}")
+    config, why = sdlc_scopes.repo_config(root)
+    if why:
+        failures.append(P.problem("config_unreadable", f"not run: {why}: fix it before verify can run its commands",
+                                  target="config"))
+        config = {}
     test_output = {}
     for step in scaffold.verify_plan(config)["verify"]:
         name = f"{step['scope'] or scaffold.ROOT_SCOPE} {step['step']}"
@@ -704,8 +701,9 @@ def lock_failures(root, feature, rows, rec):
     deviations = (section(text, "Deviations") or "").splitlines()
     # red_at records only a run at the feature's Base or a part's Slice base; one whose base isn't behind HEAD any more
     # (a rewritten history) proves nothing about this code
-    at_base = {ac: r for ac, r in (rec.get("red_at_base") or {}).items() if r.get("base") and subprocess.run(
-        ["git", "-C", root, "merge-base", "--is-ancestor", r["base"], "HEAD"], capture_output=True).returncode == 0}
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    at_base = {ac: r for ac, r in (rec.get("red_at_base") or {}).items()
+               if r.get("base") and gitq.run(root, "merge-base", "--is-ancestor", r["base"], "HEAD")[0] == 0}
     out = []
     for f, sha in state.test_lock(text):
         now = file_sha(os.path.join(root, f))
@@ -737,9 +735,8 @@ def feature_bases(root, feature):
 
 
 def commit_of(root, ref):
-    p = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
-                       capture_output=True, encoding="utf-8", errors="replace")
-    return p.stdout.strip() or None
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    return gitq.run(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")[1].strip() or None
 
 
 def red_at(root, feature, ref, acs, timeout=1800):
@@ -776,10 +773,12 @@ def red_at(root, feature, ref, acs, timeout=1800):
                                  fix=f"verify.py red --at {next(iter(bases.values()), '<Base>')} <ACs>"))
     if reasons:
         return None, reasons
-    git = ["git", "-C", root]
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+
+    def git(*args):
+        return gitq.run(root, *args)
     # A run killed mid-way leaves its worktree folder behind, which prune keeps: remove those first
-    listed = subprocess.run(git + ["worktree", "list", "--porcelain"], capture_output=True, encoding="utf-8",
-                            errors="replace").stdout
+    listed = git("worktree", "list", "--porcelain")[1]
     for line in listed.splitlines():
         folder = os.path.dirname(line[9:])
         if line.startswith("worktree ") and os.path.basename(folder).startswith("sdlc-red-at-"):
@@ -789,17 +788,16 @@ def red_at(root, feature, ref, acs, timeout=1800):
             except OSError:
                 stale = True
             if stale:
-                subprocess.run(git + ["worktree", "remove", "--force", line[9:]], capture_output=True)
+                git("worktree", "remove", "--force", line[9:])
                 shutil.rmtree(folder, ignore_errors=True)
-    subprocess.run(git + ["worktree", "prune"], capture_output=True)
+    git("worktree", "prune")
     tmp = tempfile.mkdtemp(prefix="sdlc-red-at-")
     tree = os.path.join(tmp, "base")
     try:
-        p = subprocess.run(git + ["worktree", "add", "--detach", tree, ref], capture_output=True, encoding="utf-8",
-                           errors="replace")
-        if p.returncode:
+        code, _, err = git("worktree", "add", "--detach", tree, ref)
+        if code:
             return None, [P.problem("red_at_no_worktree", f"red --at {ref}: no worktree "
-                                    f"({p.stderr.strip()[-300:]})", target=ref)]
+                                    f"({err.strip()[-300:]})", target=ref)]
         for row in chosen:
             dest = os.path.join(tree, row["file"])
             os.makedirs(os.path.dirname(dest) or tree, exist_ok=True)
@@ -814,9 +812,9 @@ def red_at(root, feature, ref, acs, timeout=1800):
                 reasons.append(P.problem("test_did_not_run", f"{row['ac']}: the test did not run at {ref} (exit "
                                          f"{code})\n{out[-500:]}", target=row["ac"], fix=CHECK_CELLS))
     finally:
-        subprocess.run(git + ["worktree", "remove", "--force", tree], capture_output=True)
+        git("worktree", "remove", "--force", tree)
         shutil.rmtree(tmp, ignore_errors=True)
-        subprocess.run(git + ["worktree", "prune"], capture_output=True)
+        git("worktree", "prune")
     if reasons:
         return None, reasons
     rec = load_record(root)
@@ -948,16 +946,10 @@ def resolve(cmd):
 def accept_target(root):
     """((start command, base URL, cwd), None) from config `accept` (the root's, else the one package that sets a
     start), or (None, the reason it can't start)."""
-    try:
-        import sdlc_scopes  # noqa: PLC0415
-        text = sdlc_scopes.read_repo_text(root, ".sdlc/config.json")
-        if text is None and os.path.lexists(os.path.join(root, ".sdlc", "config.json")):
-            return None, "not run: .sdlc/config.json is a link out of the repo, or can't be read"
-        config = json.loads(text or "{}")
-    except ValueError as e:
-        return None, f"not run: .sdlc/config.json isn't valid JSON ({e})"
-    if not isinstance(config, dict):
-        return None, "not run: .sdlc/config.json isn't a JSON object"
+    import sdlc_scopes  # noqa: PLC0415
+    config, why = sdlc_scopes.repo_config(root)
+    if why:
+        return None, f"not run: {why}"
     found = [(sc["accept"], sc["path"]) for sc in scaffold.scopes(config)
              if isinstance(sc.get("accept"), dict) and sc["accept"].get("start")]
     if isinstance(config.get("accept"), dict) and config["accept"].get("start"):

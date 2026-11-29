@@ -18,6 +18,7 @@ from gitutil import (
     _git_rev_parse_head, _is_ancestor, _git_name_only, _temp_index,
 )
 from session_state import with_locked_state
+import gitq  # the one way to run git (with GIT_CMD as its prefix here)
 from extensibility import _same_dir
 
 
@@ -300,12 +301,9 @@ def get_baseline_file_content(session_id, file_path, cwd):
             # Windows for any file that is not directly in the session
             # directory.
             rel_path = rel_path.replace(os.sep, "/")
-            result = subprocess.run(
-                [*GIT_CMD, "show", f"{baseline_sha}:./{rel_path}"],
-                cwd=git_cwd, capture_output=True, timeout=5
-            )
-            if result.returncode == 0:
-                return (result.stdout or b"").decode("utf-8", errors="replace")
+            code, out, _ = gitq.run(git_cwd, "show", f"{baseline_sha}:./{rel_path}", timeout=5, prefix=GIT_CMD)
+            if code == 0:
+                return out
         return None
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError):
         return None
@@ -349,11 +347,8 @@ def capture_git_baseline(cwd):
     last_baseline_fail = 0
     try:
         # Check if HEAD exists (i.e., repo has at least one commit)
-        head_check = subprocess.run(
-            [*GIT_CMD, "rev-parse", "HEAD"],
-            cwd=cwd, capture_output=True, timeout=5
-        )
-        if head_check.returncode != 0:
+        head_code, head_out, _ = gitq.run(cwd, "rev-parse", "HEAD", timeout=5, prefix=GIT_CMD)
+        if head_code != 0:
             # No commits yet — skip review rather than creating commits in the user's repo
             debug_log("No commits in repo, skipping baseline capture")
             return None
@@ -364,12 +359,12 @@ def capture_git_baseline(cwd):
             # env is None when no usable index copy could be made: fall
             # back to HEAD.
             if env is not None:
-                result = subprocess.run(
-                    [*GIT_CMD, "stash", "create"],
-                    cwd=cwd, capture_output=True, timeout=15, env=env
-                )
-                sha = (result.stdout or b"").decode("utf-8", errors="replace").strip()
-                if not sha and result.returncode != 0:
+                code, out, err = gitq.run(cwd, "stash", "create", timeout=15, env=env, prefix=GIT_CMD)
+                if code == -1:  # git couldn't run or stalled: no baseline, as before
+                    debug_log(f"Failed to capture git baseline: {err}")
+                    return None
+                sha = out.strip()
+                if not sha and code != 0:
                     last_baseline_fail = 1
             else:
                 last_baseline_fail = 2
@@ -377,27 +372,11 @@ def capture_git_baseline(cwd):
             return sha
 
         # Working tree is clean — stash create returns empty. Use HEAD, which the existence check already read.
-        sha = (head_check.stdout or b"").decode("utf-8", errors="replace").strip()
+        sha = head_out.strip()
         return sha if sha else None
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError) as e:
         debug_log(f"Failed to capture git baseline: {e}")
         return None
-
-
-# ─── push-sweep reviewed-commit tracking ────────────────────────────────────
-#
-# Repo-local (not session-local) record of which commits the commit-review
-# hook has already reviewed, so the push-sweep can advance its diff base past
-# the contiguous reviewed prefix and skip entirely when everything pushed was
-# already covered. Lives under `.git/` (same precedent as CC's
-# `.git/claude-trailers`) so it survives across sessions and is per-clone.
-#
-# Format: one line per reviewed sha, append-only:
-#   <40-hex-sha>\t<unix-ts>\t<pv>\t<vulns_found>
-#
-# The trailing columns are observability only — load reads just the sha set.
-# GC keeps the last _REVIEWED_SHAS_CAP entries; the file is small (~64 bytes
-# per line) so even at the cap it's ~32KB.
 
 
 # =====================================================================
@@ -516,15 +495,9 @@ def _full_shas(repo_root, shas):
     """Resolve abbreviated commit refs to full 40-hex shas; drops unresolved."""
     out = []
     for s in shas:
-        try:
-            r = subprocess.run(
-                [*GIT_CMD, "rev-parse", "--verify", "-q", s],
-                cwd=repo_root, capture_output=True, timeout=5,
-            )
-        except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-            continue
-        if r.returncode == 0:
-            out.append(r.stdout.decode("utf-8", errors="replace").strip())
+        code, sha, _ = gitq.run(repo_root, "rev-parse", "--verify", "-q", s, timeout=5, prefix=GIT_CMD)
+        if code == 0:
+            out.append(sha.strip())
     return out
 
 
@@ -710,15 +683,11 @@ def _list_untracked(cwd):
         repo = _git_toplevel(cwd) or cwd
         started_ns = time.time_ns()
         # core.quotePath=false comes from GIT_CMD globally (see gitutil.py).
-        r = subprocess.run(
-            [*GIT_CMD, "ls-files", "--others", "--exclude-standard", "-z"],
-            cwd=repo, capture_output=True, timeout=15,
-        )
-        if r.returncode != 0:
-            stderr_str = (r.stderr or b"").decode("utf-8", errors="replace")
-            debug_log(f"_list_untracked rc={r.returncode}: {stderr_str[:200]}")
+        code, stdout, stderr_str = gitq.run(repo, "ls-files", "--others", "--exclude-standard", "-z", timeout=15,
+                                            prefix=GIT_CMD)
+        if code != 0:
+            debug_log(f"_list_untracked rc={code}: {stderr_str[:200]}")
             return {}
-        stdout = (r.stdout or b"").decode("utf-8", errors="replace")
         out = {}
         for p in stdout.split("\0"):
             if not p:

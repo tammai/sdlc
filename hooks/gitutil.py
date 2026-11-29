@@ -25,6 +25,13 @@ import threading
 import time
 
 from _base import debug_log
+import gitq  # the one way to run git: here always with GIT_CMD's flags (_git)
+
+
+def _git(cwd, *args, timeout=5, **kw):
+    """(code, stdout, stderr) of `git <GIT_CMD flags> <args>` in cwd, decoded as UTF-8 with replacement (#2099: a
+    cp1252 reader thread crashes on a non-ASCII path); code -1 when git can't run or stalls (gitq.run)."""
+    return gitq.run(cwd, *args, timeout=timeout, prefix=GIT_CMD, **kw)
 
 
 GIT_CMD = [
@@ -110,13 +117,8 @@ def _git_rev_parse_head(cwd):
         # referencing a non-ASCII filename in stderr). stdout is a SHA so it
         # IS safe; stderr is not. capture_output=True with bytes-by-default
         # never decodes, so the reader thread can't crash.
-        result = subprocess.run(
-            [*GIT_CMD, "rev-parse", "HEAD"],
-            cwd=cwd, capture_output=True, timeout=5
-        )
-        if result.returncode == 0 and result.stdout.strip():
-            return result.stdout.decode("utf-8", errors="replace").strip()
-        return None
+        code, out, _ = _git(cwd, "rev-parse", "HEAD")
+        return out.strip() if code == 0 and out.strip() else None
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return None
 
@@ -134,13 +136,10 @@ def _find_git_index(cwd):
         # (e.g. C:\אבטחה\repo\.git). text=True decodes via cp1252 strict on
         # Windows → crashes the reader thread → returns stdout=None →
         # caller does .strip() on None → AttributeError. Decode manually.
-        result = subprocess.run(
-            [*GIT_CMD, "rev-parse", "--git-dir"],
-            cwd=cwd, capture_output=True, timeout=5
-        )
-        if result.returncode != 0:
+        code, out, _ = _git(cwd, "rev-parse", "--git-dir")
+        if code != 0:
             return None
-        git_dir = result.stdout.decode("utf-8", errors="replace").strip()
+        git_dir = out.strip()
         if not os.path.isabs(git_dir):
             git_dir = os.path.join(cwd, git_dir)
         index_path = os.path.join(git_dir, "index")
@@ -154,14 +153,9 @@ def _find_git_index_and_top(cwd):
     call. (None, None) when either is missing: no index file, a bare
     repository, or a `cwd` inside the git directory."""
     try:
-        result = subprocess.run(
-            [*GIT_CMD, "rev-parse", "--git-dir", "--show-toplevel"],
-            cwd=cwd, capture_output=True, timeout=5
-        )
-        if result.returncode != 0:
+        code, out, _ = _git(cwd, "rev-parse", "--git-dir", "--show-toplevel")
+        if code != 0:
             return None, None
-        # Paths as bytes from git: decode by hand (see _find_git_index).
-        out = result.stdout.decode("utf-8", errors="replace")
         parts = out[:-1].split("\n") if out.endswith("\n") else []
         if len(parts) != 2 or not all(parts):
             # A newline in one of the paths: ask for them one at a time.
@@ -343,17 +337,11 @@ def _owner_is_gone(name):
     return False
 
 
-def _sweep_stale_indexes(dirpath, uid):
-    """Delete index copies in `dirpath` that a killed run left behind. Only
-    regular files owned by `uid` (None: no ownership check) are touched.
-
-    A copy goes as soon as the hook that made it is gone: a killed hook can
-    leave one per run, and index-sized files fill a disk long before the age
-    limit. The age limit covers names without a pid and reused pids.
-
-    Age is the newer of mtime and ctime: a copy keeps .git/index's mtime,
-    which may be days old, so mtime alone would delete a file that another
-    running hook is still using."""
+def _sweep(dirpath, uid, match, gone=lambda name: False):
+    """Delete the regular files in `dirpath` whose name `match`es, owned by `uid` (None: no ownership check), once
+    past the age limit or `gone(name)`. Age is the newer of mtime and ctime: a copy keeps .git/index's mtime, which
+    may be days old, so mtime alone would delete a file another running hook still uses. Stops at the time budget;
+    never raises."""
     import stat
     import time
     cutoff = time.time() - _TEMP_INDEX_STALE_S
@@ -363,7 +351,7 @@ def _sweep_stale_indexes(dirpath, uid):
     except OSError:
         return
     for name in names:
-        if not name.startswith(_TEMP_INDEX_PREFIX):
+        if not match(name):
             continue
         p = os.path.join(dirpath, name)
         try:
@@ -372,12 +360,22 @@ def _sweep_stale_indexes(dirpath, uid):
                 continue
             if uid is not None and st.st_uid != uid:
                 continue
-            if max(st.st_mtime, st.st_ctime) < cutoff or _owner_is_gone(name):
+            if max(st.st_mtime, st.st_ctime) < cutoff or gone(name):
                 os.unlink(p)
                 if time.monotonic() > deadline:
                     return
         except OSError:
             pass
+
+
+def _sweep_stale_indexes(dirpath, uid):
+    """Delete index copies in `dirpath` that a killed run left behind. Only
+    regular files owned by `uid` (None: no ownership check) are touched.
+
+    A copy goes as soon as the hook that made it is gone: a killed hook can
+    leave one per run, and index-sized files fill a disk long before the age
+    limit. The age limit covers names without a pid and reused pids."""
+    _sweep(dirpath, uid, lambda name: name.startswith(_TEMP_INDEX_PREFIX), _owner_is_gone)
 
 
 def _sweep_stale_stash_indexes(real_index):
@@ -386,33 +384,8 @@ def _sweep_stale_stash_indexes(real_index):
     can hold hundreds, each the size of the index, and nothing else removes
     them. Only our own regular files past the age limit go: git keeps one for
     seconds. `index.lock` is never touched; a live git may hold it."""
-    import stat
-    import time
-    uid = os.getuid() if hasattr(os, "getuid") else None
-    cutoff = time.time() - _TEMP_INDEX_STALE_S
-    deadline = time.monotonic() + _SWEEP_BUDGET_S
-    dirpath = os.path.dirname(real_index)
     stale = re.compile(re.escape(os.path.basename(real_index)) + r"\.stash\.\d+$")
-    try:
-        names = os.listdir(dirpath)
-    except OSError:
-        return
-    for name in names:
-        if not stale.match(name):
-            continue
-        p = os.path.join(dirpath, name)
-        try:
-            st = os.lstat(p)
-            if not stat.S_ISREG(st.st_mode):
-                continue
-            if uid is not None and st.st_uid != uid:
-                continue
-            if max(st.st_mtime, st.st_ctime) < cutoff:
-                os.unlink(p)
-                if time.monotonic() > deadline:
-                    return
-        except OSError:
-            pass
+    _sweep(os.path.dirname(real_index), os.getuid() if hasattr(os, "getuid") else None, stale.match)
 
 
 # Index copies this process has made and not yet removed.
@@ -753,13 +726,10 @@ def _drop_gitlinks(top, env, tmp_index):
         mtime_ns = os.stat(tmp_index).st_mtime_ns
         # git writes a new file and renames it over the copy, so a copy that
         # is a hard link to the real index leaves the real one as it was.
-        rm = subprocess.run(
-            [*GIT_CMD, "update-index", "--force-remove", "-z", "--stdin"],
-            cwd=top, input=b"".join(p + b"\0" for p in nested),
-            capture_output=True, timeout=10, env=env)
-        if rm.returncode != 0:
-            debug_log(f"git update-index on the index copy failed (rc={rm.returncode}): "
-                      f"{rm.stderr[:200].decode('utf-8', errors='replace')}")
+        rm_code, _, rm_err = _git(top, "update-index", "--force-remove", "-z", "--stdin",
+                                  input=b"".join(p + b"\0" for p in nested), timeout=10, env=env)
+        if rm_code != 0:
+            debug_log(f"git update-index on the index copy failed (rc={rm_code}): {rm_err[:200]}")
             return False
         # Keep the mtime the copy came with; see _copied_index.
         os.utime(tmp_index, ns=(mtime_ns, mtime_ns))
@@ -778,13 +748,10 @@ def _git_toplevel(cwd):
         # See #2099: stdout is a PATH — `C:\אבטחה\repo` returned as UTF-8
         # bytes by git. text=True would decode via cp1252 strict on Windows
         # → reader-thread crash. Decode manually with errors="replace".
-        r = subprocess.run(
-            [*GIT_CMD, "rev-parse", "--show-toplevel"],
-            cwd=cwd, capture_output=True, timeout=5,
-        )
-        if r.returncode != 0:
+        code, out, _ = _git(cwd, "rev-parse", "--show-toplevel")
+        if code != 0:
             return None
-        path = r.stdout.decode("utf-8", errors="replace").strip()
+        path = out.strip()
         return path if path else None
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return None
@@ -793,17 +760,10 @@ def _git_toplevel(cwd):
 def _git_toplevel_and_head(cwd):
     """(repo root, HEAD SHA) for `cwd` from one git call, or (None, None)
     when git cannot give both (not a work tree, no commits)."""
-    try:
-        r = subprocess.run(
-            [*GIT_CMD, "rev-parse", "--show-toplevel", "HEAD"],
-            cwd=cwd, capture_output=True, timeout=5,
-        )
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
+    code, out, _ = _git(cwd, "rev-parse", "--show-toplevel", "HEAD")
+    if code != 0:
         return None, None
-    if r.returncode != 0:
-        return None, None
-    # See #2099: the first line is a PATH, so decode the bytes manually.
-    top, _, head = r.stdout.decode("utf-8", errors="replace").strip().rpartition("\n")
+    top, _, head = out.strip().rpartition("\n")
     return (top.strip() or None), (head.strip() or None)
 
 
@@ -814,15 +774,12 @@ def _git_head_at(cwd, epoch):
     try:
         # Reflog times are whole seconds: ask for the second before, so a
         # commit made in the same second as `epoch` counts as after it.
-        r = subprocess.run(
-            [*GIT_CMD, "rev-parse", "--verify", "-q", f"HEAD@{{@{int(epoch) - 1}}}"],
-            cwd=cwd, capture_output=True, timeout=5,
-        )
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError,
-            TypeError, ValueError, OverflowError):
+        ref = f"HEAD@{{@{int(epoch) - 1}}}"
+    except (TypeError, ValueError, OverflowError):
         return None
-    sha = r.stdout.decode("utf-8", errors="replace").strip()
-    return sha if r.returncode == 0 and sha else None
+    code, out, _ = _git(cwd, "rev-parse", "--verify", "-q", ref)
+    sha = out.strip()
+    return sha if code == 0 and sha else None
 
 
 def _git_dir(repo_root):
@@ -838,13 +795,10 @@ def _git_dir(repo_root):
     try:
         # See #2099: stdout is a PATH (shared gitdir), may be non-ASCII.
         # Decode bytes manually to avoid cp1252 reader-thread crash.
-        r = subprocess.run(
-            [*GIT_CMD, "rev-parse", "--git-common-dir"],
-            cwd=repo_root, capture_output=True, timeout=5,
-        )
-        if r.returncode != 0:
+        code, out, _ = _git(repo_root, "rev-parse", "--git-common-dir")
+        if code != 0:
             return None
-        d = r.stdout.decode("utf-8", errors="replace").strip()
+        d = out.strip()
         return d if os.path.isabs(d) else os.path.join(repo_root, d)
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return None
@@ -855,13 +809,10 @@ def _git_rev_list_range(repo_root, base, head="HEAD"):
     try:
         # See #2099: stdout is ASCII SHAs, but stderr can carry git error
         # messages referencing non-ASCII filenames — keep bytes raw.
-        r = subprocess.run(
-            [*GIT_CMD, "rev-list", "--reverse", f"{base}..{head}"],
-            cwd=repo_root, capture_output=True, timeout=10,
-        )
-        if r.returncode != 0:
+        code, out, _ = _git(repo_root, "rev-list", "--reverse", f"{base}..{head}", timeout=10)
+        if code != 0:
             return []
-        return [s for s in r.stdout.decode("utf-8", errors="replace").strip().split("\n") if s]
+        return [s for s in out.strip().split("\n") if s]
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return []
 
@@ -879,13 +830,9 @@ def _git_diff_range(repo_root, base, head="HEAD"):
         # non-ASCII paths in `diff --git a/... b/...` headers come through as
         # raw UTF-8, not C-quoted. Required by the downstream
         # parse_diff_into_files regex.
-        r = subprocess.run(
-            [*GIT_CMD, "diff", "-p", "--no-color", "--no-ext-diff", "--no-textconv", base, head],
-            cwd=repo_root, capture_output=True, timeout=30,
-        )
-        if r.returncode != 0:
-            return None
-        return r.stdout.decode("utf-8", errors="replace")
+        code, out, _ = _git(repo_root, "diff", "-p", "--no-color", "--no-ext-diff", "--no-textconv", base, head,
+                            timeout=30)
+        return out if code == 0 else None
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return None
 
@@ -895,11 +842,8 @@ def _detect_main_branch(repo_root):
         try:
             # See #2099: stdout is a SHA but stderr can carry non-ASCII git
             # warnings — keep bytes raw to avoid cp1252 reader-thread crash.
-            r = subprocess.run(
-                [*GIT_CMD, "rev-parse", "--verify", "-q", ref],
-                cwd=repo_root, capture_output=True, timeout=5,
-            )
-            if r.returncode == 0 and r.stdout.strip():
+            code, out, _ = _git(repo_root, "rev-parse", "--verify", "-q", ref)
+            if code == 0 and out.strip():
                 return ref
         except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
             pass
@@ -950,16 +894,11 @@ def _git_reflog_recent_commits(repo_root, max_age_s=120, max_n=5):
         # r.stdout.splitlines() AttributeErrors). Mirrors the existing
         # migration at security_reminder_hook.py:540 — same pattern was
         # missed here. See anthropics/claude-plugins-official#2056.
-        r = subprocess.run(
-            [*GIT_CMD, "log", "-g", "-n", str(max_n),
-             "--format=%H|%ct|%gs", "HEAD"],
-            cwd=repo_root, capture_output=True, timeout=5,
-        )
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError, ValueError):
+        code, stdout, _ = _git(repo_root, "log", "-g", "-n", str(max_n), "--format=%H|%ct|%gs", "HEAD")
+    except (TypeError, ValueError):
         return [], 0
-    if r.returncode != 0:
+    if code != 0:
         return [], 0
-    stdout = (r.stdout or b"").decode("utf-8", errors="replace")
     import time as _time
     now = int(_time.time())
     fresh, stale = [], 0
@@ -1010,16 +949,11 @@ def _git_name_only(cwd, base, include_untracked=False):
     # Same fix shape as diffstate._list_untracked. See #2056.
     def _run(env):
         # core.quotePath=false comes from GIT_CMD globally (see definition).
-        result = subprocess.run(
-            [*GIT_CMD, "diff", IGNORE_SUBMODULES, "--name-only", "-z", base],
-            cwd=cwd, capture_output=True, timeout=30,
-            env=env,
-        )
-        if result.returncode != 0:
-            stderr_str = (result.stderr or b"").decode("utf-8", errors="replace")
-            debug_log(f"_git_name_only({base!r}) rc={result.returncode}: {stderr_str[:200]}")
+        code, stdout, stderr_str = _git(cwd, "diff", IGNORE_SUBMODULES, "--name-only", "-z", base, timeout=30,
+                                        env=env)
+        if code != 0:
+            debug_log(f"_git_name_only({base!r}) rc={code}: {stderr_str[:200]}")
             return None
-        stdout = (result.stdout or b"").decode("utf-8", errors="replace")
         return {p for p in stdout.split("\0") if p}
 
     try:
@@ -1051,16 +985,12 @@ def _git_status_porcelain(cwd):
     # crash the cp1252 reader thread on Windows. See #2056.
     try:
         # core.quotePath=false comes from GIT_CMD globally (see definition).
-        r = subprocess.run(
-            [*GIT_CMD, "status", IGNORE_SUBMODULES, "--porcelain=v1", "-uall", "-z"],
-            cwd=cwd, capture_output=True, timeout=30,
-        )
-        if r.returncode != 0:
-            stderr_str = (r.stderr or b"").decode("utf-8", errors="replace")
-            debug_log(f"_git_status_porcelain rc={r.returncode}: {stderr_str[:200]}")
+        code, stdout, stderr_str = _git(cwd, "status", IGNORE_SUBMODULES, "--porcelain=v1", "-uall", "-z",
+                                        timeout=30)
+        if code != 0:
+            debug_log(f"_git_status_porcelain rc={code}: {stderr_str[:200]}")
             return None, None
         tracked, untracked = set(), set()
-        stdout = (r.stdout or b"").decode("utf-8", errors="replace")
         entries = stdout.split("\0")
         i = 0
         while i < len(entries):
@@ -1098,11 +1028,7 @@ def _is_ancestor(cwd, maybe_ancestor, descendant):
         # See #2099: only returncode matters, but text=True spawns reader
         # threads that decode stderr — git error messages can carry non-ASCII
         # filenames. Drop text=True to keep bytes raw, avoid cp1252 crash.
-        result = subprocess.run(
-            [*GIT_CMD, "merge-base", "--is-ancestor", maybe_ancestor, descendant],
-            cwd=cwd, capture_output=True, timeout=5,
-        )
-        return result.returncode == 0
+        return _git(cwd, "merge-base", "--is-ancestor", maybe_ancestor, descendant)[0] == 0
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
         return False
 

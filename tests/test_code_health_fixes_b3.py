@@ -52,7 +52,8 @@ class HotPathTest(ProjectTestCase):
                 if cmd and cmd[0] == "git":
                     calls.append(cmd)
                 return real(cmd, *a, **kw)
-            with mock.patch.object(sdlc_review_gate.subprocess, "run", counting):
+            import gitq
+            with mock.patch.object(gitq.subprocess, "run", counting):
                 found = sdlc_review_gate._active_features(root, [sha])
                 sdlc_review_gate.decide(root, [sha], set())
             return len(calls), found
@@ -106,7 +107,8 @@ class HotPathTest(ProjectTestCase):
             if "rev-parse" in cmd and cmd[-1] == "HEAD":
                 rev_parses.append(cmd)
             return real(cmd, *a, **kw)
-        with mock.patch.object(diffstate.subprocess, "run", counting):
+        import gitq
+        with mock.patch.object(gitq.subprocess, "run", counting):  # every hook runs git through gitq (B6)
             sha = diffstate.capture_git_baseline(self.root)
         self.assertEqual(sha, git(self.root, "rev-parse", "HEAD"))
         self.assertEqual(len(rev_parses), 1)

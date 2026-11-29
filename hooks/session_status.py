@@ -11,7 +11,6 @@ state, not the hook's error: the line says it is unreadable and points at /sdlc:
 import json
 import os
 import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,8 +24,8 @@ import verify_freshness as vf  # noqa: E402  (project root)
 def status_line(root):
     st = scaffold.cmd_status(scaffold.Project(root), None)
     p = sdlc_layout.paths(root, "<feature>")
-    remote = subprocess.run(["git", "-C", root, "remote"], capture_output=True, encoding="utf-8",
-                            errors="replace", timeout=5).stdout.split()
+    import gitq
+    remote = gitq.run(root, "remote", timeout=5)[1].split()
     active = []
     for name, text in sdlc_layout.active(root):
         m = re.search(r"^Current:\s*(.+?)\s*$", text, re.M)

@@ -400,9 +400,10 @@ class Project:
         """Whether git doesn't track the repo file `path` (outside a git repo: False, nothing to tell apart). A
         committed lock entry can name a local file git never saw (`.env`, a key): one that differs from the lock is the
         user's, so it's offered, never rendered over or deleted."""
-        def git(*args):  # literal pathspecs: a `*` or `:!` in a recorded name is just a character
-            return subprocess.run(["git", "--literal-pathspecs", "-C", self.root, *args], capture_output=True,
-                                  encoding="utf-8", errors="replace")
+        import gitq  # hooks/: the one way to run git
+
+        def git(*args):  # literal pathspecs: a `*` or `:!` in a recorded name is just a character; (code, out, err)
+            return gitq.run(self.root, *args, prefix=gitq.BASE + ("--literal-pathspecs",))
         # In a repo, at its top or below it (a monorepo package): a `.git` here or in any parent, or GIT_DIR set. When
         # git can't answer there, every file counts as untracked (fail closed), never as tracked
         repo = bool(os.environ.get("GIT_DIR"))
@@ -412,12 +413,9 @@ class Project:
                 if os.path.dirname(d) == d:
                     break
                 d = os.path.dirname(d)
-        try:
-            if git("rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
-                return repo  # a repo git refuses (safe.directory, a bad GIT_DIR): count it untracked, so it's kept
-            return git("ls-files", "--error-unmatch", "--", path).returncode != 0
-        except OSError:  # no git at all
-            return repo
+        if git("rev-parse", "--is-inside-work-tree")[1].strip() != "true":
+            return repo  # no git, or a repo git refuses (safe.directory, a bad GIT_DIR): count it untracked, kept
+        return git("ls-files", "--error-unmatch", "--", path)[0] != 0
 
     def file_state(self, path, entry):
         if not inside_repo(self.root, path):  # through a link out of the repo: never read (a device, a huge file)
@@ -2197,8 +2195,8 @@ def merge_plugin_keys(p, settings, merge_key, wanted, also_set=None):
 def exclude_locally(p, rel_path):
     """Keeps a machine-local file out of git without touching the team's .gitignore: a line in .git/info/exclude
     when git doesn't ignore it yet. Returns the exclude file's path when it added one, else None (or not a repo)."""
-    check = subprocess.run(["git", "-C", p.root, "check-ignore", "-q", rel_path], capture_output=True)
-    if check.returncode != 1:  # 0: already ignored; 128: not a git repo
+    import gitq  # hooks/: the one way to run git
+    if gitq.run(p.root, "check-ignore", "-q", rel_path)[0] != 1:  # 0: already ignored; 128: not a git repo
         return None
     path = git_out(p, "rev-parse", "--git-path", "info/exclude").strip()
     path = path if os.path.isabs(path) else p.path(path)
@@ -2269,11 +2267,10 @@ def cmd_gitignore(p, a):
     untracked = []
     for line in a.add or []:
         pattern = ":(glob)" + line.rstrip("/")  # glob magic: `*` stays within a folder, as in .gitignore
-        listed = subprocess.run(["git", "-C", p.root, "ls-files", "--", pattern], capture_output=True,
-                                encoding="utf-8", errors="replace")
-        files = [f for f in listed.stdout.splitlines() if f] if listed.returncode == 0 else []
-        if files and subprocess.run(["git", "-C", p.root, "rm", "-r", "--cached", "-q", "--", pattern],
-                                    capture_output=True).returncode == 0:
+        import gitq  # hooks/: the one way to run git
+        code, out, _ = gitq.run(p.root, "ls-files", "--", pattern)
+        files = [f for f in out.splitlines() if f] if code == 0 else []
+        if files and gitq.run(p.root, "rm", "-r", "--cached", "-q", "--", pattern)[0] == 0:
             untracked += files
     return {"added": added, "removed": removed, "owned": ours, "untracked": untracked}
 
@@ -2458,10 +2455,10 @@ def _clone_into(p, name, url, read_only=False):
         if read_only:  # adopted as it is: it still never pushes to the other team's remote
             sdlc_scopes.disable_push(dest)
         return False
-    proc = subprocess.run(["git", "clone", "-q", "--", sdlc_scopes.check_url(url), dest], capture_output=True,
-                          encoding="utf-8", errors="replace")
-    if proc.returncode:
-        raise ValueError(f"git clone failed: {(proc.stdout + proc.stderr).strip()[-300:]}")
+    import gitq  # hooks/: the one way to run git
+    code, out, err = gitq.run(None, "clone", "-q", "--", sdlc_scopes.check_url(url), dest)
+    if code:
+        raise ValueError(f"git clone failed: {(out + err).strip()[-300:]}")
     if read_only:
         try:
             sdlc_scopes.disable_push(dest)
@@ -3315,10 +3312,11 @@ def cmd_eject(p, a):
 # --- relocate: legacy layout -> state in .sdlc/state, documents in docs_dir -------------------------
 
 def git_out(p, *args):
-    proc = subprocess.run(["git", "-C", p.root, *args], capture_output=True, encoding="utf-8", errors="replace")
-    if proc.returncode != 0:
-        raise ValueError(f"git {' '.join(args)}: {proc.stderr.strip()}")
-    return proc.stdout
+    import gitq  # hooks/: the one way to run git
+    code, out, err = gitq.run(p.root, *args)
+    if code != 0:
+        raise ValueError(f"git {' '.join(args)}: {err.strip()}")
+    return out
 
 
 def relocate_plan(p, docs):

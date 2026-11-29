@@ -38,11 +38,8 @@ FIELD = re.compile(r"^\s*[-*]\s+([A-Za-z][A-Za-z ]*?):\s*(.*)$")
 
 def setting(root):
     import sdlc_scopes  # its reader refuses a config linked out of the repo or into .git
-    try:
-        cfg = sdlc_scopes.read_repo_json(root, ".sdlc/config.json")
-    except (OSError, ValueError):
-        return None
-    return cfg.get("objects") if isinstance(cfg, dict) else None
+    cfg, _ = sdlc_scopes.repo_config(root)
+    return cfg.get("objects") if cfg else None
 
 
 def _parts(rel):
@@ -182,9 +179,12 @@ def ui_files(root):
     import doctor  # only here: doctor imports this module too
     import scaffold
     import sdlc_scopes
+    raw, _ = sdlc_scopes.repo_config(root, missing=None)  # no config: no UI files to speak of
+    if raw is None:
+        return False
     try:
-        cfg = scaffold.effective_config(sdlc_scopes.read_repo_json(root, ".sdlc/config.json"))
-    except (OSError, ValueError, TypeError, AttributeError):
+        cfg = scaffold.effective_config(raw)
+    except (ValueError, TypeError, AttributeError):
         return False
     areas = cfg.get("areas") if isinstance(cfg, dict) else None
     ui = areas.get("ui") if isinstance(areas, dict) else None
@@ -311,15 +311,12 @@ def unused_code_names(root):
     # the file is left out however config spells it (case) and wherever a link leads (its target)
     real = os.path.relpath(os.path.realpath(os.path.join(root, rel)), os.path.realpath(root)).replace("\\", "/")
     leave_out = [f":(exclude,literal,icase){p}" for p in dict.fromkeys((rel, real))]
-    try:
-        p = subprocess.run(["git", "-C", root, "grep", "-I", "-o", "-h", "-w", "-F",
-                            *sum((["-e", n] for n in sorted(names)), []), "--", ".", *leave_out],
-                           capture_output=True, encoding="utf-8", errors="replace", timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    code, out, _ = gitq.run(root, "grep", "-I", "-o", "-h", "-w", "-F", *sum((["-e", n] for n in sorted(names)), []),
+                            "--", ".", *leave_out, timeout=10)
+    if code not in (0, 1):
         return []
-    if p.returncode not in (0, 1):
-        return []
-    return sorted(names - set(p.stdout.split()))
+    return sorted(names - set(out.split()))
 
 
 def main(argv=None):

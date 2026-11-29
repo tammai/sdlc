@@ -269,14 +269,60 @@ def _gating(raw):
     return mode, (sorted({x for x in listed if x in SKIPPABLE}) if mode == "full" else [])
 
 
-def _config(root):
-    """The config object at `root`, read only from a regular file inside the repo (a FIFO or a link out reads as
-    none): {} on any doubt."""
+CONFIG = ".sdlc/config.json"
+_EMPTY = object()  # repo_config's default for a missing file: a fresh {} each call
+
+
+def repo_config(root, missing=_EMPTY):
+    """(config, None) for the repo's .sdlc/config.json — `missing` ({} by default) when there is none — or (None,
+    why it can't be used): a link out of the repo or into .git, unreadable, not JSON, not a JSON object. The one
+    reader of it, read only from a regular file inside the repo; each caller keeps its own answer to a config it
+    can't use."""
+    import json
+    import os
+    if not os.path.lexists(os.path.join(root, ".sdlc", "config.json")):
+        return ({} if missing is _EMPTY else missing), None
+    text = read_repo_text(root, CONFIG)
+    if text is None:
+        return None, f"{CONFIG} is a link out of the repo, or can't be read"
     try:
-        cfg = read_repo_json(root, ".sdlc/config.json")  # _inside: inside the repo, a regular file
+        cfg = json.loads(text)
+    except ValueError as e:
+        return None, f"{CONFIG} isn't valid JSON ({e})"
+    if not isinstance(cfg, dict):
+        return None, f"{CONFIG} isn't a JSON object"
+    return cfg, None
+
+
+def _config(root):
+    """The config object at `root`: {} on any doubt."""
+    try:
+        return repo_config(root)[0] or {}
     except Exception:
         return {}
-    return cfg if isinstance(cfg, dict) else {}
+
+
+def _committed_config(root):
+    """HEAD's committed config at `root`, parsed, or None when git can't say (a short timeout: a stalled git must
+    not hold a hook to its own limit) or it isn't JSON."""
+    import json
+    import gitq
+    out = gitq.text(root, "show", "HEAD:./.sdlc/config.json", timeout=2)
+    try:
+        return None if out is None else json.loads(out)
+    except ValueError:
+        return None
+
+
+def _anchor_entry(root):
+    """The trust anchor's accepted-config record at `root` when it is readable and well formed, else None."""
+    import json
+    try:
+        with open_regular(_inside(root, ANCHOR)) as f:  # a regular file inside the repo only
+            entry = json.load(f).get(CONFIG_KEY)
+    except Exception:
+        return None
+    return entry if valid_record(entry) else None
 
 
 def configured(root):
@@ -287,12 +333,9 @@ def configured(root):
 def committed(root):
     """(mode, skips) HEAD's committed config at `root` states, or full with none when git can't say (a short
     timeout: a stalled git must not hold a hook to its own limit)."""
-    import json
-    import subprocess
     try:
-        p = subprocess.run(["git", "-C", root, "show", "HEAD:./.sdlc/config.json"], capture_output=True,
-                           encoding="utf-8", errors="replace", timeout=2)
-        return _gating(json.loads(p.stdout)) if p.returncode == 0 else ("full", [])
+        raw = _committed_config(root)
+        return _gating(raw) if raw is not None else ("full", [])
     except Exception:
         return "full", []
 
@@ -300,11 +343,9 @@ def committed(root):
 def accepted(root):
     """(mode, skips) the user has accepted here: the trust anchor's record; with no readable, well-formed record,
     HEAD's committed config (a team's choice on a fresh clone)."""
-    import json
     try:
-        with open_regular(_inside(root, ANCHOR)) as f:  # a regular file inside the repo only
-            entry = json.load(f).get(CONFIG_KEY)
-        if valid_record(entry):
+        entry = _anchor_entry(root)
+        if entry:
             return _gating(entry)
     except Exception:
         pass
@@ -373,12 +414,9 @@ def approval_configured(root):
 
 def approval_committed(root):
     """The approval policy HEAD's committed config states (high-risk when git can't say)."""
-    import json
-    import subprocess
     try:
-        p = subprocess.run(["git", "-C", root, "show", "HEAD:./.sdlc/config.json"], capture_output=True,
-                           encoding="utf-8", errors="replace", timeout=2)
-        return _approval(json.loads(p.stdout)) if p.returncode == 0 else APPROVALS[0]
+        raw = _committed_config(root)
+        return _approval(raw) if raw is not None else APPROVALS[0]
     except Exception:
         return APPROVALS[0]
 
@@ -386,14 +424,9 @@ def approval_committed(root):
 def approval_accepted(root):
     """The approval policy the user accepted here: the trust anchor's record (a record without one, or none,
     falls back to HEAD's committed config)."""
-    import json
-    try:
-        with open_regular(_inside(root, ANCHOR)) as f:
-            entry = json.load(f).get(CONFIG_KEY)
-        if valid_record(entry) and "approval" in entry:
-            return entry["approval"]
-    except Exception:
-        pass
+    entry = _anchor_entry(root)
+    if entry and "approval" in entry:
+        return entry["approval"]
     return approval_committed(root)
 
 
@@ -428,23 +461,18 @@ def guards_configured(root):
 
 def guards_committed(root):
     """The guards HEAD's committed config turns on (none when git can't say)."""
-    import json
-    import subprocess
     try:
-        p = subprocess.run(["git", "-C", root, "show", "HEAD:./.sdlc/config.json"], capture_output=True,
-                           encoding="utf-8", errors="replace", timeout=2)
-        return _guards(json.loads(p.stdout)) if p.returncode == 0 else []
+        raw = _committed_config(root)
+        return _guards(raw) if raw is not None else []
     except Exception:
         return []
 
 
 def guards_accepted(root):
     """The guards the user accepted here: the trust anchor's record (without one, HEAD's committed config)."""
-    import json
+    entry = _anchor_entry(root)
     try:
-        with open_regular(_inside(root, ANCHOR)) as f:
-            entry = json.load(f).get(CONFIG_KEY)
-        if valid_record(entry) and "guards" in entry:
+        if entry and "guards" in entry:
             return sorted(x for x in entry["guards"] if x in GUARDS)
     except Exception:
         pass
@@ -546,16 +574,14 @@ NO_PUSH = "sdlc-read-only-repo-no-push"  # the push URL of a read-only repo: not
 def disable_push(folder):
     """Point every remote's push URL of a read-only repo at NO_PUSH, so nothing reaches the other team's remote;
     fetch and pull keep their URLs. Errors: ValueError."""
-    import subprocess
-    run = lambda *a: subprocess.run(["git", "-C", folder, *a], capture_output=True, encoding="utf-8",
-                                    errors="replace")
-    remotes = run("remote")
-    if remotes.returncode:
-        raise ValueError(f"git remote failed in {folder}: {remotes.stderr.strip()}")
-    for remote in remotes.stdout.split():
-        p = run("remote", "set-url", "--push", remote, NO_PUSH)
-        if p.returncode:
-            raise ValueError(f"couldn't disable push for {remote} in {folder}: {p.stderr.strip()}")
+    import gitq
+    code, out, err = gitq.run(folder, "remote")
+    if code:
+        raise ValueError(f"git remote failed in {folder}: {err.strip()}")
+    for remote in out.split():
+        code, _, err = gitq.run(folder, "remote", "set-url", "--push", remote, NO_PUSH)
+        if code:
+            raise ValueError(f"couldn't disable push for {remote} in {folder}: {err.strip()}")
 
 
 def workbench_of(root):
@@ -662,6 +688,19 @@ def _check_entry(i, entry, seen):
     return {"name": name, "url": url, "role": role, "write": write, "owner": owner, "contract": contract or {}}
 
 
+def _repos_list(root):
+    """(repos, None): workbench.json's `repos` list as written; or (None, why) when it can't be read as JSON (a link
+    out of the repo reads as unreadable) or has no `repos` list. The one reader of the manifest."""
+    try:
+        data = read_repo_json(root, WORKBENCH_FILE)
+    except (OSError, ValueError) as e:
+        return None, f"not run: {WORKBENCH_FILE} is not readable JSON ({e})"
+    repos = data.get("repos") if isinstance(data, dict) else None
+    if not isinstance(repos, list):
+        return None, f"not run: {WORKBENCH_FILE} needs a \"repos\" list"
+    return repos, None
+
+
 def manifest(root):
     """The repos workbench.json lists, validated: [{name, url, role, write, owner, contract}]. A missing file is an
     empty workbench; anything malformed is ValueError("not run: workbench.json …")."""
@@ -669,13 +708,9 @@ def manifest(root):
     path = os.path.join(root, WORKBENCH_FILE)
     if not os.path.exists(path):
         return []
-    try:
-        data = read_repo_json(root, WORKBENCH_FILE)
-    except (OSError, ValueError) as e:
-        raise ValueError(f"not run: {WORKBENCH_FILE} is not readable JSON ({e})")
-    repos = data.get("repos") if isinstance(data, dict) else None
-    if not isinstance(repos, list):
-        raise ValueError(f"not run: {WORKBENCH_FILE} needs a \"repos\" list")
+    repos, why = _repos_list(root)
+    if why:
+        raise ValueError(why)
     seen = set()
     return [_check_entry(i, entry, seen) for i, entry in enumerate(repos)]
 
@@ -778,12 +813,8 @@ def branched_repos(root, state_text):
 def listed_names(root):
     """Every repo name workbench.json lists (read entry by entry), or None when it can't be read as JSON with a
     `repos` list. For the watch, which must see a writable repo's entry go too."""
-    try:
-        data = read_repo_json(root, WORKBENCH_FILE)
-    except (OSError, ValueError):
-        return None
-    repos = data.get("repos") if isinstance(data, dict) else None
-    if not isinstance(repos, list):
+    repos, _ = _repos_list(root)
+    if repos is None:
         return None
     return {r["name"] for r in repos if isinstance(r, dict) and isinstance(r.get("name"), str)}
 
@@ -792,13 +823,8 @@ def read_only_names(root):
     """{name: owner} of every repo the manifest lists that isn't exactly `write: true`, read entry by entry so one
     malformed entry never unguards the others (the guard fails closed); None only when the file can't be read as
     JSON with a `repos` list."""
-    import os
-    try:
-        data = read_repo_json(root, WORKBENCH_FILE)
-    except (OSError, ValueError):
-        return None
-    repos = data.get("repos") if isinstance(data, dict) else None
-    if not isinstance(repos, list):
+    repos, _ = _repos_list(root)
+    if repos is None:
         return None
     out = {}
     for entry in repos:
