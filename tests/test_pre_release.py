@@ -3,6 +3,8 @@ candidate (ported from 3.5.0-rc.1, 5ecc109)."""
 import json
 import unittest
 
+from helpers import own_tests
+
 import test_scaffold
 
 
@@ -20,9 +22,7 @@ class PreReleaseTest(test_scaffold.ScaffoldTest):
         self.assertEqual(out["pending_migrations"], ["3.5.0-lock"])
 
 
-def load_tests(loader, tests, pattern):
-    """Only the tests this file defines: the fixture class it extends runs in its own file."""
-    return unittest.TestSuite(PreReleaseTest(n) for n in loader.getTestCaseNames(PreReleaseTest) if n in vars(PreReleaseTest))
+load_tests = own_tests(PreReleaseTest)
 
 
 if __name__ == "__main__":

@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 93ad9c1
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 66c54c6 tree 093df23caa718d95ea29957bcd1618913063a686
-Slice: B5   Slice base: 66c54c6   Slice gates: none
+Verified: ce5800a tree f2e766fc0fd4c7f4e0cf8e1286b2e9bde300b861
+Slice: B6   Slice base: ce5800a   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -54,6 +54,8 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - `tests/test_round2_b3.py` sha256:fa9c825fa963319788003555a5a81a06506814863f3f048385704de7e3e6d40a
 - `tests/test_round2_b4.py` sha256:0f16a75f430392488c62b9ab85b545f41d0e8785372e7ce8314e3206feefd423
 - `tests/test_round2_b5.py` sha256:c4dd4d73f80c281b868f8675e2b73b8a773d523315012195ee3c41c8d515084b
+- `tests/test_round2_b6.py` sha256:1c8c2b8ae3800f0eaced4abb82320e6a4d2235c23295dea1a4a1e22aee76bd3f
+- `tests/test_round2_b7.py` sha256:3eb9146a307d7a71c908e4b17f424a511432fdff61e5be461428c1d59c42924c
 
 ## Gate log
 - 2026-11-29 Stage 1: pass — plan approved by the user (Approve); approvals: document the limit; vendored subclass: note, no issue
@@ -75,6 +77,12 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - 2026-11-29 drift hooks/ensure_agent_sdk.py hooks/globmatch.py hooks/llm.py scripts/brief.py scripts/context_diet.py scripts/objects.py scripts/spec_lock.py claude_config_dir done_key load read_record What: B4's cleanups touch the files the report names (unused imports, dead functions, the one copy of each helper) and add claude_config_dir, done_key and sdlc_scopes.read_record; load is plan_approval's and guarded_changes' record loaders, now calling read_record. Why: AC-011 and AC-013 name these places; the task listed the folders, not each file. Effect: behaviour unchanged except the config-dir resolver now strips and expands CLAUDE_CONFIG_DIR, as the hooks do.
 - 2026-11-29 test-change tests/test_code_health.py What: test_the_report_path_skips_any_existing_name_links_included pins the clock and expects <day>-<HHMMSS>.md names, calling code_health.writes directly. Why: AC-015 puts a time in report names, and a subprocess scan can't see a patched clock.
 - 2026-11-29 drift tests/test_code_health.py agent_links candidate count_refs grep_words implementations is_code_file What: new agent_links and grep_words; candidate, count_refs, implementations and is_code_file take what the caller read once (located features, grep hits, the docs folder). Why: AC-014 and AC-015 name these repeats. Effect: same answers, fewer git processes and config reads; the old one-name calls still work.
+- 2026-11-29 test-change tests/test_round2_b2.py What: doctor's set-up repo is built through helpers.scaffold instead of its own SCAFFOLD subprocess. Why: AC-017 routes every scaffold call through the helper.
+- 2026-11-29 test-change tests/test_round2_b3.py What: the advisory report runs through helpers.scaffold with no session project. Why: AC-017 routes every scaffold call through the helper.
+- 2026-11-29 test-change tests/test_round2_b7.py What: the VER-FR-045 and ADR row checks are anchored to their own table rows. Why: unanchored, they matched the row above (VER-FR-044 cites 045; ADR 0009 cites 0010).
+- 2026-11-29 drift tests/test_approval.py tests/test_autopilot_spec_questions.py tests/test_ci_baseline.py tests/test_code_health_fixes_b7.py tests/test_context_diet.py tests/test_definition_of_done.py tests/test_doctor.py tests/test_guarded_changes.py tests/test_guardrails_render.py tests/test_guardrails_render_review.py tests/test_guards.py tests/test_hookify.py tests/test_host_hook.py tests/test_hosts.py tests/test_invariants.py tests/test_modes.py tests/test_objects.py tests/test_objects_review.py tests/test_objects_setup.py tests/test_objects_setup_review.py tests/test_pre_release.py tests/test_project_templates.py tests/test_recorded_tests.py tests/test_review_rounds.py tests/test_role_guard.py tests/test_scaffold.py tests/test_sdlc_layout.py tests/test_session_above_repo.py tests/test_spec_backed.py tests/test_spec_backed_fixes.py tests/test_spec_backed_mode.py tests/test_stack_blueprints.py tests/test_storybook.py tests/test_team_mode.py tests/test_test_lock.py tests/test_ui_evidence.py tests/test_user_answer.py tests/test_verify.py tests/test_workbench.py tests/test_worktree_root.py  What: B6 moved these files' private fixtures to tests/helpers.py, built their set-up repos once, and merged the duplicate workbench tests. Why: AC-016 to AC-018 (CH-8, CH-13 to CH-15); task 6 named the tests folder, not each file. Effect: same assertions (1066 to 1069: +3 B6, +2 B7, -2 merges, each merged assertion kept).
+- 2026-11-29 drift .claude-plugin/marketplace.json hooks/security_reminder_hook.py What: the marketplace entry names the fifth sdlc-extras agent (feature-reviewer); the security hook's docstring no longer describes the removed areas-of-concern pass. Why: AC-019 (CH-16, CH-17). Effect: text only.
+- 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: the stepper's repeated stubs became answering, reviewRepo (AT_REVIEW), ship and look helpers; all 94 expects kept. Why: AC-018 (CH-15).
 
 ## Open questions
 -

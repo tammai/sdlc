@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
@@ -15,7 +15,6 @@ import sdlc_scopes  # noqa: E402
 import ship  # noqa: E402
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "templates", "project", "ci", "invariants.py")
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 DOCTOR = os.path.join(PLUGIN_ROOT, "scripts", "doctor.py")
 ANCHOR = [sys.executable, os.path.join(HOOKS, "trust_anchor.py")]
 STATE = "# login\nStatus: active\nProcess: 3\nTrack: M\nRisk: high\nBase: {base}\nCurrent: Stage 2 – Build\n\n## Deviations\n-\n"
@@ -72,7 +71,7 @@ class BaselineTest(ProjectTestCase):
                 self.assertNotIn("Failing tests\\s", f.read())
         made = self.path("doctored")
         for args in (["init", "--kind", "brownfield", "--host", "claude-code"], ["step-done", "finalize", "--complete"]):
-            subprocess.run([sys.executable, SCAFFOLD, "--root", made, *args], check=True, capture_output=True)
+            self.assertEqual(scaffold(made, *args)[0], 0)
         cfg_path = os.path.join(made, ".sdlc", "config.json")
         for value in (5, "  ", ["x"]):
             with self.subTest(doctor=value):

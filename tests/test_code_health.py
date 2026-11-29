@@ -3,7 +3,6 @@ duplicate and stale-reference leads, the ignore file, the last report), the comm
 reviews hardened: every path it reads, names or lets the command write is checked where its links lead."""
 import json
 import os
-import shutil
 import subprocess
 import sys
 import unittest
@@ -72,9 +71,7 @@ class CodeHealthScanTest(ScanCase):
     def test_paths_narrow_scope_and_outside_paths_are_refused(self):
         self.write("src/a.py", "a = 1\n")
         self.write("lib/b.py", "b = 2\n")
-        outside = os.path.realpath(os.path.join(self.root, "..", os.path.basename(self.root) + "-outside"))
-        os.makedirs(outside, exist_ok=True)
-        self.addCleanup(lambda: os.path.isdir(outside) and __import__("shutil").rmtree(outside, ignore_errors=True))
+        outside = self.outside_dir()
         with open(os.path.join(outside, "secret.py"), "w", encoding="utf-8") as f:
             f.write("TOKEN = 'outside'\n")
         os.symlink(outside, self.path("linked"))
@@ -128,9 +125,7 @@ class CodeHealthScanTest(ScanCase):
                                  ("docs/sub/page.md", 1, "../lost.md")])
 
     def test_linked_out_and_binary_files_are_not_read(self):
-        outside = os.path.realpath(os.path.join(self.root, "..", os.path.basename(self.root) + "-ext"))
-        os.makedirs(outside, exist_ok=True)
-        self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
+        outside = self.outside_dir()
         with open(os.path.join(outside, "notes.md"), "w", encoding="utf-8") as f:
             f.write("SECRET-OUTSIDE `src/nope.py`\n" + BLOCK)
         os.makedirs(self.path("knowledge"))
@@ -195,6 +190,8 @@ class CodeHealthTextTest(ProjectTestCase):
         self.assertIn("tools: Glob, Grep, Read\n", text)  # and no shell (code review r1 CR-2)
 
     def test_host_copies_exist_and_are_current(self):
+        # the one `hosts.py check` a run makes (CI's workflow runs it only here): the Codex, Cursor and Antigravity
+        # files are built from the Claude Code sources, and a stale one ships old behaviour
         for rel in ("hosts/skills/code-health/SKILL.md", "hosts/cursor/agents/code-health-auditor.md"):
             self.assertTrue(os.path.isfile(os.path.join(PLUGIN_ROOT, rel)), rel)
         p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "hosts.py"), "check"],
@@ -239,18 +236,12 @@ class CodeHealthPlanTest(ScanCase):
 
 
 class CodeHealthReviewTest(ScanCase):
-    def outside(self):
-        out = os.path.realpath(os.path.join(self.root, "..", os.path.basename(self.root) + "-out"))
-        os.makedirs(out, exist_ok=True)
-        self.addCleanup(shutil.rmtree, out, ignore_errors=True)
-        return out
-
     def init_repo(self):
         subprocess.run(["git", "-C", self.root, "init", "-q"], check=True, capture_output=True)
 
     # CR-1: the last report, the ignore file and the reports folder, each checked where its links lead
     def test_a_report_or_write_place_linked_out_is_refused(self):
-        out = self.outside()
+        out = self.outside_dir()
         with open(os.path.join(out, "2026-11-01.md"), "w", encoding="utf-8") as f:
             f.write("OUTSIDE-REPORT\n")
         with open(os.path.join(out, "ignore.md"), "w", encoding="utf-8") as f:
@@ -348,22 +339,18 @@ class CodeHealthReviewTest(ScanCase):
 
 
 class CodeHealthCommandReviewTest(unittest.TestCase):
-    def read(self, rel):
-        with open(os.path.join(PLUGIN_ROOT, rel), encoding="utf-8") as f:
-            return f.read()
-
     def test_agents_have_no_shell_and_get_the_not_read_list(self):  # CR-2
-        agent = self.read("agents/code-health-auditor.md")
+        agent = read("agents/code-health-auditor.md")
         self.assertIn("not_read", agent)
-        command = self.read("commands/code-health.md")
+        command = read("commands/code-health.md")
         self.assertIn("`not_read`", command)
         self.assertIn("`writes.refused`", command)  # CR-1: the command writes nowhere the scan refused
 
     def test_scope_paths_are_quoted(self):  # CR-11
-        self.assertNotIn("code_health.py\" $ARGUMENTS", self.read("commands/code-health.md"))
+        self.assertNotIn("code_health.py\" $ARGUMENTS", read("commands/code-health.md"))
 
     def test_setup_report_names_the_offer(self):  # CR-7
-        skill = self.read("skills/setting-up-projects/SKILL.md")
+        skill = read("skills/setting-up-projects/SKILL.md")
         report = skill.split("## Report", 1)[1]
         self.assertIn("/sdlc:code-health", report)
 

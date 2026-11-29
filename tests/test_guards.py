@@ -3,14 +3,12 @@ read through the trust anchor like `mode`, `skip` and `approval`."""
 import functools
 import json
 import os
-import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, ProjectTestCase, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 HOOK = lambda name: [sys.executable, os.path.join(HOOKS, name)]  # noqa: E731  (as hooks.json runs them)
 UTF8 = {"PYTHONUTF8": "1"}
 
@@ -57,14 +55,11 @@ class GuardsTest(ProjectTestCase):
 
     # AC-003
     def test_scaffold_sets_a_guard_and_the_status_line_shows_it(self):
-        sc = lambda *a: subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *a], capture_output=True,  # noqa: E731
-                                       encoding="utf-8", errors="replace")
-        self.assertEqual(sc("init", "--kind", "greenfield", "--host", "claude-code").returncode, 0)
-        self.assertNotEqual(sc("guard", "everything", "on").returncode, 0)
-        p = sc("guard", "s-tests", "on")
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f)["guards"], {"s_tests": True})
+        self.assertEqual(scaffold(self.root, "init", "--kind", "greenfield", "--host", "claude-code")[0], 0)
+        self.assertNotEqual(scaffold(self.root, "guard", "everything", "on")[0], 0)
+        code, out = scaffold(self.root, "guard", "s-tests", "on")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.read_json(".sdlc/config.json")["guards"], {"s_tests": True})
         _, _, raw, _ = run_hook(HOOK("session_status.py"), {"hook_event_name": "SessionStart", "cwd": self.root,
                                                             "source": "startup"}, self.root, UTF8)
         self.assertIn("guards s-tests", raw)

@@ -4,47 +4,13 @@ the schema when they're cut."""
 import json
 import os
 import shutil
-import subprocess
-import sys
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase
-
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
-TEMPLATE = os.path.join(PLUGIN_ROOT, "templates", "objects-template.md")
-FILE = "docs/sdlc/objects.md"
+from helpers import git, link, own_tests
+from test_objects_setup import FILE, TEMPLATE, ObjectsSetupTest
 
 
-def link(src, dst, directory=False):
-    try:
-        os.symlink(src, dst, target_is_directory=directory)
-    except (OSError, NotImplementedError) as e:
-        raise unittest.SkipTest(f"can't make a symlink here: {e}")
-
-
-class ObjectsSetupReviewTest(ProjectTestCase):
-    def sc(self, *args, expect=0):
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], capture_output=True,
-                           encoding="utf-8", errors="replace", env={**os.environ, "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT})
-        self.assertNotIn("Traceback", p.stderr)
-        self.assertEqual(p.returncode, expect, p.stdout + p.stderr)
-        return json.loads(p.stdout)
-
-    def set_up_repo(self, **extra):
-        subprocess.run(["git", "init", "-q", self.root], check=True)
-        self.sc("init", "--kind", "brownfield", "--docs-dir", "docs/sdlc", "--host", "claude-code")
-        self.sc("step-done", "finalize", "--complete")
-        self.write_config(**extra)
-
-    def write_config(self, **extra):
-        cfg = self.config()
-        cfg.update({"commands": {"test": "npm test"}, **extra})
-        self.write(".sdlc/config.json", json.dumps(cfg))
-
-    def config(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
-
+class ObjectsSetupReviewTest(ObjectsSetupTest):
     def snapshot(self):
         out = {}
         for d, _, files in os.walk(self.root):
@@ -54,9 +20,6 @@ class ObjectsSetupReviewTest(ProjectTestCase):
                 with open(os.path.join(d, f), "rb") as fh:
                     out[os.path.relpath(os.path.join(d, f), self.root)] = fh.read()
         return out
-
-    def git_add(self):
-        subprocess.run(["git", "-C", self.root, "add", "-A"], check=True)
 
     def test_the_off_switch_path_follows_the_same_rule(self):
         # SEC-1/F1: with no objects key, a docs/sdlc/objects.md that links out of the repo is reported, never used
@@ -87,14 +50,14 @@ class ObjectsSetupReviewTest(ProjectTestCase):
         self.assertEqual(self.snapshot(), before)
         for bad in (0, 0.0, 1, "yes"):  # R2-2: only a missing key and false are off; anything else is judged
             with self.subTest(bad=bad):
-                self.write_config(objects=bad)
+                self.configure(objects=bad)
                 report = self.sc("objects")
                 self.assertFalse(report["on"])
                 self.assertIn("invalid", report)
                 self.sc("objects", "--enable", expect=2)
-        self.write_config(objects=False)
+        self.configure(objects=False)
         self.assertNotIn("invalid", self.sc("objects"))
-        self.write_config(objects="docs/sdlc/objects.md")  # a valid path value is kept by --enable
+        self.configure(objects="docs/sdlc/objects.md")  # a valid path value is kept by --enable
         self.sc("objects", "--enable")
         self.assertEqual(self.config()["objects"], "docs/sdlc/objects.md")
         self.write(".sdlc/config.json", "[1, 2]")  # config that isn't a JSON object: refused by name
@@ -113,7 +76,7 @@ class ObjectsSetupReviewTest(ProjectTestCase):
 
     def test_setup_still_in_progress_is_refused(self):
         # F9: --enable only in a set-up repo, not one whose setup is half done
-        subprocess.run(["git", "init", "-q", self.root], check=True)
+        git(self.root, "init", "-q")
         self.sc("init", "--kind", "brownfield", "--docs-dir", "docs/sdlc", "--host", "claude-code")
         os.makedirs(self.path("docs/sdlc"), exist_ok=True)
         shutil.copy(TEMPLATE, self.path(FILE))
@@ -168,6 +131,9 @@ class ObjectsSetupReviewTest(ProjectTestCase):
         self.assertEqual(len(files), 40)
         self.assertEqual(inputs["more"], 56 - 40)  # seeds are left out; the query document is an input
         self.assertEqual(inputs["product"], "PRODUCT.md")
+
+
+load_tests = own_tests(ObjectsSetupReviewTest)
 
 
 if __name__ == "__main__":

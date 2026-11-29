@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest import mock
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
@@ -22,7 +22,6 @@ import sdlc_scopes  # noqa: E402
 import ship  # noqa: E402
 
 STATE_PY = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 APPROVAL = [sys.executable, os.path.join(HOOKS, "plan_approval.py")]
 TASK = ("--risk", "low", "--footprint", "1", "--task", "Build it | AC-001 | a.py")
 spec = importlib.util.spec_from_file_location("host_hook_b3", os.path.join(PLUGIN_ROOT, "hosts", "hook.py"))
@@ -55,7 +54,7 @@ class ApprovalTest(ProjectTestCase):
         code, out = self.py(STATE_PY, self.root, "advance", "login", "2", "--gate", "pass")
         self.assertEqual(code, 0, out)
         self.write_config(mode="advisory")
-        code, out = self.py(SCAFFOLD, self.root, "approval")
+        code, out = scaffold(self.root, "approval", env={"PYTHONUTF8": "1", "CLAUDE_PROJECT_DIR": ""})  # no session
         self.assertEqual(code, 0, out)
         report = json.loads(out)
         self.assertIs(report["enforced"], False)

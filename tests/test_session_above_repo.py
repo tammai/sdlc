@@ -4,7 +4,7 @@ import os
 import shutil
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, run_hook
 
 PRE = ["python3", os.path.join(HOOKS, "pretooluse.py")]
 GUARD = ["python3", os.path.join(HOOKS, "role_guard.py")]
@@ -38,11 +38,7 @@ class SessionAboveRepoTest(ProjectTestCase):
 
     def guard(self, project, tool, path, agent, cwd=None):
         key = "path" if tool in ("Grep", "Glob") else "file_path"
-        payload = {"hook_event_name": "PreToolUse", "cwd": cwd or project, "tool_name": tool,
-                   "tool_input": {key: path}, "agent_type": agent}
-        code, out, raw, err = run_hook(GUARD, payload, project)
-        self.assertEqual(code, 0, err)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision(GUARD, tool, {key: path}, project, cwd=cwd, agent=agent)
 
     def denied_by(self, out):
         hso = out.get("hookSpecificOutput", {})

@@ -6,43 +6,18 @@ import subprocess
 import sys
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase
+from helpers import PLUGIN_ROOT, link
+from test_objects import FILE, ObjectsCase
 
-SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "objects.py")
-BRIEF = os.path.join(PLUGIN_ROOT, "scripts", "brief.py")
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "hooks"))
 import objects  # noqa: E402
 
-FILE = "docs/sdlc/objects.md"
 GOOD = ("# Objects\n\n## Objects\n\n### Invoice\nA bill.\n- Code: Invoice\n- States: `draft` → `sent`\n\n"
         "## Rules\n- **DR-001** A `sent` Invoice keeps its total.\n\n## Avoid\n- Bill, Receipt → Invoice\n")
 
 
-def link(src, dst, directory=False):
-    try:
-        os.symlink(src, dst, target_is_directory=directory)
-    except (OSError, NotImplementedError) as e:
-        raise unittest.SkipTest(f"can't make a symlink here: {e}")
-
-
-class ObjectsReviewTest(ProjectTestCase):
-    def config(self, **cfg):
-        self.write(".sdlc/config.json", json.dumps({"docs_dir": "docs/sdlc", **cfg}))
-
-    def check(self, *args):
-        p = subprocess.run([sys.executable, SCRIPT, "--root", self.root, "check", *args], capture_output=True,
-                           encoding="utf-8", errors="replace")
-        self.assertNotIn("Traceback", p.stderr)
-        return p.returncode, json.loads(p.stdout)
-
-    def codes(self, out, severity=None):
-        return sorted(p["code"] for p in out["problems"] if severity in (None, p["severity"]))
-
-    def brief(self):
-        return subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
-                              errors="replace").stdout
-
+class ObjectsReviewTest(ObjectsCase):
     def refused_link(self, target):
         """objects.md as a link to `target`: refused (objects_path_invalid) and never printed by the brief."""
         if os.path.lexists(self.path(FILE)):
@@ -127,10 +102,9 @@ class ObjectsReviewTest(ProjectTestCase):
             if "\n" not in spec:  # a folder name with a newline can't be made on Windows; the check mustn't need it
                 self.write(f"{spec}/domain.md", "# Domain rules\n")
             self.init_repo()
-            p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
-                               errors="replace")
-            self.assertNotIn("===== fake =====", p.stdout)
-        self.assertIn("===== domain (rspec, read-only): spec/domain.md =====", p.stdout)
+            brief = self.brief()
+            self.assertNotIn("===== fake =====", brief)
+        self.assertIn("===== domain (rspec, read-only): spec/domain.md =====", brief)
 
     def test_unused_code_names_read_gits_answer_right(self):
         # M1/S2: a quoted path, no git work tree and a link to elsewhere never make a used name look unused
@@ -178,9 +152,7 @@ class ObjectsReviewTest(ProjectTestCase):
     def test_an_invalid_path_still_gives_define_an_objects_section(self):
         # L4: the brief's section names objects, so Define adds the check to its gate, which then fails
         self.config(objects="../x.md")
-        p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
-                           errors="replace")
-        self.assertIn("===== objects: invalid (objects.py check says why) =====", p.stdout)
+        self.assertIn("===== objects: invalid (objects.py check says why) =====", self.brief())
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ class HookifyTest(ProjectTestCase):
         return out
 
     def assertDenied(self, out):
-        self.assertEqual(out.get("hookSpecificOutput", {}).get("permissionDecision"), "deny", out)
+        self.assertEqual((out.get("hookSpecificOutput") or {})["permissionDecision"], "deny", out)
 
     def test_no_rules_allows_everything(self):
         self.assertEqual(self.pre("Bash", command="rm -rf /"), {})

@@ -7,16 +7,12 @@ import sys
 import time
 import unittest
 
-from helpers import PLUGIN_ROOT
+from helpers import PLUGIN_ROOT, own_tests
 import test_verify
 
 
 class VerifyBase(test_verify.VerifyTest):
     """3.4.0's verify fixture; its own tests run in test_verify.py, not again here (load_tests)."""
-
-    def read_state(self):
-        with open(self.path(".sdlc/login/state.md"), encoding="utf-8") as f:
-            return f.read()
 
     def deviation(self, text):
         p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "state.py"), "--root", self.root,
@@ -39,9 +35,7 @@ class VerifyBase(test_verify.VerifyTest):
 
 class TestLockTest(VerifyBase):
     """Spec 03 S4: a test recorded red is locked; changing it needs a recorded reason and a red run at Base."""
-    # Fails until `done` exists (the feature's code), or always passes once the test file says "weak"
-    RUN = ("python3 -c \"import os, sys; sys.exit(0 if 'weak' in open('tests/t.py').read() "
-           "or os.path.exists('done') else 1)\"")
+    # RUN: test_verify.VerifyTest's
 
     def setUp(self):
         super().setUp()  # a spec-backed repo: config names its criteria lock (spec_lock.spec_backed_repo)
@@ -182,7 +176,7 @@ class StandaloneLockTest(VerifyBase):
         if os.path.exists(self.path("done")):
             os.remove(self.path("done"))
         self.spec("AC-001")
-        self.plan([("AC-001", "tests/t.py › ok", TestLockTest.RUN)], tasks=["1. t `tests/t.py` `done`"])
+        self.plan([("AC-001", "tests/t.py › ok", self.RUN)], tasks=["1. t `tests/t.py` `done`"])
         self.write("tests/t.py", "assert answer == 42\n")
         code, out, _ = self.verify("red", "AC-001")
         self.assertEqual(code, 0, out)
@@ -234,14 +228,7 @@ class GuardedSLockTest(StandaloneLockTest):
         self.re_red_at_base()
 
 
-def load_tests(loader, tests, pattern):
-    """Only the tests this file defines: the fixture classes it extends run in their own files."""
-    suite = unittest.TestSuite()
-    for cls in (TestLockTest, StandaloneLockTest, GuardedSLockTest):
-        for name in loader.getTestCaseNames(cls):
-            if name in vars(cls):
-                suite.addTest(cls(name))
-    return suite
+load_tests = own_tests(TestLockTest, StandaloneLockTest, GuardedSLockTest)
 
 
 if __name__ == "__main__":

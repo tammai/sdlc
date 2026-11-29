@@ -5,6 +5,7 @@ import subprocess
 import sys
 import unittest
 
+from helpers import own_tests
 from test_spec_backed import BACKLOG, LINES, SCRIPTS, SpecBackedTest
 
 
@@ -162,10 +163,7 @@ class SpecBackedEdgesTest(SpecBackedTest):
         self.assertIn('then "Bye" is shown.', out)
 
 
-def load_tests(loader, tests, pattern):
-    """Only this file's tests: the fixture class it extends has its own file."""
-    names = [n for n in loader.getTestCaseNames(SpecBackedEdgesTest) if n in SpecBackedEdgesTest.__dict__]
-    return unittest.TestSuite(SpecBackedEdgesTest(n) for n in names)
+load_tests = own_tests(SpecBackedEdgesTest)
 
 
 if __name__ == "__main__":

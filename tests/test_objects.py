@@ -34,10 +34,8 @@ CHANGE = "# c\n\n## Acceptance criteria\n\n- **AC-001** Given a bill, when it is
 STATE = "# c\nStatus: active\nProcess: 3\nTrack: {track}\nCurrent: Stage 1 – Define\n"
 
 
-class ObjectsTest(ProjectTestCase):
-    def setUp(self):
-        super().setUp()
-        self.config(objects=True)
+class ObjectsCase(ProjectTestCase):
+    """objects.py's check and the brief on the project; also the fixture of test_objects_review.py."""
 
     def config(self, **cfg):
         self.write(".sdlc/config.json", json.dumps({"docs_dir": "docs/sdlc", **cfg}))
@@ -45,10 +43,21 @@ class ObjectsTest(ProjectTestCase):
     def check(self, *args):
         p = subprocess.run([sys.executable, SCRIPT, "--root", self.root, "check", *args], capture_output=True,
                            encoding="utf-8", errors="replace")
+        self.assertNotIn("Traceback", p.stderr)
         return p.returncode, json.loads(p.stdout)
 
     def codes(self, out, severity=None):
         return sorted(p["code"] for p in out["problems"] if severity in (None, p["severity"]))
+
+    def brief(self):
+        return subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
+                              errors="replace").stdout
+
+
+class ObjectsTest(ObjectsCase):
+    def setUp(self):
+        super().setUp()
+        self.config(objects=True)
 
     def test_the_template_passes_and_the_switch_off_reads_nothing(self):
         os.makedirs(os.path.dirname(self.path(FILE)))
@@ -118,10 +127,9 @@ class ObjectsTest(ProjectTestCase):
         subprocess.run(["git", "init", "-q", self.root], check=True)
         subprocess.run(["git", "-C", self.root, "add", "-A"], check=True)
         self.assertEqual(self.check(), (0, {"ok": True, "problems": []}))
-        p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
-                           errors="replace")
-        self.assertIn("===== domain (rspec, read-only): spec/domain.md =====", p.stdout)
-        self.assertNotIn("===== objects:", p.stdout)
+        brief = self.brief()
+        self.assertIn("===== domain (rspec, read-only): spec/domain.md =====", brief)
+        self.assertNotIn("===== objects:", brief)
 
 
     def test_none_under_avoid_means_nothing_to_avoid(self):

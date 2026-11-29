@@ -1,22 +1,13 @@
 """hooks/role_guard.py: the plugin's subagents stay in their role (agent_type names the caller)."""
-import os
 import unittest
 
-from helpers import HOOKS, ProjectTestCase, run_hook
-
-HOOK = ["python3", os.path.join(HOOKS, "role_guard.py")]
+from helpers import ProjectTestCase, decision
 
 
 class RoleGuardTest(ProjectTestCase):
     def call(self, tool, rel, agent=None):
         key = "path" if tool in ("Grep", "Glob") else "file_path"
-        payload = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": tool,
-                   "tool_input": {key: self.path(rel)}}
-        if agent:
-            payload["agent_type"] = agent
-        code, out, raw, err = run_hook(HOOK, payload, self.root)
-        self.assertEqual(code, 0, err)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision("role_guard.py", tool, {key: self.path(rel)}, self.root, agent=agent)
 
     def test_reviewer_cannot_edit(self):
         self.assertEqual(self.call("Edit", "src/a.ts", "sdlc:code-reviewer"), "deny")

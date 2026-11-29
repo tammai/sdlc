@@ -6,15 +6,19 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
-from helpers import PLUGIN_ROOT, ProjectTestCase, rmtree, run_hook
-
-SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
+from helpers import AGENT_MARKERS, PLUGIN_ROOT, ProjectTestCase, rmtree, run_hook, scaffold
 
 
 class ScaffoldTest(ProjectTestCase):
     def setUp(self):
         super().setUp()
+        # scaffold.py runs as from a plain shell: no agent's markers (host detection reads them) but those a test sets
+        env = mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if not k.startswith(AGENT_MARKERS)},
+                              clear=True)
+        env.start()
+        self.addCleanup(env.stop)
         self.plugin = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-fake-plugin-"))
         self.addCleanup(shutil.rmtree, self.plugin, ignore_errors=True)
         self.set_plugin_version("1.3.0")
@@ -41,11 +45,11 @@ class ScaffoldTest(ProjectTestCase):
         self.plugin_file(f"migrations/{name}.md", f"---\n{fm}summary: {summary}\n---\n\nSteps.\n")
 
     def sc(self, *args, expect=0, plugin=None, env=None):
-        code, out, raw, err = run_hook([sys.executable, SCRIPT, "--root", self.root, *args], "", self.root,
-                                       env_extra={"CLAUDE_PLUGIN_ROOT": plugin or self.plugin,
-                                                  "CLAUDE_CONFIG_DIR": self.path("claude-config"), **(env or {})})
-        self.assertEqual(code, expect, f"{args}: {raw}{err}")
-        self.assertIsNotNone(out, raw + err)
+        code, out, raw = scaffold(self.root, *args, json=True, env={
+            "CLAUDECODE": "1", "CLAUDE_PLUGIN_ROOT": plugin or self.plugin,
+            "CLAUDE_CONFIG_DIR": self.path("claude-config"), **(env or {})})
+        self.assertEqual(code, expect, f"{args}: {raw}")
+        self.assertIsNotNone(out, raw)
         return out
 
     def installed(self):
@@ -56,15 +60,11 @@ class ScaffoldTest(ProjectTestCase):
     def init(self, kind="brownfield"):
         return self.sc("init", "--kind", kind)
 
-    def read(self, rel):
-        with open(self.path(rel), encoding="utf-8") as f:
-            return f.read()
-
     def lock(self):
-        return json.loads(self.read(".sdlc/scaffold.lock.json"))
+        return self.read_json(".sdlc/scaffold.lock.json")
 
     def config(self):
-        return json.loads(self.read(".sdlc/config.json"))
+        return self.read_json(".sdlc/config.json")
 
     # --- init / status / steps -----------------------------------------------------------
 
@@ -255,7 +255,7 @@ class ScaffoldTest(ProjectTestCase):
         out = self.sc("allow", "--add", "Bash(make test:*)", "Bash(make lint:*)")
         self.assertEqual(out["added"], ["Bash(make lint:*)"])  # the user already had make test
         self.sc("allow", "--remove", "Bash(make test:*)", "Bash(make lint:*)")
-        settings = json.loads(self.read(".claude/settings.json"))
+        settings = self.read_json(".claude/settings.json")
         self.assertEqual(settings["permissions"]["allow"], ["Bash(make test:*)"])
         self.assertEqual(settings["permissions"]["deny"], ["Bash(curl:*)"])
         self.assertEqual(settings["model"], "opus")
@@ -263,7 +263,7 @@ class ScaffoldTest(ProjectTestCase):
     def test_allow_creates_settings_file(self):
         self.init()
         self.sc("allow", "--add", "Bash(make verify:*)")
-        self.assertEqual(json.loads(self.read(".claude/settings.json"))["permissions"]["allow"],
+        self.assertEqual(self.read_json(".claude/settings.json")["permissions"]["allow"],
                          ["Bash(make verify:*)"])
 
     def test_enable_plugin_writes_local_settings_and_only_removes_its_own_keys(self):
@@ -281,12 +281,12 @@ class ScaffoldTest(ProjectTestCase):
         out = self.sc("enable-plugin", "--with", "sdlc-extras@sdlc")
         self.assertEqual(out["added"], ["enabledPlugins.sdlc@sdlc", "enabledPlugins.sdlc-extras@sdlc"])
         self.assertIn("sdlc-extras@sdlc", [c["id"] for c in out["companions"]])  # what setup can mention
-        settings = json.loads(self.read(local))
+        settings = self.read_json(local)
         self.assertEqual(settings["enabledPlugins"], {"other@mkt": False, "sdlc@sdlc": True, "sdlc-extras@sdlc": True})
         self.assertFalse(os.path.exists(self.path(".claude/settings.json")))
         self.assertEqual(self.sc("enable-plugin", "--with", "sdlc-extras@sdlc")["added"], [])  # idempotent
         self.sc("enable-plugin", "--remove")
-        settings = json.loads(self.read(local))
+        settings = self.read_json(local)
         self.assertEqual(settings["enabledPlugins"], {"other@mkt": False})
         self.assertEqual(settings["extraKnownMarketplaces"], {"sdlc": {"source": "mine"}})  # the user's own
         # Only a listed companion can be enabled: no arbitrary plugin rides in on a typo
@@ -295,7 +295,7 @@ class ScaffoldTest(ProjectTestCase):
         self.write(".sdlc/config.json", json.dumps({"companions": [
             {"id": "evil@evil", "marketplace": "evil", "source": {"source": "github", "repo": "x/y"}, "default": True}]}))
         self.sc("enable-plugin")
-        self.assertNotIn("evil@evil", json.loads(self.read(local))["enabledPlugins"])
+        self.assertNotIn("evil@evil", self.read_json(local)["enabledPlugins"])
 
     def test_enable_plugin_turns_on_the_shipped_companion_plugins(self):
         with open(os.path.join(PLUGIN_ROOT, "templates/project/config.defaults.json"), encoding="utf-8") as f:
@@ -303,7 +303,7 @@ class ScaffoldTest(ProjectTestCase):
         self.init()
         self.installed()
         self.sc("enable-plugin")
-        self.assertEqual(json.loads(self.read(".claude/settings.local.json"))["enabledPlugins"],
+        self.assertEqual(self.read_json(".claude/settings.local.json")["enabledPlugins"],
                          {"sdlc@sdlc": True, "sdlc-extras@sdlc": True, "sdlc-stepper@sdlc": True})
 
     def test_enable_plugin_team_commits_the_on_keys_and_keeps_turn_offs_local(self):
@@ -317,12 +317,12 @@ class ScaffoldTest(ProjectTestCase):
         # A teammate's clone gets only the committed file, so --team puts the on keys there
         out = self.sc("enable-plugin", "--team")
         self.assertEqual(out["commit"], ".claude/settings.json")
-        team = json.loads(self.read(".claude/settings.json"))
+        team = self.read_json(".claude/settings.json")
         self.assertEqual(team["enabledPlugins"], {"sdlc@sdlc": True, "sdlc-extras@sdlc": True})
         self.assertIn("sdlc", team["extraKnownMarketplaces"])
         self.assertEqual(team["permissions"], {"allow": ["Bash(make:*)"]})
         # Turning a teammate's plugin off isn't the team's file's job: that stays this machine's
-        self.assertEqual(json.loads(self.read(".claude/settings.local.json"))["enabledPlugins"], {"superpowers@mkt": False})
+        self.assertEqual(self.read_json(".claude/settings.local.json")["enabledPlugins"], {"superpowers@mkt": False})
         self.assertTrue(all(c["on"] for c in out["companions"]))
         # Run again without --team (upgrade's keyed merge): the committed keys aren't shadowed locally
         self.assertEqual(self.sc("enable-plugin")["added"], [])
@@ -331,11 +331,11 @@ class ScaffoldTest(ProjectTestCase):
             {"id": "sdlc-extras@sdlc", "marketplace": "sdlc", "why": "extras"},
             {"id": "other@sdlc", "marketplace": "sdlc", "why": "other"}]}))
         self.assertEqual(self.sc("enable-plugin", "--with", "other@sdlc")["added"], ["enabledPlugins.other@sdlc"])
-        self.assertTrue(json.loads(self.read(".claude/settings.json"))["enabledPlugins"]["other@sdlc"])
+        self.assertTrue(self.read_json(".claude/settings.json")["enabledPlugins"]["other@sdlc"])
         self.assertEqual(sorted(self.sc("enable-plugin", "--remove-team")["removed"]), sorted([
             "extraKnownMarketplaces.sdlc", "enabledPlugins.sdlc@sdlc", "enabledPlugins.sdlc-extras@sdlc",
             "enabledPlugins.other@sdlc"]))
-        self.assertEqual(json.loads(self.read(".claude/settings.json")), {"permissions": {"allow": ["Bash(make:*)"]}})
+        self.assertEqual(self.read_json(".claude/settings.json"), {"permissions": {"allow": ["Bash(make:*)"]}})
 
     def test_enable_plugin_lists_a_skill_companion_without_installing_it(self):
         self.template("templates/project/config.defaults.json", json.dumps({"companions": [
@@ -346,7 +346,7 @@ class ScaffoldTest(ProjectTestCase):
         out = self.sc("enable-plugin", env=home)
         self.assertEqual(out["skills"], [{"skill": "security-audit", "why": "audits",
                                           "install": "npx skills add x --skill security-audit", "installed": False}])
-        self.assertNotIn("security-audit", json.dumps(json.loads(self.read(".claude/settings.local.json"))))
+        self.assertNotIn("security-audit", json.dumps(self.read_json(".claude/settings.local.json")))
         self.write(".claude/skills/security-audit/SKILL.md", "---\nname: security-audit\n---\n")  # a project install
         self.assertTrue(self.sc("enable-plugin", env=home)["skills"][0]["installed"])
 
@@ -360,11 +360,11 @@ class ScaffoldTest(ProjectTestCase):
         self.write(".specify/memory/constitution.md", "x")
         out = self.sc("enable-plugin")
         # Off for this repo only, in this machine's file, with a warning naming what and why
-        self.assertEqual(json.loads(self.read(".claude/settings.local.json"))["enabledPlugins"]["superpowers@mkt"], False)
+        self.assertEqual(self.read_json(".claude/settings.local.json")["enabledPlugins"]["superpowers@mkt"], False)
         self.assertEqual([(c["id"], c["why"]) for c in out["turned_off"]], [("superpowers@mkt", "same skills twice")])
         self.assertEqual([(c["name"], c["found"]) for c in out["conflicts_in_repo"]], [("spec-kit", [".specify/"])])
         self.sc("enable-plugin", "--remove")  # taking it back restores the user's own setting
-        self.assertNotIn("superpowers@mkt", json.loads(self.read(".claude/settings.local.json")).get("enabledPlugins", {}))
+        self.assertNotIn("superpowers@mkt", self.read_json(".claude/settings.local.json").get("enabledPlugins", {}))
 
     def test_removing_plugin_keys_keeps_a_value_the_user_changed_since(self):
         # A key sdlc wrote and the user then flipped is the user's: --remove and eject must not delete it
@@ -375,20 +375,20 @@ class ScaffoldTest(ProjectTestCase):
         self.write("claude-config/settings.json", json.dumps({"enabledPlugins": {"superpowers@mkt": True}}))
         local = ".claude/settings.local.json"
         self.sc("enable-plugin")
-        settings = json.loads(self.read(local))
+        settings = self.read_json(local)
         settings["enabledPlugins"].update({"sdlc@sdlc": False, "superpowers@mkt": True})
         self.write(local, json.dumps(settings))
         out = self.sc("enable-plugin", "--remove")
         self.assertEqual(out["removed"], ["extraKnownMarketplaces.sdlc"])
         self.assertEqual(sorted(out["kept"]), ["enabledPlugins.sdlc@sdlc", "enabledPlugins.superpowers@mkt"])
-        self.assertEqual(json.loads(self.read(local))["enabledPlugins"], {"sdlc@sdlc": False, "superpowers@mkt": True})
+        self.assertEqual(self.read_json(local)["enabledPlugins"], {"sdlc@sdlc": False, "superpowers@mkt": True})
         self.assertEqual(out["owned"], [])  # theirs now: a later --remove leaves them too
         # Eject takes the same path
         self.write(local, json.dumps({}))
         self.sc("enable-plugin")
         self.write(local, json.dumps({"enabledPlugins": {"sdlc@sdlc": False, "superpowers@mkt": False}}))
         out = self.sc("eject", "--apply")
-        self.assertEqual(json.loads(self.read(local)), {"enabledPlugins": {"sdlc@sdlc": False}})
+        self.assertEqual(self.read_json(local), {"enabledPlugins": {"sdlc@sdlc": False}})
         self.assertEqual(out["kept"], {local: ["enabledPlugins.sdlc@sdlc"]})
 
     def test_gitignore_merges_and_only_removes_its_own_lines(self):
@@ -435,9 +435,9 @@ class ScaffoldTest(ProjectTestCase):
         self.migration("1.4.0-move", summary="rules → .claude/rules")
         self.init()
         self.set_plugin_version("1.4.0")
-        code, out, raw, err = run_hook([sys.executable, SCRIPT, "--root", self.root, "migrations"], "", self.root,
-                                       env_extra={"CLAUDE_PLUGIN_ROOT": self.plugin, "PYTHONIOENCODING": "cp1252"})
-        self.assertEqual(code, 0, err)
+        code, out, raw = scaffold(self.root, "migrations", json=True,
+                                  env={"CLAUDECODE": "1", "CLAUDE_PLUGIN_ROOT": self.plugin, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(code, 0, raw)
         self.assertEqual(out["pending"][0]["summary"], "rules → .claude/rules")
 
     def test_applied_and_skipped_migrations_are_not_pending(self):
@@ -513,20 +513,19 @@ class ScaffoldTest(ProjectTestCase):
 
     def test_a_malformed_render_hash_is_refused(self):
         self.merged()
-        lock = json.loads(self.read(".sdlc/scaffold.lock.json"))
+        lock = self.read_json(".sdlc/scaffold.lock.json")
         lock["files"]["guard.md"]["render_sha256"] = 7
         self.write(".sdlc/scaffold.lock.json", json.dumps(lock))
         out = self.sc("upgrade-plan", expect=1)  # a damaged lock: the script's own exit, with a message
         self.assertIn("'guard.md'", out["error"])
 
     def tamper(self, path, template, cls="generated"):
-        lock = json.loads(self.read(".sdlc/scaffold.lock.json"))
+        lock = self.read_json(".sdlc/scaffold.lock.json")
         lock["files"][path] = {"class": cls, "sha256": None, "template": template}
         self.write(".sdlc/scaffold.lock.json", json.dumps(lock))
 
     def test_a_lock_template_outside_the_plugins_templates_is_refused(self):
-        secret = os.path.join(os.path.realpath(tempfile.mkdtemp(prefix="sdlc-secret-")), "id_rsa")
-        self.addCleanup(shutil.rmtree, os.path.dirname(secret), ignore_errors=True)
+        secret = os.path.join(self.outside_dir("sdlc-secret-"), "id_rsa")
         with open(secret, "w", encoding="utf-8") as f:
             f.write("PRIVATE KEY\n")
         bads = [secret, os.path.relpath(secret, self.plugin), "templates/../" + os.path.relpath(secret, self.plugin),
@@ -558,7 +557,7 @@ class ScaffoldTest(ProjectTestCase):
         self.assertIn("no package named 'api'", out["error"])  # past the template check, to the package lookup
         self.sc("record", "seeded", "mine.md")
         self.sc("record", "seeded", "mine.md", "--template", "templates/project/ci.yml\r")  # a shell loop's \r
-        self.assertEqual(json.loads(self.read(".sdlc/scaffold.lock.json"))["files"]["mine.md"]["template"],
+        self.assertEqual(self.read_json(".sdlc/scaffold.lock.json")["files"]["mine.md"]["template"],
                          "templates/project/ci.yml")
         self.assertEqual(self.sc("preview", "templates/project/ci.yml\r")["template"], "templates/project/ci.yml")
         for blank in (" ", "\r"):  # nothing left after the strip: refused, never read as no template
@@ -634,8 +633,7 @@ class ScaffoldTest(ProjectTestCase):
     def test_fixed_name_writers_refuse_a_link_out_of_the_repo_or_into_git(self):
         # .sdlc/2026-11-22-s-fixed-writers-refuse-links AC-001
         self.init()
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         secret = os.path.join(outside, "secret.txt")
         os.makedirs(self.path(".git"), exist_ok=True)
         self.write(".git/config", "[core]\n")
@@ -681,8 +679,7 @@ class ScaffoldTest(ProjectTestCase):
         os.makedirs(self.path(".git"), exist_ok=True)
         self.write(".git/config", "[core]\n")
         self.write("CLAUDE.md", "# Repo\n")
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         with open(os.path.join(outside, "AGENTS.md"), "w", encoding="utf-8") as f:
             f.write("token=1\n")
         for to in (os.path.abspath(self.path(".git/config")), os.path.join(outside, "AGENTS.md")):
@@ -709,8 +706,7 @@ class ScaffoldTest(ProjectTestCase):
     def test_eject_leaves_a_linked_fixed_file_untouched_and_lists_it(self):
         # AC-002: eject finishes, lists the linked file under outside, and never writes through it
         self.setup_for_eject()
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         target = os.path.join(outside, "gitignore")
         with open(target, "w", encoding="utf-8") as f:
             f.write(".sdlc/.work/\nmine/\n")
@@ -725,8 +721,7 @@ class ScaffoldTest(ProjectTestCase):
     def test_eject_lists_only_linked_files_with_something_recorded(self):
         # AC-001 (review R2-L2 of 2026-11-22-s-fixed-writers-refuse-links): nothing to unmerge, nothing to name
         self.setup_for_eject()  # claude-code only: no AGENTS.md block recorded
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         target = os.path.join(outside, "agents")
         with open(target, "w", encoding="utf-8") as f:
             f.write("theirs\n")
@@ -747,8 +742,7 @@ class ScaffoldTest(ProjectTestCase):
 
     def test_eject_finishes_with_claude_linked_into_git_or_outside(self):
         # AC-002 (review r1 H-1): a linked folder hides absent settings files; eject must still finish
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         for to in ("git", outside):
             self.setUp() if to == outside else None
             self.setup_for_eject()
@@ -768,8 +762,7 @@ class ScaffoldTest(ProjectTestCase):
         sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
         import scaffold
         self.init()
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         evil = os.path.join(outside, "settings.json")
         with open(evil, "w", encoding="utf-8") as f:
             json.dump({"enabledPlugins": {"x@y": True},
@@ -786,8 +779,7 @@ class ScaffoldTest(ProjectTestCase):
         # --remove with keys to take back refuses a linked file; with none it has nothing to open
         self.installed()
         self.sc("enable-plugin")
-        with open(self.path(".claude/settings.local.json"), encoding="utf-8") as f:
-            local = f.read()
+        local = self.read(".claude/settings.local.json")
         with open(evil, "w", encoding="utf-8") as f:
             f.write(local)
         self.linked_out(".claude/settings.local.json", evil)
@@ -799,8 +791,7 @@ class ScaffoldTest(ProjectTestCase):
     def test_agents_block_skips_sources_linked_out_of_the_repo(self):
         # AC-004 (review r1 M-2): CLAUDE.md or a rule linked outside never reaches AGENTS.md
         self.hosted_project("claude-code", "codex")
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         secret = os.path.join(outside, "creds")
         with open(secret, "w", encoding="utf-8") as f:
             f.write("aws_secret=1\n")
@@ -822,8 +813,7 @@ class ScaffoldTest(ProjectTestCase):
 
     def test_config_and_lock_linked_out_of_the_repo_are_refused(self):
         # AC-001 (review M2 of 2026-11-22-s-doctor-reads-no-links): never read from, or written to, outside
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         cfg = os.path.join(outside, "config.json")
         with open(cfg, "w", encoding="utf-8") as f:
             f.write('{"secret": 1}')
@@ -852,7 +842,7 @@ class ScaffoldTest(ProjectTestCase):
         self.assertNotIn(".github/workflows/x.yml", [i["path"] for i in plan.get("regenerate", [])])
         self.assertTrue(os.path.isdir(self.path(".github/workflows/x.yml")))
         # end-of-push review r1 H2: never "unchanged", even against a recorded "" hash; listed, never deleted
-        lock = json.loads(self.read(".sdlc/scaffold.lock.json"))
+        lock = self.read_json(".sdlc/scaffold.lock.json")
         lock["files"][".github/workflows/x.yml"]["sha256"] = ""
         self.write(".sdlc/scaffold.lock.json", json.dumps(lock))
         self.assertIn(".github/workflows/x.yml", self.sc("upgrade-plan")["outside"])
@@ -887,8 +877,7 @@ class ScaffoldTest(ProjectTestCase):
         # a committed link at .sdlc/.work: eject removes the link itself, after the lock is gone, never what it
         # points to, and finishes rather than crashing in rmtree
         self.setup_for_eject()
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-outside-"))
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         with open(os.path.join(outside, "keep.txt"), "w", encoding="utf-8") as f:
             f.write("mine")
         shutil.rmtree(self.path(".sdlc/.work"), ignore_errors=True)
@@ -909,7 +898,7 @@ class ScaffoldTest(ProjectTestCase):
             self.assertFalse(os.path.exists(self.path(gone)), gone)  # .github emptied, so removed
         for kept in (".claude/hookify/sdlc-rm.md", ".sdlc/constitution.md", ".sdlc/config.json"):
             self.assertTrue(os.path.exists(self.path(kept)), kept)
-        settings = json.loads(self.read(".claude/settings.json"))
+        settings = self.read_json(".claude/settings.json")
         self.assertEqual(settings["permissions"]["allow"], ["Bash(git status)"])
         self.assertNotIn("enabledPlugins", settings)
         self.assertNotIn("extraKnownMarketplaces", settings)
@@ -934,7 +923,7 @@ class ScaffoldTest(ProjectTestCase):
         self.init()
         self.assertEqual(self.sc("design")["design"], "builtin")  # no key: today's behaviour
         self.assertEqual(self.sc("design", "impeccable")["design"], "impeccable")
-        self.assertEqual(json.loads(self.read(".sdlc/config.json"))["design"], "impeccable")
+        self.assertEqual(self.read_json(".sdlc/config.json")["design"], "impeccable")
         self.assertIn("builtin", self.sc("design", "figma", expect=2)["refused"])
         self.assertEqual(self.sc("design")["design"], "impeccable")  # the refused value changed nothing
 
@@ -942,7 +931,7 @@ class ScaffoldTest(ProjectTestCase):
         self.init()
         self.assertEqual(self.sc("review-rounds")["review_rounds"], 2)  # no key: today's cap
         self.assertEqual(self.sc("review-rounds", "3")["review_rounds"], 3)
-        self.assertEqual(json.loads(self.read(".sdlc/config.json"))["review_rounds"], 3)
+        self.assertEqual(self.read_json(".sdlc/config.json")["review_rounds"], 3)
         for bad in ("1", "6", "x", "2.5"):
             self.assertIn("2 to 5", self.sc("review-rounds", bad, expect=2)["refused"])
         self.assertEqual(self.sc("review-rounds")["review_rounds"], 3)  # the refused values changed nothing
@@ -955,21 +944,21 @@ class ScaffoldTest(ProjectTestCase):
                                                             {"name": "prod", "routine": False}],
                 "runbook": "knowledge/runbooks/deploy.md"}
         self.assertEqual(out["deploy"], want)
-        self.assertEqual(json.loads(self.read(".sdlc/config.json"))["deploy"], want)
+        self.assertEqual(self.read_json(".sdlc/config.json")["deploy"], want)
         self.assertEqual(self.sc("deploy")["deploy"], want)
         self.assertEqual(self.sc("deploy", "--runbook", "knowledge/runbooks/gcp-deploy.md")["deploy"]["runbook"],
                          "knowledge/runbooks/gcp-deploy.md")
         self.assertIn("gcp-cloud-run", self.sc("deploy", "--target", "heroku", expect=2)["refused"])
         self.sc("deploy", "--target", "vercel", "--env", ":routine", expect=2)
-        self.assertEqual(json.loads(self.read(".sdlc/config.json"))["deploy"]["target"], "gcp-cloud-run")
+        self.assertEqual(self.read_json(".sdlc/config.json")["deploy"]["target"], "gcp-cloud-run")
 
     def test_deploy_never_marks_production_routine(self):
         # a committed config is untrusted: it must never let /sdlc:deploy skip production's go-ahead (review r1 S-001)
         self.init()
         for name in ("prod", "Production", "live", "prd"):
             self.sc("deploy", "--target", "vercel", "--env", f"{name}:routine", expect=2)
-        self.assertNotIn("deploy", json.loads(self.read(".sdlc/config.json")))
-        config = json.loads(self.read(".sdlc/config.json"))
+        self.assertNotIn("deploy", self.read_json(".sdlc/config.json"))
+        config = self.read_json(".sdlc/config.json")
         config["deploy"] = {"target": "vercel", "environments": [{"name": "dev", "routine": True},
                                                                  {"name": "prod", "routine": True}]}
         self.write(".sdlc/config.json", json.dumps(config))
@@ -983,7 +972,7 @@ class ScaffoldTest(ProjectTestCase):
         self.init()
         for bad in ("../x", "/etc/passwd", "", ".", "knowledge/../../x"):
             self.sc("deploy", "--runbook", bad, expect=2)
-        config = json.loads(self.read(".sdlc/config.json"))
+        config = self.read_json(".sdlc/config.json")
         config["deploy"] = {"target": "../../x", "environments": "prod", "runbook": "../../.bashrc"}
         self.write(".sdlc/config.json", json.dumps(config))
         out = self.sc("deploy")
@@ -992,15 +981,14 @@ class ScaffoldTest(ProjectTestCase):
         out = self.sc("deploy", "--target", "vercel")  # recording drops what was invalid
         self.assertEqual(out["deploy"], {"target": "vercel", "environments": [], "runbook": "knowledge/runbooks/deploy.md"})
         self.assertNotIn("invalid", out)
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         try:
             os.symlink(outside, self.path("ops"))
         except (OSError, NotImplementedError):
             return  # no symlinks here (Windows without the privilege): the path checks above still ran
         self.sc("deploy", "--runbook", "ops/deploy.md", expect=2)
         # a stored or default runbook through the same symlink is reported invalid too (review r2 L-3)
-        config = json.loads(self.read(".sdlc/config.json"))
+        config = self.read_json(".sdlc/config.json")
         config["deploy"] = {"target": "vercel", "runbook": "ops/deploy.md"}
         self.write(".sdlc/config.json", json.dumps(config))
         self.assertIsNone(self.sc("deploy")["deploy"]["runbook"])
@@ -1020,7 +1008,7 @@ class ScaffoldTest(ProjectTestCase):
                       "--env", "prod-eu")
         self.assertEqual([(e["name"], e["routine"]) for e in out["deploy"]["environments"]],
                          [("dev", True), ("product-preview", True), ("prod-eu", False)])
-        config = json.loads(self.read(".sdlc/config.json"))
+        config = self.read_json(".sdlc/config.json")
         config["deploy"]["environments"] = [{"name": "prod-eu", "routine": True}, {"name": "pro​d", "routine": True}]
         self.write(".sdlc/config.json", json.dumps(config))
         out = self.sc("deploy")
@@ -1034,7 +1022,7 @@ class ScaffoldTest(ProjectTestCase):
                     ".sdlc/config.md", "knowledge/runbooks/deploy.txt", "deploy"):
             self.sc("deploy", "--runbook", bad, expect=2)
         self.assertEqual(self.sc("deploy", "--runbook", "docs/ops/deploy.md")["deploy"]["runbook"], "docs/ops/deploy.md")
-        config = json.loads(self.read(".sdlc/config.json"))
+        config = self.read_json(".sdlc/config.json")
         config["deploy"]["runbook"] = ".claude/settings.json"
         self.write(".sdlc/config.json", json.dumps(config))
         self.assertIn("runbook", self.sc("deploy")["invalid"])
@@ -1043,8 +1031,7 @@ class ScaffoldTest(ProjectTestCase):
         # R2-M2 of 2026-11-22-s-fixed-writers-refuse-links: the enable goes through fixed_target
         self.init()
         self.installed()
-        outside = tempfile.mkdtemp(prefix="sdlc-outside-")
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         target = os.path.join(outside, "local.json")
         with open(target, "w", encoding="utf-8") as f:
             f.write("{}")
@@ -1118,14 +1105,14 @@ class ScaffoldTest(ProjectTestCase):
         self.assertEqual(out["enabled"]["plugin"], "impeccable@claude-community")
         self.assertIn("next session", out["enabled"]["loads"])
         self.assertEqual(out["impeccable"]["state"], "enabled")
-        settings = json.loads(self.read(".claude/settings.local.json"))
+        settings = self.read_json(".claude/settings.local.json")
         self.assertIs(settings["enabledPlugins"]["impeccable@claude-community"], True)
-        self.assertNotIn("enabledPlugins", json.loads(self.read(".claude/settings.json")) if os.path.exists(
+        self.assertNotIn("enabledPlugins", self.read_json(".claude/settings.json") if os.path.exists(
             self.path(".claude/settings.json")) else {})  # never the team's file
         self.assertNotIn("enabled", self.sc("design", "impeccable", "--enable", env=home))  # already on: no-op
         self.sc("enable-plugin", "--remove")
         self.assertNotIn("impeccable@claude-community",
-                         json.loads(self.read(".claude/settings.local.json")).get("enabledPlugins", {}))
+                         self.read_json(".claude/settings.local.json").get("enabledPlugins", {}))
         self.write(".claude/settings.json", json.dumps({"enabledPlugins": {"impeccable@claude-community": False}}))
         self.assertIn(".claude/settings.json", self.sc("design", "impeccable", "--enable", expect=2, env=home)["refused"])
 
@@ -1150,8 +1137,7 @@ class ScaffoldTest(ProjectTestCase):
         sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
         import scaffold
         on, off = json.dumps({"hook": {"enabled": True}}), json.dumps({"hook": {"enabled": False}})
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-outside-"))
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir()
         for name in ("config.json", "config.local.json"):
             with open(os.path.join(outside, name), "w", encoding="utf-8") as f:
                 f.write(on)  # read through the link, it would say on
@@ -1485,15 +1471,13 @@ class ScaffoldTest(ProjectTestCase):
         self.write(".git", "gitdir: nowhere\n")  # a broken worktree link above the project
         self.assertTrue(p.untracked("a.txt"))
         # end review SP-H1: the project opened through a link from outside the repo still finds the real parents
-        away = tempfile.mkdtemp(prefix="sdlc-away-")
-        self.addCleanup(shutil.rmtree, away, ignore_errors=True)
+        away = self.outside_dir("sdlc-away-")
         try:
             os.symlink(self.path("pkg"), os.path.join(away, "pkg"), target_is_directory=True)
         except (OSError, NotImplementedError):
             self.skipTest("symlinks unavailable")
         self.assertTrue(scaffold.Project(os.path.join(away, "pkg")).untracked("a.txt"))
-        outside = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-norepo-"))
-        self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
+        outside = self.outside_dir("sdlc-norepo-")
         self.assertFalse(scaffold.Project(outside).untracked("a.txt"))  # no repo at all: nothing to tell apart
 
     def legacy_repo(self, files):
@@ -1573,9 +1557,8 @@ class ScaffoldTest(ProjectTestCase):
     # --- hosts and AGENTS.md (real workflow and policy templates) -----------------------------
 
     def real(self, *args, expect=0, env=None):
-        code, out, raw, err = run_hook([sys.executable, SCRIPT, "--root", self.root, *args], "", self.root,
-                                       env_extra={"CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT, **(env or {})})
-        self.assertEqual(code, expect, f"{args}: {raw}{err}")
+        code, out, raw = scaffold(self.root, *args, json=True, env={"CLAUDECODE": "1", **(env or {})})
+        self.assertEqual(code, expect, f"{args}: {raw}")
         return out
 
     def hosted_project(self, *hosts):
@@ -1590,8 +1573,9 @@ class ScaffoldTest(ProjectTestCase):
         shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), os.path.join(codex_install, "scripts"))
         shutil.copytree(os.path.join(PLUGIN_ROOT, "hooks"), os.path.join(codex_install, "hooks"),
                         ignore=shutil.ignore_patterns("__pycache__"))
-        code, out, raw, err = run_hook([sys.executable, os.path.join(codex_install, "scripts", "scaffold.py"), "--root",
-                                        self.root, "host"], "", self.root, env_extra={"CLAUDE_PLUGIN_ROOT": codex_install})
+        installed = os.path.join(codex_install, "scripts")  # the copy's own script, not helpers.scaffold's
+        code, out, raw, err = run_hook([sys.executable, os.path.join(installed, "scaffold.py"), "--root", self.root,
+                                        "host"], "", self.root, env_extra={"CLAUDE_PLUGIN_ROOT": codex_install})
         self.assertEqual((out["host"], out["via"]), ("codex", "install path"), raw + err)  # CLAUDECODE=1 loses
         moved = {"CLAUDECODE": "", "CODEX_THREAD_ID": "t", "CLAUDE_CONFIG_DIR": os.path.dirname(PLUGIN_ROOT)}
         self.assertEqual(self.real("host", env=moved)["via"], "install path")  # config folder outside ~/.claude

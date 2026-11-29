@@ -6,13 +6,12 @@ import sys
 import unittest
 from datetime import datetime, timezone
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, run_hook
 
 sys.path.insert(0, HOOKS)
 import verify_freshness as vf  # noqa: E402  (the tree the hook computes)
 
 HOOK = ["python3", os.path.join(HOOKS, "trust_anchor.py")]
-ASKED = ["python3", os.path.join(HOOKS, "user_answer.py")]
 FRESHNESS = ["python3", os.path.join(HOOKS, "verify_freshness.py")]
 STATE = "# login\nStatus: active\nProcess: 3\nTrack: {track}\nRisk: {risk}\nTop model: opus\nBase: {base}\nCurrent: Stage {stage}\n"
 BASELINE = "# Known failures baseline\n\n## Failing tests\n\n| Package | Test | Failure | Since |\n|---|---|---|---|\n{rows}\n## Lint\n"
@@ -70,14 +69,8 @@ class TrustAnchorTest(ProjectTestCase):
     def ask(self, header="Trust anchor", answer="Accept", record=True, use_id="toolu_1"):
         """An AskUserQuestion round trip: user_answer.py sees the call (unless `record` is off), then this hook sees
         the answer. (An answer the agent filled in is denied by user_answer.py itself: test_user_answer.)"""
-        q = {"question": "Accept the change?", "header": header, "options": [{"label": "Accept"}, {"label": "Undo it"}]}
-        tool_input = {"questions": [q]}
-        if record:
-            run_hook(ASKED, {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "AskUserQuestion",
-                             "tool_use_id": use_id, "tool_input": tool_input}, self.root)
-        run_hook(HOOK, {"hook_event_name": "PostToolUse", "cwd": self.root, "tool_name": "AskUserQuestion",
-                        "tool_use_id": use_id, "tool_input": dict(tool_input, answers={q["question"]: answer}),
-                        "tool_response": {"questions": [q], "answers": {q["question"]: answer}}}, self.root)
+        ask_user_question(self.root, "trust_anchor.py", [("Accept the change?", answer)], header, ["Accept", "Undo it"],
+                          use_id, record=record)
 
     def test_the_users_answer_to_the_trust_anchor_question_accepts_a_notice(self):
         self.state(risk="high")
@@ -141,8 +134,7 @@ class TrustAnchorTest(ProjectTestCase):
     def test_leaving_stage_3_with_code_changed_since_the_last_full_run(self):
         self.state(stage=3)
         self.stop()
-        run_hook(FRESHNESS, {"hook_event_name": "PostToolUse", "cwd": self.root, "tool_name": "Bash",
-                             "tool_input": {"command": "npm test"}, "tool_response": {}}, self.root)
+        self.full_run()
         self.write("src/login.ts", "export const a = 2\n")  # a shell edit, then straight on to Stage 4
         self.state(stage=4)
         out = self.stop()
@@ -251,10 +243,6 @@ class TrustAnchorTest(ProjectTestCase):
         self.write(".sdlc/.work/findings/login/code-reviewer-r1.md", "none\n\nVERDICT: PASS\n")
         self.state(stage=4, risk="low")
         self.assertIsNone(self.stop())
-
-    def read_state(self):
-        with open(self.path(".sdlc/login/state.md"), encoding="utf-8") as f:
-            return f.read()
 
     def test_hand_edited_verify_record_is_a_notice(self):
         self.state(stage=3)

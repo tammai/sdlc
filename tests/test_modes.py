@@ -5,12 +5,12 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, rmtree, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 HOOK = lambda name: ["python3", os.path.join(HOOKS, name)]  # noqa: E731
 STATE = "# login\nStatus: active\nProcess: 3\nTrack: M\nRisk: low\nTop model: opus\nCurrent: Stage {stage} – x\n"
 
@@ -32,23 +32,31 @@ class ModesTest(ProjectTestCase):
             self.fail(what)
         return result[0] if result else None
 
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._set_up = None  # a set-up project, built once for the class (code health CH-14)
+
     def sc(self, *args):
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, *args], capture_output=True,
-                           encoding="utf-8", errors="replace")
-        return p.returncode, p.stdout + p.stderr
+        return scaffold(self.root, *args)
 
     def stored(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     def pre(self, hook, tool, tool_input, **env):
-        _, out, raw, err = run_hook(HOOK(hook), {"hook_event_name": "PreToolUse", "cwd": self.root, "session_id": "s",
-                                                 "tool_name": tool, "tool_input": tool_input}, self.root, env)
-        return (out or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        return decision(hook, tool, tool_input, self.root, env=env, session_id="s")
 
     def init(self):
-        code, out = self.sc("init", "--kind", "greenfield", "--host", "claude-code")
-        self.assertEqual(code, 0, out)
+        """The project as `scaffold.py init --kind greenfield --host claude-code` leaves it: built once per class and
+        copied in (init writes no absolute path)."""
+        cls = type(self)
+        if cls._set_up is None:
+            made = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-modes-setup-"))
+            cls._set_up = made
+            cls.addClassCleanup(rmtree, made)
+            code, out = scaffold(made, "init", "--kind", "greenfield", "--host", "claude-code")
+            self.assertEqual(code, 0, out)
+        shutil.copytree(cls._set_up, self.root, symlinks=True, dirs_exist_ok=True)
 
     # AC-001
     def test_mode_is_set_through_scaffold_only_to_known_values(self):
@@ -130,8 +138,7 @@ class ModesTest(ProjectTestCase):
             self.assertEqual(warned, mode == "full", raw)
 
     def test_the_session_status_line_names_the_mode_and_skips(self):
-        code, out = self.sc("init", "--kind", "greenfield", "--host", "claude-code")
-        self.assertEqual(code, 0, out)
+        self.init()
         start = {"hook_event_name": "SessionStart", "cwd": self.root, "source": "startup"}
         self.config(skip=["pr"], accept=False)
         _, _, raw, _ = run_hook(HOOK("session_status.py"), start, self.root)
@@ -252,11 +259,8 @@ class ModesTest(ProjectTestCase):
                     self.path(".claude/hookify.dangerous-rm.local.md"))
         subprocess.run(["git", "init", "-q", self.root], check=True)
         self.config(root=self.path("sub"), mode="advisory")
-        _, out, raw, _ = run_hook(HOOK("pretooluse.py"), {"hook_event_name": "PreToolUse", "cwd": self.path("sub"),
-                                                           "tool_name": "Bash",
-                                                           "tool_input": {"command": "rm -rf node_modules"}},
-                                  self.root)
-        self.assertEqual((out or {}).get("hookSpecificOutput", {}).get("permissionDecision"), "deny", raw)
+        self.assertEqual(decision("pretooluse.py", "Bash", {"command": "rm -rf node_modules"}, self.root,
+                                  cwd=self.path("sub")), "deny")
         import sdlc_scopes
         self.config(workbench=True)
         self.write("workbench.json", json.dumps({"repos": [{"name": "api", "url": "x", "role": "app", "write": True}]}))
@@ -281,12 +285,11 @@ class ModesTest(ProjectTestCase):
         shutil.copy(os.path.join(PLUGIN_ROOT, "examples", "hookify", "dangerous-rm.local.md"),
                     self.path(".claude/hookify.dangerous-rm.local.md"))
         adapter = ["python3", os.path.join(PLUGIN_ROOT, "hosts", "hook.py"), "codex", "PreToolUse"]
-        call = {"hook_event_name": "PreToolUse", "cwd": self.root, "session_id": "s", "tool_name": "Bash",
-                "tool_input": {"command": "rm -rf node_modules"}, "tool_use_id": "c"}
         for mode, expect in (("full", "deny"), ("advisory", None)):
             self.config(mode=mode)
-            _, out, raw, _ = run_hook(adapter, call, self.root, {"CLAUDE_PROJECT_DIR": ""})
-            self.assertEqual((out or {}).get("hookSpecificOutput", {}).get("permissionDecision"), expect, (mode, raw))
+            got = decision(adapter, "Bash", {"command": "rm -rf node_modules"}, self.root,
+                           env={"CLAUDE_PROJECT_DIR": ""}, session_id="s", tool_use_id="c")
+            self.assertEqual(got, expect, mode)
 
     def test_a_config_that_isnt_a_plain_file_reads_as_full(self):
         # security r1 H5: a FIFO config must not hang a hook
@@ -307,10 +310,9 @@ class ModesTest(ProjectTestCase):
         self.write("workbench.json", json.dumps({"repos": [{"name": "api", "url": "x", "role": "app", "write": True}]}))
         subprocess.run(["git", "init", "-q", self.path("api")], check=True)
         self.config(root=self.path("api"), commands={"test": "true"}, accept=False)
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.path("api"), "skip", "pr"], capture_output=True,
-                           encoding="utf-8", errors="replace")
-        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
-        self.assertIn(self.root, json.loads(p.stdout)["refused"])
+        code, report, out = scaffold(self.path("api"), "skip", "pr", json=True)
+        self.assertEqual(code, 2, out)
+        self.assertIn(self.root, report["refused"])
 
     def test_no_stray_sdlc_folder_and_no_reads_without_a_relaxation(self):
         # security r2 R2-H2, R2-H3, R2-M1: sdlc set up in a subfolder of a git repo is the gate; the git top gets no
@@ -387,11 +389,8 @@ class ModesTest(ProjectTestCase):
         sub = self.path("sub")
         subprocess.run(["git", "init", "-q", sub], check=True)
         self.config(root=sub, commands={"test": "true"}, accept=False)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
-        env["CLAUDE_PROJECT_DIR"] = self.root
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", sub, "skip", "pr"], capture_output=True,
-                           encoding="utf-8", errors="replace", env=env)
-        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        code, out = scaffold(sub, "skip", "pr", env={"CLAUDE_PROJECT_DIR": self.root})
+        self.assertEqual(code, 2, out)
         self.assertNotIn("skip", json.load(open(os.path.join(sub, ".sdlc", "config.json"), encoding="utf-8")))
 
     def test_the_anchor_record_is_never_written_through_a_fifo_or_a_link(self):
@@ -423,10 +422,8 @@ class ModesTest(ProjectTestCase):
         start = {"hook_event_name": "SessionStart", "cwd": self.root, "source": "startup"}
         _, _, raw, _ = run_hook(HOOK("session_status.py"), start, self.root, env)
         self.assertNotIn("mode advisory", raw)
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.root, "skip", "--clear"], capture_output=True,
-                           encoding="utf-8", errors="replace",
-                           env={**{k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}, **env})
-        self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+        code, out = scaffold(self.root, "skip", "--clear", env=env)
+        self.assertEqual(code, 2, out)
 
     def test_the_record_is_never_written_through_a_linked_folder(self):
         # security r4 R4-L2: a linked .sdlc/.work must not carry the record out of the repo

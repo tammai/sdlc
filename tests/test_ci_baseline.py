@@ -2,13 +2,14 @@
 .sdlc/baseline.md fail, through invariants.py --baseline-tests, as ship.py --waive-baseline does locally."""
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
-from helpers import BASH, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import BASH, ProjectTestCase, rmtree, scaffold
 
-SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 BASELINE = """# Known failures baseline
 
 ## Failing tests
@@ -21,23 +22,35 @@ PYTEST = "FAILED tests/test_x.py::{name} - assert 1 == 2\n=========== 1 failed, 
 
 
 class CiBaselineTest(ProjectTestCase):
-    def sc(self, *args):
-        code, out, raw, err = run_hook([sys.executable, SCAFFOLD, "--root", self.root, *args], "", self.root)
-        self.assertEqual(code, 0, raw + err)
-        return out
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._set_up = None  # the set-up project, built once for the class (code health CH-14)
+
+    def sc(self, *args, root=None):
+        """scaffold.py's JSON report, run as Claude Code runs it; it must succeed."""
+        code, data, out = scaffold(root or self.root, *args, env={"CLAUDECODE": "1"}, json=True)
+        self.assertEqual(code, 0, out)
+        return data
 
     def setUp(self):
         super().setUp()
-        self.sc("init", "--kind", "brownfield")
-        self.write(".sdlc/config.json", json.dumps({
-            "project": {"kind": "brownfield", "stack": ["python"]},
-            "commands": {"test": "python3 fake_tests.py", "lint": "python3 -c pass"}}))
-        self.write(".sdlc/ci/invariants.py",
-                   self.sc("preview", "templates/project/ci/invariants.py")["text"])
+        cls = type(self)
+        if cls._set_up is None:  # a brownfield project with a fake test command and the seeded CI script
+            made = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-ci-baseline-"))
+            cls._set_up = made
+            cls.addClassCleanup(rmtree, made)
+            self.sc("init", "--kind", "brownfield", root=made)
+            with open(os.path.join(made, ".sdlc", "config.json"), "w", encoding="utf-8") as f:
+                json.dump({"project": {"kind": "brownfield", "stack": ["python"]},
+                           "commands": {"test": "python3 fake_tests.py", "lint": "python3 -c pass"}}, f)
+            os.makedirs(os.path.join(made, ".sdlc", "ci"), exist_ok=True)
+            with open(os.path.join(made, ".sdlc", "ci", "invariants.py"), "w", encoding="utf-8") as f:
+                f.write(self.sc("preview", "templates/project/ci/invariants.py", root=made)["text"])
+        shutil.copytree(cls._set_up, self.root, symlinks=True, dirs_exist_ok=True)
 
     def config_json(self):
-        with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
-            return json.load(f)
+        return self.read_json(".sdlc/config.json")
 
     def run_check(self, log, *flags):
         """The seeded CI script's --baseline-tests check on the log file `log` (with any flags, --json)."""
