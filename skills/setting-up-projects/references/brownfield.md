@@ -48,3 +48,7 @@ For each of `CLAUDE.md` (over ~60 lines), `AGENTS.md`, `.cursor/rules/`, `.curso
 Existing CI already runs build/lint/test → leave it; point out any step whose command differs from `.sdlc/config.json`, since local and CI shouldn't drift. No CI, or CI that doesn't verify → offer the generated workflow as in `greenfield.md` → `ci` (hard stop: it's a new required check for everyone). Either way, offer the invariants check from `greenfield.md` → `ci`: it checks the sdlc files themselves, which no existing CI does (same hard stop).
 
 Then continue with the common steps in `SKILL.md`. In `lint`, new warnings from the sdlc lint snippet go into the baseline counts rather than being fixed during setup.
+
+## `code-health` – offer a first run (after `finalize`, optional)
+
+Not a setup step: nothing records it and setup is complete without it. In the report, after the next step, offer a first `/sdlc:code-health` run in one line: setup's `audit` recorded what the codebase knows; code-health looks for what it wastes (duplicated logic, slow data access, redundant tests, CI waste, dead code, leftover rules, stale knowledge), and its first report is the baseline later runs mark findings new, still open or gone against. Ask with the question tool (`Run it now (Recommended)`, `Later`). Only on the user's yes, run `/sdlc:code-health`, which shows its cost and waits for a go of its own; never run it unasked.

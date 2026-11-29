@@ -9,6 +9,13 @@
 - [ ] The trust anchor watches only `.sdlc/baseline.md`: a failing test added to a baseline config's `baseline` moved elsewhere gets no notice. Ship waives only what that file listed at `Base:`, but CI's growth check (`invariants.py check_baseline`) and its waiver read the file as it is now. Code review r1 of 2026-11-26-s-ship-baseline-config-path (2026-11-26)
 - [ ] CI's growth check (`invariants.py check_baseline`) reads any `git show <base>:<path>` failure as "no baseline at the base yet" and passes: a base missing from a shallow clone, or a git error (dubious ownership), skips it. Security review r2 L3 of 2026-11-26-s-ci-baseline-path, pre-existing (2026-11-27)
 
+- [ ] `/sdlc:code-health` leftovers (reviews of 2026-11-29-l-health-check, low):
+  - A stale-reference lead reveals whether a folder outside the repo exists (`x/..`).
+  - A shorter block shared with a third place can miss that place.
+  - Two runs on one day can pick the same report name.
+  - The `links` list (up to 10,000) goes whole into every agent's prompt.
+  - The duplicate index can reach about 1.3 GB at its 2,000,000-line budget. (2026-11-29)
+
 ## Done
 - [x] Baseline path leftovers: CI reads config's `baseline` by Ship's rules, and both refuse a path out of the repo or a link (2026-11-26-s-ci-baseline-path)
 - [x] Verify names every `Base:` it can't use in one run; the root's drift still waits until they're fixed (2026-11-26-s-verify-every-base)

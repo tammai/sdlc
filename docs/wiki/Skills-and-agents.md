@@ -17,6 +17,7 @@
 | Agent | Used for |
 |---|---|
 | `code-explorer` | Brownfield setup's audit: trace existing code |
+| `code-health-auditor` | `/sdlc:code-health`: one lane of the codebase (code, tests, CI or knowledge), one agent per chunk, read-only; findings with `path:line`, cost, action, effort and confidence |
 | `code-reviewer` | Review: the code review (one full depth) with the shared reviewer brief; the security review with the security-only brief |
 | `ui-reviewer` | Review, when the diff touches UI files: design-system conformance, AI-slop styling, states, accessibility; screenshots on request |
 | `qa-tester` | On request: runs the feature as a user would, without reading the code |
