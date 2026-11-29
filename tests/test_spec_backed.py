@@ -35,9 +35,6 @@ class SpecBackedTest(ProjectTestCase):
 
     # --- fixtures ---------------------------------------------------------------------------------------------
 
-    def git(self, *args):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True)
-
     def spec_text(self, lines):
         """The story file and the lock rspec writes from it (C3, contracts 1.1.0 lock paths)."""
         self.write("docs/specs/app/features/F-APP-01.md", "# F-APP-01 Sign in\n\n## Acceptance criteria\n\n" +

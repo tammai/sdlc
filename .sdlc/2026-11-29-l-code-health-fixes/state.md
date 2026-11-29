@@ -10,8 +10,8 @@ Started: 2026-11-29
 Base: 4527858
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 68aa9de tree 266be34d50126632ec36cf1736c662c40197152c
-Slice: B7   Slice base: 68aa9de   Slice gates: none
+Verified: c45e112 tree 38e6762b36b0cda67efd63da49f5be6d9222737e
+Slice: B8   Slice base: c45e112   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -61,6 +61,7 @@ parts in this session, back to back (autopilot here at the user's request)
 - `tests/test_code_health_fixes_b5.py` sha256:8697a413b72872d87ca62225120d662da52ccf1112d3c37c6efca6100ef353b7
 - `tests/test_code_health_fixes_b6.py` sha256:a95ff7070351fafaea5fdecaac5381c2206ab77d25da022d4ec5d0e73990041a
 - `tests/test_code_health_fixes_b7.py` sha256:6374ebdfef5e349f422dc0ce29a383ea3ea9ff46c092d6774e8b18dad8f3d264
+- `tests/test_code_health_fixes_b8.py` sha256:5997b06271d5ff91b64e95a0e08cafa18071eb044f1261e4efffe5bd06181cdc
 
 ## Gate log
 - 2026-11-29 autopilot: in this session, at the user's request (solve all 28 findings, carry on between parts)
@@ -84,6 +85,10 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 repo_config word_end emit What: sdlc_scopes.repo_config (with _committed_config, _anchor_entry, _repos_list), role_guard.word_end, the seeded invariants.py's emit (and app_repos read once per folder). Why: CH-14, CH-20, CH-21 (B6). Effect: verify.py refuses a config that isn't a JSON object (not run:) instead of crashing; the seeded CI script changes, so /sdlc:upgrade brings it.
 - 2026-11-29 test-change tests/test_code_health_fixes_b7.py What: AC-020 counts lexes per command and dialect (each at most once) instead of one in all. Why: a here-doc body is a second command, lexed once in its own right.
 - 2026-11-29 hosts/hook.py hooks/role_guard.py What: run_scripts runs an event's scripts in threads (each with the old per-script and overall deadlines) and merges in script order; role_guard caches lex per (command, dialect), 64 entries, handing each caller fresh lists. Why: CH-16, CH-17 (B7). Effect: an event takes its slowest script's time; a workbench command is lexed once per dialect.
+- 2026-11-29 test-change tests/test_code_health_fixes_b8.py What: AC-023 names the six server-free tests by their real names, matches test_recorded_tests_are_read_only( exactly (a kept test shares the prefix), and counts the CI check's runner by its invariants.py call (another line asserts the generated workflow's text). Why: the first checks named the wrong tests or counted the wrong lines.
+- 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: the three empty-band tests are one generated test per case, and the engine fallback is withEngineFallback(on), used eight times. Why: CH-26 (B8).
+- 2026-11-29 tests/helpers.py tests (B8) What: helpers gains git, git_out, scaffold, write_config (records the approval policy too, which modes' copy left out), ask_user_question and ProjectTestCase.git/write_config; 14 files lose their own git helpers; approval, modes and guards use write_config; approval, guarded_changes and guarded_hardening use ask_user_question; merged or removed with each unique assertion kept: the six repeated deny cases, a test that was a subset of another, Ship's three control-character tests, the read-only recorded-tests test, the forged-answer repeats (test_user_answer keeps the rule), spec_backed_mode's re-red tail (test_test_lock's re_red_at_base), objects' two link tests, CiToolchains on ProjectTestCase, test_code_health_plan/_review folded into test_code_health; doctor builds its set-up repo once per class; six workbench tests moved off the fake API server. Why: CH-22 to CH-26. Effect: 1045 tests, no assertion dropped. Not done, by judgment: the .git/.claude/.sdlc spelling loops (each list holds spellings the other lacks), workbench's pre and pre_hook (they set a different project folder), the round-trip and detached-repo workbench tests rated medium (each still checks something the other doesn't), the vendored contract subclass (upstream).
+- 2026-11-29 tests/test_ci_baseline.py tests/test_code_health.py tests/test_code_health_plan.py tests/test_code_health_review.py tests/test_contract_check.py tests/test_definition_of_done.py tests/test_diff_stats.py tests/test_guarded_changes.py tests/test_guarded_hardening.py tests/test_guards.py tests/test_invariants.py tests/test_objects_review.py tests/test_prune.py tests/test_recorded_tests.py tests/test_review_rounds.py tests/test_scaffold.py tests/test_sdlc_review_gate.py tests/test_setup_skill_shell.py tests/test_ship.py tests/test_spec_backed.py tests/test_spec_backed_mode.py tests/test_stack_blueprints.py tests/test_test_lock.py tests/test_trust_anchor.py tests/test_verify.py tests/test_worktree_root.py  What: the test files B8 touched (shared helpers in, their own copies out; repeated tests merged). Why: CH-22 to CH-26 (B8; detail in the tests/helpers.py line above). Effect: no assertion dropped; the suite passes (1045).
 
 ## Open questions
 -

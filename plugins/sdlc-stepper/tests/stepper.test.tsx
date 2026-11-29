@@ -84,6 +84,14 @@ function repo(on: On, files: Record<string, string>, mtimes: Record<string, numb
       : { result: {} })
 }
 
+// What the engine draws when the plugin draws nothing: a band that stays empty leaves this text alone
+function withEngineFallback(on: On) {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+}
+
 test('the band names the phase, the part and the step, on every surface that has it', async ($, on) => {
   repo(on, {
     '.sdlc/config.json': '{}',
@@ -199,10 +207,7 @@ test("a feature still being defined shows from the agent's own lines, then hands
     '.sdlc/state/f.md': STATE.replace('Status: active', 'Status: done'),  // an earlier feature, finished
   }
   repo(on, files)
-  on('ui.render', ($, e) => {  // what the engine draws when the plugin draws nothing
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
+  withEngineFallback(on)
   let said = ''
   on('turn.step', async function* (_, e) {
     return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
@@ -304,10 +309,7 @@ test('merging the PR marks the shipped feature done, and the next prompt clears 
     return { turnId: e.turnId, index: e.index, answer: said, toolUses: [], stopReason: 'end_turn', usage: null }
   })
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('ui.render', ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
+  withEngineFallback(on)
   const look = async () => {
     const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
     const out = { marks: await marks(ui), words: (await ui.find({ type: 'Text', text: /^(Ship|engine)/ }))?.text }
@@ -334,10 +336,7 @@ test('a merge that failed leaves the feature at Ship', async ($, on) => {
     '.sdlc/state/f.md': STATE.replace('Stage 2 – Build', 'Stage 3 – Review'),
   }
   repo(on, files, {}, /gh pr merge/)
-  on('ui.render', ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
+  withEngineFallback(on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   files['.sdlc/state/f.md'] = SHIPPED
   await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
@@ -363,22 +362,6 @@ test('the desktop stepper shows every stage done once the PR is merged', async (
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const svg = (await ui.find({ type: 'Svg' })) as any
   expect(svg?.props?.alt ?? svg?.alt).toBe('Define: done, Build: done, Review: done, Ship: done')
-  await ui.unmount()
-})
-
-test('a feature shipped before this session is not shown', async ($, on) => {
-  repo(on, {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': SHIPPED,
-  })
-  on('ui.render', ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
-  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  await $.tool.call({ tool: 'Bash', command: 'ls' })
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
   await ui.unmount()
 })
 
@@ -459,10 +442,7 @@ test('after /clear the shipped feature is not carried into the new conversation'
   }
   repo(on, files)
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
-  on('ui.render', ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
+  withEngineFallback(on)
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   files['.sdlc/state/f.md'] = SHIPPED
   await $.tool.call({ tool: 'Bash', command: 'python3 "/p/scripts/ship.py" f' })
@@ -480,10 +460,7 @@ test('starting sdlc shows the stepper at once, and a start that goes another way
     '.sdlc/state/f.md': STATE.replace('Status: active', 'Status: done'),  // an earlier feature, finished
   }
   repo(on, files)
-  on('ui.render', ($, e) => {  // what the engine draws when the plugin draws nothing
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
+  withEngineFallback(on)
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('turn.complete', () => ({ text: '' }))
   let said = ''
@@ -534,21 +511,6 @@ test('starting sdlc shows the stepper at once, and a start that goes another way
   await ui.unmount()
 })
 
-test('outside an sdlc repo, or with no active feature, the band stays empty', async ($, on) => {
-  repo(on, {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/old.md': STATE.replace('Status: active', 'Status: done'),
-  })
-  on('ui.render', ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
-  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
-  await ui.unmount()
-})
-
 // The phase name on the Current: line wins; without it the number is read by the file's Process: marker
 for (const [process, stage, phase] of [['3', 'Stage 3', 'Review'], ['3', 'Stage 4', 'Ship'], ['2', 'Stage 5', 'Review'], ['2', 'Stage 4', 'Build']] as const) {
   test(`a Process: ${process} state file at "${stage}" with no name shows ${phase}`, async ($, on) => {
@@ -564,20 +526,22 @@ for (const [process, stage, phase] of [['3', 'Stage 3', 'Review'], ['3', 'Stage 
   })
 }
 
-test('an unmarked state file is not shown', async ($, on) => {
-  repo(on, {
-    '.sdlc/config.json': '{}',
-    '.sdlc/state/f.md': STATE.replace('Process: 3\n', ''),
+// A feature shipped before this session, one finished, and a state file with no Process: marker: nothing to show
+for (const [what, state] of [
+  ['a feature shipped before this session', SHIPPED],
+  ['a finished feature', STATE.replace('Status: active', 'Status: done')],
+  ['an unmarked state file', STATE.replace('Process: 3\n', '')],
+] as const) {
+  test(`the band stays empty for ${what}`, async ($, on) => {
+    repo(on, { '.sdlc/config.json': '{}', '.sdlc/state/f.md': state })
+    withEngineFallback(on)
+    await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+    await $.tool.call({ tool: 'Bash', command: 'ls' })
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
+    await ui.unmount()
   })
-  on('ui.render', ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>engine</Text>
-  })
-  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('engine')
-  await ui.unmount()
-})
+}
 
 test('a step seen in an earlier phase is not shown in the next one', async ($, on) => {
   const files: Record<string, string> = {

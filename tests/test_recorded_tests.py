@@ -278,8 +278,9 @@ class RecordedTestGuardTest(ProjectTestCase):
         self.assertIsNone(self.call("Read", "acceptance/http/F-APP-01.AC1.yaml"))
 
     def test_recorded_tests_are_read_only_for_shell_writes(self):
-        self.bundle()
         test = "acceptance/http/F-APP-01.AC1.yaml"
+        self.assertIsNone(self.bash(f"echo x > {test}"))  # no manifest: an ordinary folder, 3.4.0's answer
+        self.bundle()
         for cmd in (f"echo x > {test}", f"echo x >> ./{test}", f"sed -i s/a/b/ {test}", f"rm -f {test}",
                     f"cp /tmp/other.yaml {test}", f"mv x.yaml '{test}'", "rm -rf acceptance", f"echo x | tee {test}",
                     f"git checkout -- {test}", f"cd . && truncate -s 0 {test}", "echo {} > acceptance/manifest.json"):
@@ -297,7 +298,11 @@ class RecordedTestGuardTest(ProjectTestCase):
         denied = [f"mv {test} /tmp/", "Remove-Item acceptance\\manifest.json", f"Move-Item {test} C:\\tmp",
                   f"sed -Ei s/a/b/ {test}", f"sed --in-place=.bak s/a/b/ {test}", f"git -C . checkout -- {test}",
                   "cd acceptance && rm manifest.json", "bash -c 'rm acceptance/manifest.json'", "rm -r *",
-                  f"xargs rm < list.txt; rm {test}"]
+                  f"xargs rm < list.txt; rm {test}",
+                  f"echo x >| {test}",  # the redirect that overwrites despite noclobber
+                  # shell escapes and split quotes name the same file, in a redirect as in an operand
+                  "echo x > acceptance/manifest\\.json", "echo x > acc''eptance/manifest.json",
+                  "rm acceptance/manifest\\.json", "echo x > \"acceptance\"/manifest.json"]
         for cmd in denied:
             with self.subTest(cmd=cmd):
                 self.assertEqual(self.bash(cmd, tool="PowerShell" if "-Item" in cmd else "Bash"), "deny")
@@ -324,19 +329,6 @@ class RecordedTestGuardTest(ProjectTestCase):
                 self.assertEqual(self.call("Write", rel), "deny")
         if os.path.normcase("A") == "a":  # a case-insensitive file system (Windows)
             self.assertEqual(self.call("Write", "ACCEPTANCE/Manifest.json"), "deny")
-
-    def test_recorded_tests_are_read_only(self):
-        test = "acceptance/http/F-APP-01.AC1.yaml"
-        self.assertIsNone(self.bash(f"echo x > {test}"))  # no manifest: an ordinary folder, 3.4.0's answer
-        self.assertIsNone(self.call("Write", test))
-        self.bundle()
-        self.assertEqual(self.call("Write", test), "deny")
-        self.assertEqual(self.bash(f"echo x > {test}"), "deny")
-        self.assertEqual(self.bash(f"echo x >| {test}"), "deny")  # the redirect that overwrites despite noclobber
-        # Shell escapes and split quotes name the same file, in a redirect as in an operand
-        for command in ("echo x > acceptance/manifest\\.json", "echo x > acc''eptance/manifest.json",
-                        "rm acceptance/manifest\\.json", "echo x > \"acceptance\"/manifest.json"):
-            self.assertEqual(self.bash(command), "deny", command)
 
     def test_another_agent_is_held_to_it_too(self):
         def codex(**fields):

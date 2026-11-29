@@ -22,10 +22,6 @@ class ContractCheckTest(ProjectTestCase):
         self.write("_bin/oasdiff", FAKE_OASDIFF)
         os.chmod(self.path("_bin/oasdiff"), 0o755)
 
-    def git(self, *args):
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.root, check=True,
-                       capture_output=True)
-
     def commit(self, msg):
         self.git("add", "-A", "packages")
         self.git("commit", "-q", "-m", msg)

@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, ask_user_question
 
 sys.path.insert(0, HOOKS)
 STATE_PY = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
@@ -17,26 +17,7 @@ UTF8 = {"PYTHONUTF8": "1"}
 
 
 class ApprovalBase(ProjectTestCase):
-    def config(self, accept=True, **values):
-        """Write config keys; with accept, record the user's acceptance as the trust anchor does on their reply."""
-        import sdlc_scopes
-        path = self.path(".sdlc/config.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
-        except OSError:
-            data = {}
-        data.update(values)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        if accept:
-            mode, skip = sdlc_scopes.configured(self.root)
-            anchor = self.path(".sdlc/.work/trust-anchor.json")
-            os.makedirs(os.path.dirname(anchor), exist_ok=True)
-            with open(anchor, "w", encoding="utf-8") as f:
-                json.dump({"_config": {"mode": mode, "skip": skip, "notices": [],
-                                       "approval": sdlc_scopes.approval_configured(self.root)}}, f)
+    config = ProjectTestCase.write_config  # helpers.write_config: write, and record the user's acceptance
 
     def run_py(self, script, *args):
         p = subprocess.run([sys.executable, script, "--root", self.root, *args], capture_output=True,
@@ -57,16 +38,8 @@ class ApprovalBase(ProjectTestCase):
             return f.read()
 
     def answer(self, label, header="Approve plan", use_id="toolu_1", feature="login"):
-        q = {"question": f"Approve the plan for {feature}?", "header": header,
-             "options": [{"label": "Approve"}, {"label": "Change something"}]}
-        run_hook(HOOK("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": self.root,
-                                          "tool_name": "AskUserQuestion", "tool_use_id": use_id,
-                                          "tool_input": {"questions": [q]}}, self.root, UTF8)
-        given = {q["question"]: label}
-        run_hook(HOOK("plan_approval.py"), {"hook_event_name": "PostToolUse", "cwd": self.root,
-                                            "tool_name": "AskUserQuestion", "tool_use_id": use_id,
-                                            "tool_input": {"questions": [q], "answers": given},
-                                            "tool_response": {"questions": [q], "answers": given}}, self.root, UTF8)
+        ask_user_question(self.root, "plan_approval.py", [(f"Approve the plan for {feature}?", label)], header,
+                          ["Approve", "Change something"], use_id)
 
     def prompt(self, text):
         run_hook(HOOK("plan_approval.py"), {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": text},
@@ -185,15 +158,16 @@ class HardeningHelpers:
     """Helpers for the 2026-11-25-m-approval-hardening tests."""
 
     def ask(self, cwd, label, use_id, feature="login", question=None):
-        q = {"question": question or f"Approve the plan for {feature}?", "header": "Approve plan",
-             "options": [{"label": "Approve"}, {"label": "Change something"}]}
-        run_hook(HOOK("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": cwd, "tool_name": "AskUserQuestion",
-                                          "tool_use_id": use_id, "tool_input": {"questions": [q]}}, cwd, UTF8)
-        given = {q["question"]: label}
-        run_hook(HOOK("plan_approval.py"), {"hook_event_name": "PostToolUse", "cwd": cwd,
-                                            "tool_name": "AskUserQuestion", "tool_use_id": use_id,
-                                            "tool_input": {"questions": [q], "answers": given},
-                                            "tool_response": {"questions": [q], "answers": given}}, cwd, UTF8)
+        ask_user_question(cwd, "plan_approval.py", [(question or f"Approve the plan for {feature}?", label)],
+                          "Approve plan", ["Approve", "Change something"], use_id)
+
+    def report(self, root, project, *args):
+        """scaffold.py approval's JSON report for `root`, from a session whose project is `project`."""
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": project, **UTF8}
+        p = subprocess.run([sys.executable, SCAFFOLD, "--root", root, "approval", *args], capture_output=True,
+                           encoding="utf-8", errors="replace", env=env)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        return json.loads(p.stdout)
 
     def hand_edit_track(self, track, name="login", root=None):
         import sdlc_layout
@@ -222,12 +196,7 @@ class ApprovalHardeningTest(HardeningHelpers, ApprovalBase):
     def test_a_hand_edited_track_still_needs_approval(self):
         self.config(approval="ml")
         self.new(track="M")
-        import sdlc_layout
-        path = os.path.join(self.root, sdlc_layout.paths(self.root, "login")["state"])
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(re.sub(r"^Track:.*$", "Track: S", text, count=1, flags=re.M))
+        HardeningHelpers.hand_edit_track(self, "S")
         code, out = self.advance()
         self.assertNotEqual(code, 0, out)
         self.assertIn("Approve plan", out)
@@ -259,11 +228,7 @@ class ApprovalHardeningTest(HardeningHelpers, ApprovalBase):
         self.config(approval="ml")
         os.makedirs(self.path("nested/.git"))
         self.write("nested/.sdlc/config.json", "{}")
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": self.root, **UTF8}
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.path("nested"), "approval"], capture_output=True,
-                           encoding="utf-8", errors="replace", env=env)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertEqual(json.loads(p.stdout)["effective"], "ml", p.stdout)
+        self.assertEqual(HardeningHelpers.report(self, self.path("nested"), self.root)["effective"], "ml")
 
 
 class ApprovalHardeningReviewTest(HardeningHelpers, ApprovalBase):
@@ -411,11 +376,7 @@ class ApprovalHardeningRound5Test(HardeningHelpers, ApprovalBase):
     def test_the_report_reads_what_the_scripts_read(self):
         os.makedirs(self.path("x/.git"))
         self.write("x/.sdlc/config.json", json.dumps({"approval": "ml"}))
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": self.root, **UTF8}
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.path("x"), "approval"], capture_output=True,
-                           encoding="utf-8", errors="replace", env=env)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertEqual(json.loads(p.stdout)["effective"], "ml", p.stdout)
+        self.assertEqual(HardeningHelpers.report(self, self.path("x"), self.root)["effective"], "ml")
 
     # R5-3: a same-size `set Track` (a new reason) keeps the approval
     def test_a_same_size_set_keeps_the_approval(self):
@@ -475,11 +436,7 @@ class ApprovalHardeningRound6Test(HardeningHelpers, ApprovalBase):
         self.write("a/.sdlc/config.json", "{}")
         os.makedirs(self.path("b/.git"))
         self.write("b/.sdlc/config.json", "{}")
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": self.path("a"), **UTF8}
-        p = subprocess.run([sys.executable, SCAFFOLD, "--root", self.path("b"), "approval", "ml"], capture_output=True,
-                           encoding="utf-8", errors="replace", env=env)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertEqual(json.loads(p.stdout)["approval"], "ml", p.stdout)
+        self.assertEqual(HardeningHelpers.report(self, self.path("b"), self.path("a"), "ml")["approval"], "ml")
 
     # R6-5: any approval is spent on leaving Define, so back at Define the plan needs approving again
     def test_an_approval_kept_by_a_downsize_is_spent_on_leaving_define(self):

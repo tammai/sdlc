@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, rmtree
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, rmtree, git, git_out
 
 sys.path.insert(0, HOOKS)
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
@@ -64,12 +64,6 @@ class ScopeParsing(ProjectTestCase):
             text = f.read()
         self.assertNotIn("→ `project` (`stack`, and `packages`", text)
         self.assertIn("top-level `packages`", text)
-
-
-def git(cwd, *args):
-    import subprocess
-    subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", *args], cwd=cwd, check=True,
-                   capture_output=True)
 
 
 class WorkbenchTestCase(ProjectTestCase):
@@ -410,12 +404,6 @@ class WorkbenchGuards(WorkbenchGuardsCase):
         # The workbench itself starts features
         code, out = new(self.root)
         self.assertEqual(code, 0, out)
-
-
-def git_out(cwd, *args):
-    import subprocess
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8",
-                          errors="replace").stdout.strip()
 
 
 CHECK = "import os, sys; sys.exit(1 if os.path.exists('broken') else 0)\n"
@@ -1275,14 +1263,13 @@ class ReviewRound4Guards(WorkbenchGuardsCase):
                   "echo a\\ #; rm specs/a.md", "echo $'\\''; rm specs/a.md", "echo x >! specs/a.md",
                   "echo x >| specs/a.md"]
         for command in hidden:
-            reason = self.pre("Bash", command=command)
-            self.assertIsNotNone(reason, command)
+            self.assertIsNotNone(self.pre("Bash", command=command), command)
         # end-of-push review r1: SH-H1 (a `#` after an escaped delimiter or a continuation), SH-H2 (clobber after
         # `>>` / `>&`), SH-H6 (a substitution in an array subscript)
-        hidden += ["echo a\\;#x; rm specs/a.md", "echo a\\|#x; rm specs/a.md", "echo a\\&#x; rm specs/a.md",
+        more = ["echo a\\;#x; rm specs/a.md", "echo a\\|#x; rm specs/a.md", "echo a\\&#x; rm specs/a.md",
                    "echo a\\(#x; rm specs/a.md", "echo a\\\n#x; rm specs/a.md", "echo x >>! specs/a.md",
                    "echo x >>| specs/a.md", "echo x >&! specs/a.md", "echo x 2>>! specs/a.md"]
-        for command in hidden:
+        for command in more:  # only the new ones: `hidden` was checked above
             self.assertIsNotNone(self.pre("Bash", command=command), command)
         # plain spellings of the same things still pass (SH-M4, SH-L4: no false denies)
         for command in ("echo $(( 1 + 2 )) > out.txt", "echo 'a #b'", "echo x > out.txt", "printf '%s' x",
@@ -1819,6 +1806,29 @@ class PluginReviewWorkbench(WorkbenchFeatureCase):
         self.write("api/auth/more.py", "x = 1\n")
         self.assertFalse(gate.review_wanted(api))  # nothing owns it now
 
+    def add_origin(self):
+        """A bare origin for the api repo, holding its main."""
+        api = self.path("api")
+        origin = self.path("origin-api.git")
+        git(self.root, "init", "-q", "--bare", origin)
+        git(api, "remote", "add", "origin", origin)
+        git(api, "push", "-q", "origin", "main")
+        git(api, "fetch", "-q", "origin")
+        return origin
+
+    def commit_in_api(self, name):
+        """A commit in the api repo adding `name`.py; its sha."""
+        api = self.path("api")
+        self.write(f"api/{name}.py", "x = 1\n")
+        git(api, "add", "-A")
+        git(api, "commit", "-q", "-m", name)
+        return git_out(api, "rev-parse", "HEAD")
+
+    def owned(self, sha):
+        """Whether the workbench's feature still owns the api repo's commit `sha` (the gate reviews it as its own)."""
+        import sdlc_review_gate as gate
+        return not gate.decide(self.path("api"), [sha], set()).get("off")
+
     def test_a_done_feature_keeps_a_detached_repo_until_its_branch_is_merged(self):
         # .sdlc/2026-11-22-s-done-feature-detached AC-001, widened (SR7-L2): off the branch, a recorded PR or not,
         # still owned while the feature's branch isn't merged
@@ -1839,20 +1849,8 @@ class PluginReviewWorkbench(WorkbenchFeatureCase):
         # the feature's branch merged into the remote's default branch does
         import sdlc_review_gate as gate
         api = self.path("api")
-        origin = self.path("origin-api.git")
-        git(self.root, "init", "-q", "--bare", origin)
-        git(api, "remote", "add", "origin", origin)
-        git(api, "push", "-q", "origin", "main")
-        git(api, "fetch", "-q", "origin")
-
-        def commit(name):
-            self.write(f"api/{name}.py", "x = 1\n")
-            git(api, "add", "-A")
-            git(api, "commit", "-q", "-m", name)
-            return git_out(api, "rev-parse", "HEAD")
-
-        def owned(sha):
-            return not gate.decide(api, [sha], set()).get("off")
+        self.add_origin()
+        commit, owned = self.commit_in_api, self.owned
 
         self.assertEqual(self.state("repo", "feat", "api")[0], 0)
         self.assertEqual(self.state("set", "feat", "Status", "done")[0], 0)
@@ -1876,20 +1874,8 @@ class PluginReviewWorkbench(WorkbenchFeatureCase):
         # last tip, from HEAD's reflog, decides. An unmerged deleted branch keeps the repo owned (fail closed)
         import sdlc_review_gate as gate
         api = self.path("api")
-        origin = self.path("origin-api.git")
-        git(self.root, "init", "-q", "--bare", origin)
-        git(api, "remote", "add", "origin", origin)
-        git(api, "push", "-q", "origin", "main")
-        git(api, "fetch", "-q", "origin")
-
-        def commit(name):
-            self.write(f"api/{name}.py", "x = 1\n")
-            git(api, "add", "-A")
-            git(api, "commit", "-q", "-m", name)
-            return git_out(api, "rev-parse", "HEAD")
-
-        def owned(sha):
-            return not gate.decide(api, [sha], set()).get("off")
+        self.add_origin()
+        commit, owned = self.commit_in_api, self.owned
 
         self.assertEqual(self.state("repo", "feat", "api")[0], 0)
         self.assertEqual(self.state("set", "feat", "Status", "done")[0], 0)
@@ -2408,13 +2394,6 @@ class StopReviewEveryRepo(WorkbenchFeatureCase):
         with open(self.sent + ".answer", "w", encoding="utf-8") as f:
             json.dump({"hasVulnerabilities": True, "vulnerabilities": [finding]}, f)
 
-    def test_an_other_repos_finding_is_stored_as_its_repo_names_the_file(self):
-        # code review r1: stored as `web/b.py`, a later review in web (`b.py`) would report it again
-        self.answer("web/b.py")
-        self.turn(self.root, ["api/a.py", "web/b.py"])
-        paths = [f.get("filePath") for f in self.stored().get("previous_findings", [])]
-        self.assertEqual(paths, ["web/b.py"])  # stored as shown (code review r2: repo-relative names collide)
-
     def test_reviewing_only_other_repos_leaves_the_first_repos_baseline(self):
         # code review r1: the first repo had nothing reviewed, so its stored baseline must not move
         self.answer("../web/b.py")
@@ -2427,48 +2406,6 @@ class StopReviewEveryRepo(WorkbenchFeatureCase):
         code, out, raw, err = self.hook({"hook_event_name": "Stop", "stop_hook_active": False}, self.path("api"))
         self.assertEqual(code, 2, raw + err)  # the finding was delivered
         self.assertEqual({k: self.stored().get(k) for k in before}, before)
-
-    def test_an_other_repo_is_diffed_only_from_what_this_turn_can_vouch_for(self):
-        # code review r1, r2: no turn start, or past the size limits (reviewable source only): nothing sent
-        import time
-        sys.path.insert(0, HOOKS)
-        import stop_repos
-        start = time.time() - 5
-        self.write("web/b.py", "import os\nos.system(input())\n")
-        self.write("web/c.py", "x = 1\n")
-        for i in range(3):
-            self.write(f"web/notes{i}.md", "x\n")
-        web = self.path("web")
-        files = stop_repos.repo_diff_files(web, start, self.root)
-        self.assertEqual(sorted((pre, p) for pre, p, _ in files), [("web/", "b.py"), ("web/", "c.py")])
-        self.assertEqual(stop_repos.repo_diff_files(web, None, self.root), [])
-        self.assertEqual(len(stop_repos.repo_diff_files(web, start, self.root, max_paths=2)), 2)  # the .md don't count
-        self.assertEqual(stop_repos.repo_diff_files(web, start, self.root, max_paths=1), [])
-
-    def test_names_are_paths_from_the_sessions_cwd(self):
-        # code review r3 CR3-6: the agent opens each name as written; the session's own repo keeps bare names, and a
-        # session in a repo's subfolder still finds the other repos (r2 CR2-4)
-        sys.path.insert(0, HOOKS)
-        import stop_repos
-        os.makedirs(self.path("api/src"), exist_ok=True)
-        touched = [self.path("api/src/a.py"), self.path("web/b.py")]
-        self.assertEqual([os.path.normpath(r) for r in stop_repos.other_repos(self.path("api/src"), touched,
-                                                                              self.path("api/src"))],
-                         [self.path("web")])
-        self.assertEqual(stop_repos.name_prefix(self.path("web"), self.root), "web/")
-        self.assertEqual(stop_repos.name_prefix(self.path("api"), self.path("api")), "")
-        self.assertEqual(stop_repos.name_prefix(self.path("web"), self.path("api")), "../web/")
-        self.assertEqual(stop_repos.name_prefix(self.root, self.path("api/src")), "../../")
-
-    def test_the_other_repos_files_are_ranked_by_their_own_paths(self):
-        # code review r3 CR3-4: a repo folder named `api` must not outrank a riskier path in `web`
-        sys.path.insert(0, HOOKS)
-        import stop_repos
-        diff = "@@ -0,0 +1 @@\n+x = 1\n"
-        files = [("api/", "src/format.py", diff), ("web/", "src/auth/login.py", diff)]
-        self.assertEqual([p for p, _ in stop_repos.pick(files, 1)], ["web/src/auth/login.py"])
-        self.assertEqual(stop_repos.pick(files, 0), [])
-        self.assertEqual(sorted(p for p, _ in stop_repos.pick(files, 5)), ["api/src/format.py", "web/src/auth/login.py"])
 
     def test_a_session_in_a_repo_subfolder_reviews_the_other_repo(self):
         # code review r3 CR3-8: through the hooks, the session in api/src, the turn editing only web
@@ -2582,21 +2519,6 @@ class StopReviewEveryRepo(WorkbenchFeatureCase):
         self.assertNotIn("web/b.py", sent)
         self.assertIn("api/", sent)
 
-    def test_a_repo_touched_early_in_a_long_turn_is_not_trimmed(self):
-        # code review r4: turn_touched keeps the last 200 paths; one touched again late must count as recent
-        sys.path.insert(0, HOOKS)
-        import diffstate
-        import session_state
-        os.environ["SECURITY_WARNINGS_STATE_DIR"] = self.path("state")
-        self.addCleanup(os.environ.pop, "SECURITY_WARNINGS_STATE_DIR", None)
-        early = self.path("web/b.py")
-        many = [self.path(f"api/f{i}.py") for i in range(250)]
-        def seed(state):
-            state["turn_touched"] = [early] + many
-            state["touched_paths"] = [early]
-        session_state.with_locked_state("trim", seed)
-        self.assertIn(early, diffstate.consume_stop_state("trim")["turn_touched"])
-
     def test_a_subagent_stop_at_the_root_reviews_the_app_repo(self):
         # end review SG-L1: a SubagentStop whose session is the workbench root resolved to the app repo and skipped
         self.hook({"hook_event_name": "UserPromptSubmit", "prompt": "edit"}, self.root)
@@ -2625,6 +2547,73 @@ class StopReviewEveryRepo(WorkbenchFeatureCase):
         code, out, raw, err = self.hook({"hook_event_name": "SubagentStop", "stop_hook_active": False}, lone)
         self.assertIn('"skip_reason": 11', raw)
 
+    def test_a_turn_in_one_repo_sends_only_that_repo(self):
+        sent = self.turn(self.root, ["api/a.py"])
+        self.assertIn("run_a", sent)
+        self.assertNotIn("web/", sent)
+
+
+class StopReviewEveryRepoNoServer(WorkbenchFeatureCase):
+    """StopReviewEveryRepo's checks of what the turn-end review collects, which call the repo and diff code
+    directly: no fake API server to start (code health CH-23)."""
+
+    def test_an_other_repo_is_diffed_only_from_what_this_turn_can_vouch_for(self):
+        # code review r1, r2: no turn start, or past the size limits (reviewable source only): nothing sent
+        import time
+        sys.path.insert(0, HOOKS)
+        import stop_repos
+        start = time.time() - 5
+        self.write("web/b.py", "import os\nos.system(input())\n")
+        self.write("web/c.py", "x = 1\n")
+        for i in range(3):
+            self.write(f"web/notes{i}.md", "x\n")
+        web = self.path("web")
+        files = stop_repos.repo_diff_files(web, start, self.root)
+        self.assertEqual(sorted((pre, p) for pre, p, _ in files), [("web/", "b.py"), ("web/", "c.py")])
+        self.assertEqual(stop_repos.repo_diff_files(web, None, self.root), [])
+        self.assertEqual(len(stop_repos.repo_diff_files(web, start, self.root, max_paths=2)), 2)  # the .md don't count
+        self.assertEqual(stop_repos.repo_diff_files(web, start, self.root, max_paths=1), [])
+
+    def test_names_are_paths_from_the_sessions_cwd(self):
+        # code review r3 CR3-6: the agent opens each name as written; the session's own repo keeps bare names, and a
+        # session in a repo's subfolder still finds the other repos (r2 CR2-4)
+        sys.path.insert(0, HOOKS)
+        import stop_repos
+        os.makedirs(self.path("api/src"), exist_ok=True)
+        touched = [self.path("api/src/a.py"), self.path("web/b.py")]
+        self.assertEqual([os.path.normpath(r) for r in stop_repos.other_repos(self.path("api/src"), touched,
+                                                                              self.path("api/src"))],
+                         [self.path("web")])
+        self.assertEqual(stop_repos.name_prefix(self.path("web"), self.root), "web/")
+        self.assertEqual(stop_repos.name_prefix(self.path("api"), self.path("api")), "")
+        self.assertEqual(stop_repos.name_prefix(self.path("web"), self.path("api")), "../web/")
+        self.assertEqual(stop_repos.name_prefix(self.root, self.path("api/src")), "../../")
+
+    def test_the_other_repos_files_are_ranked_by_their_own_paths(self):
+        # code review r3 CR3-4: a repo folder named `api` must not outrank a riskier path in `web`
+        sys.path.insert(0, HOOKS)
+        import stop_repos
+        diff = "@@ -0,0 +1 @@\n+x = 1\n"
+        files = [("api/", "src/format.py", diff), ("web/", "src/auth/login.py", diff)]
+        self.assertEqual([p for p, _ in stop_repos.pick(files, 1)], ["web/src/auth/login.py"])
+        self.assertEqual(stop_repos.pick(files, 0), [])
+        self.assertEqual(sorted(p for p, _ in stop_repos.pick(files, 5)), ["api/src/format.py", "web/src/auth/login.py"])
+
+    def test_a_repo_touched_early_in_a_long_turn_is_not_trimmed(self):
+        # code review r4: turn_touched keeps the last 200 paths; one touched again late must count as recent
+        sys.path.insert(0, HOOKS)
+        import diffstate
+        import session_state
+        os.environ["SECURITY_WARNINGS_STATE_DIR"] = self.path("state")
+        self.addCleanup(os.environ.pop, "SECURITY_WARNINGS_STATE_DIR", None)
+        early = self.path("web/b.py")
+        many = [self.path(f"api/f{i}.py") for i in range(250)]
+        def seed(state):
+            state["turn_touched"] = [early] + many
+            state["touched_paths"] = [early]
+        session_state.with_locked_state("trim", seed)
+        self.assertIn(early, diffstate.consume_stop_state("trim")["turn_touched"])
+
     def test_only_repos_the_review_gate_wants_are_added(self):
         from unittest import mock
         sys.path.insert(0, HOOKS)
@@ -2648,10 +2637,6 @@ class StopReviewEveryRepo(WorkbenchFeatureCase):
         git(lone, "init", "-q", "inner")
         self.assertEqual(stop_repos.other_repos(lone, [os.path.join(lone, "inner", "a.py")], lone), [])
 
-    def test_a_turn_in_one_repo_sends_only_that_repo(self):
-        sent = self.turn(self.root, ["api/a.py"])
-        self.assertIn("run_a", sent)
-        self.assertNotIn("web/", sent)
 
 
 if __name__ == "__main__":

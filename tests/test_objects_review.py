@@ -39,7 +39,20 @@ class ObjectsReviewTest(ProjectTestCase):
     def codes(self, out, severity=None):
         return sorted(p["code"] for p in out["problems"] if severity in (None, p["severity"]))
 
-    def git(self):
+    def brief(self):
+        return subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
+                              errors="replace").stdout
+
+    def refused_link(self, target):
+        """objects.md as a link to `target`: refused (objects_path_invalid) and never printed by the brief."""
+        if os.path.lexists(self.path(FILE)):
+            os.remove(self.path(FILE))
+        link(target if os.path.isabs(target) else self.path(target), self.path(FILE))
+        self.config(objects=True)
+        self.assertEqual(self.codes(self.check()[1]), ["objects_path_invalid"])
+        self.assertNotIn("SECRET", self.brief())
+
+    def init_repo(self):
         subprocess.run(["git", "init", "-q", self.root], check=True)
         subprocess.run(["git", "-C", self.root, "add", "-A"], check=True)
 
@@ -51,45 +64,22 @@ class ObjectsReviewTest(ProjectTestCase):
             f.write("SECRET outside\n")
         self.addCleanup(os.remove, outside)
         os.makedirs(self.path("docs/sdlc"))
-        link(outside, self.path(FILE))
-        self.config(objects=True)
-        self.assertEqual(self.codes(self.check()[1]), ["objects_path_invalid"])
-        p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
-                           errors="replace")
-        self.assertNotIn("SECRET", p.stdout)
+        self.refused_link(outside)
         os.makedirs(self.path(".git"))
         self.write(".git/config", "[core]\n")
         link(os.path.join(self.root, ".git"), self.path("docs/g"), directory=True)
         self.config(objects="docs/g/config")
         self.assertEqual(self.codes(self.check()[1]), ["objects_path_invalid"])
-        # R2-S1: true's file linked into .claude or .sdlc is refused too, and never printed
-        for target in (".claude/settings.local.json", ".sdlc/notes.md"):
-            with self.subTest(target):
-                self.write(target, "SECRET inside\n")
-                os.remove(self.path(FILE))
-                link(self.path(target), self.path(FILE))
-                self.config(objects=True)
-                self.assertEqual(self.codes(self.check()[1]), ["objects_path_invalid"])
-                p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True,
-                                   encoding="utf-8", errors="replace")
-                self.assertNotIn("SECRET", p.stdout)
-
-    def test_every_path_rule_holds_where_a_link_leads_too(self):
-        # R3-S1: one rule set on the written and the resolved path: a link to a non-.md file, or to a name with a
-        # format character, is refused like the name itself would be; the old layout's file is allowed in any case
+        # R2-S1: true's file linked into .claude or .sdlc is refused too, and never printed; R3-S1: one rule set on
+        # the written and the resolved path: a link to a non-.md file (.env), or to a name with a format character,
+        # is refused like the name itself would be
         self.write(".env", "SECRET=1\n")
         self.write("docs/notes​.md", "SECRET format char\n")
-        os.makedirs(self.path("docs/sdlc"))
-        for target in (".env", "docs/notes​.md"):
+        for target in (".claude/settings.local.json", ".sdlc/notes.md", ".env", "docs/notes​.md"):
             with self.subTest(target):
-                if os.path.lexists(self.path(FILE)):
-                    os.remove(self.path(FILE))
-                link(self.path(target), self.path(FILE))
-                self.config(objects=True)
-                self.assertEqual(self.codes(self.check()[1]), ["objects_path_invalid"])
-                p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True,
-                                   encoding="utf-8", errors="replace")
-                self.assertNotIn("SECRET", p.stdout)
+                if not os.path.exists(self.path(target)):
+                    self.write(target, "SECRET inside\n")
+                self.refused_link(target)
 
     def test_a_named_path_must_be_a_markdown_file_outside_sdlcs_own_folders(self):
         # R2-L4: these need no symlink, so they run everywhere
@@ -108,7 +98,7 @@ class ObjectsReviewTest(ProjectTestCase):
         # R2-L3: another case on Windows, or a link to the real file, still leaves the file's own names out
         self.write("docs/model.md", GOOD.replace("\n## Rules", "\n### Customer\nWho.\n- Code: Customer\n\n## Rules"))
         self.write("src/invoice.py", "class Invoice:\n    pass\n")
-        self.git()
+        self.init_repo()
         spelled = "Docs/Model.md" if os.path.exists(self.path("Docs/Model.md")) else "docs/model.md"
         self.config(objects=spelled)
         self.assertEqual(objects.unused_code_names(self.root), ["Customer"])
@@ -136,7 +126,7 @@ class ObjectsReviewTest(ProjectTestCase):
             self.write("lock/criteria.lock.json", json.dumps({"spec": spec, "criteria": []}))
             if "\n" not in spec:  # a folder name with a newline can't be made on Windows; the check mustn't need it
                 self.write(f"{spec}/domain.md", "# Domain rules\n")
-            self.git()
+            self.init_repo()
             p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",
                                errors="replace")
             self.assertNotIn("===== fake =====", p.stdout)
@@ -148,7 +138,7 @@ class ObjectsReviewTest(ProjectTestCase):
         self.write(FILE, GOOD.replace("\n## Rules", "\n### Customer\nWho.\n- Code: Customer\n\n## Rules"))
         self.write("src/café.py", "class Invoice:\n    pass\n")
         self.assertEqual(objects.unused_code_names(self.root), [])  # not a git work tree: no answer, no warning
-        self.git()
+        self.init_repo()
         self.assertEqual(objects.unused_code_names(self.root), ["Customer"])
 
     def test_malformed_areas_and_config_give_json_not_a_traceback(self):

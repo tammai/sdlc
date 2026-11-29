@@ -21,9 +21,6 @@ class DiffStatsTest(ProjectTestCase):
         self.git("commit", "-q", "-m", "base")
         self.git("checkout", "-q", "-b", "feat")
 
-    def git(self, *args):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True)
-
     def stats(self, *args):
         p = subprocess.run([sys.executable, SCRIPT, "--root", self.root, *args], capture_output=True, encoding="utf-8", errors="replace")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)

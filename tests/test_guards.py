@@ -1,5 +1,6 @@
 """Opt-in guards (.sdlc/2026-11-24-s-gh-92-s-test-lock, issue #92 part 2): config `guards`, set through scaffold.py,
 read through the trust anchor like `mode`, `skip` and `approval`."""
+import functools
 import json
 import os
 import subprocess
@@ -15,17 +16,7 @@ UTF8 = {"PYTHONUTF8": "1"}
 
 
 class GuardsTest(ProjectTestCase):
-    def config(self, **values):
-        path = self.path(".sdlc/config.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
-        except OSError:
-            data = {}
-        data.update(values)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+    config = functools.partialmethod(ProjectTestCase.write_config, False)  # written, not accepted
 
     def stop(self):
         _, out, raw, _ = run_hook(HOOK("trust_anchor.py"), {"hook_event_name": "Stop", "cwd": self.root,

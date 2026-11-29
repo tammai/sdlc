@@ -1422,10 +1422,6 @@ class ScaffoldTest(ProjectTestCase):
 
     # --- relocate: old layout → state in .sdlc/state, documents in docs_dir --------------------------
 
-    def git(self, *args):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True,
-                       capture_output=True)
-
     def test_a_generated_entry_never_overwrites_or_deletes_an_untracked_local_file(self):
         # .sdlc/2026-11-22-s-generated-untracked AC-001 (security review S-2 of 2026-11-22-s-lock-template-trusted)
         self.git("init", "-q", "-b", "main")

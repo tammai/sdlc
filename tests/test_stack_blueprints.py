@@ -94,25 +94,21 @@ class StackSections(unittest.TestCase):
             self.assertNotIn(auth, stacks, auth)
 
 
-class CiToolchains(unittest.TestCase):
-    def test_ci_sets_up_mobile_toolchains(self):
-        import json
-        import shutil
-        import tempfile
-
+class CiToolchains(ProjectTestCase):
+    def project(self, packages, **config):
+        """scaffold.Project for this project, its config holding `packages` and any other keys."""
         import scaffold  # noqa: E402
-        root = tempfile.mkdtemp(prefix="sdlc-test-")
-        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
-        os.makedirs(os.path.join(root, ".sdlc"))
-        packages = [
+        self.write(".sdlc/config.json", json.dumps({"packages": packages, **config}))
+        return scaffold.Project(self.root)
+
+    def test_ci_sets_up_mobile_toolchains(self):
+        import scaffold  # noqa: E402
+        p = self.project([
             {"name": "mobile", "path": "apps/mobile", "stack": "flutter", "commands": {"test": "flutter test"}},
             {"name": "ios", "path": "apps/ios", "stack": "swift", "commands": {"test": "xcodebuild test"}},
             {"name": "android", "path": "apps/android", "stack": "kotlin",
              "commands": {"test": "./gradlew testDebugUnitTest"}},
-        ]
-        with open(os.path.join(root, ".sdlc", "config.json"), "w", encoding="utf-8") as f:
-            json.dump({"packages": packages}, f)
-        p = scaffold.Project(root)
+        ])
         whole = scaffold.generate_ci(p)
         self.assertNotIn("# TODO", whole)
         for want in ("subosito/flutter-action", "actions/setup-java", "setup-xcode"):
@@ -124,21 +120,11 @@ class CiToolchains(unittest.TestCase):
 
     def test_swift_gets_its_own_macos_job(self):
         """A monorepo with an iOS app: only the Swift package runs on macOS, whatever ci.os the repo names."""
-        import json
-        import shutil
-        import tempfile
-
         import scaffold  # noqa: E402
-        root = tempfile.mkdtemp(prefix="sdlc-test-")
-        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
-        os.makedirs(os.path.join(root, ".sdlc"))
-        packages = [
+        ci = scaffold.generate_ci(self.project([
             {"name": "ios", "path": "apps/ios", "stack": "swift", "commands": {"test": "xcodebuild test"}},
             {"name": "tools", "path": "tools", "stack": "shell", "commands": {"test": "bats tests"}},
-        ]
-        with open(os.path.join(root, ".sdlc", "config.json"), "w", encoding="utf-8") as f:
-            json.dump({"packages": packages, "ci": {"os": ["windows-latest"]}}, f)
-        ci = scaffold.generate_ci(scaffold.Project(root))
+        ], ci={"os": ["windows-latest"]}))
         jobs = ci.split("\n  verify")
         main = next(j for j in jobs if j.startswith(":"))
         mac = next(j for j in jobs if j.startswith("-macos:"))
@@ -153,20 +139,11 @@ class CiToolchains(unittest.TestCase):
         self.assertNotIn("apt-get", mac)
 
     def test_packages_without_a_stack_use_the_project_stack(self):
-        import json
-        import shutil
-        import tempfile
-
         import scaffold  # noqa: E402
-        root = tempfile.mkdtemp(prefix="sdlc-test-")
-        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
-        os.makedirs(os.path.join(root, ".sdlc"))
         packages = [{"name": "web", "path": "apps/web", "commands": {"test": "pnpm test"}},
                     {"name": "api", "path": "apps/api", "commands": {"test": "pnpm test"}}]
         for stack, want in ((["typescript"], "actions/setup-node"), (["swift"], "setup-xcode")):
-            with open(os.path.join(root, ".sdlc", "config.json"), "w", encoding="utf-8") as f:
-                json.dump({"packages": packages, "project": {"stack": stack}}, f)
-            ci = scaffold.generate_ci(scaffold.Project(root))
+            ci = scaffold.generate_ci(self.project(packages, project={"stack": stack}))
             self.assertIn(want, ci, stack)
         self.assertIn('os: ["macos-latest"]', ci)
 

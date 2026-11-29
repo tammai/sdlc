@@ -23,10 +23,6 @@ class PruneTest(ProjectTestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "features", env={"GIT_AUTHOR_DATE": OLD, "GIT_COMMITTER_DATE": OLD})
 
-    def git(self, *args, env=None):
-        subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args], check=True,
-                       env={**os.environ, **(env or {})})
-
     def prune(self, *args):
         p = subprocess.run([sys.executable, SCRIPT, "--root", self.root, *args], capture_output=True, encoding="utf-8", errors="replace")
         return p.returncode, json.loads(p.stdout)

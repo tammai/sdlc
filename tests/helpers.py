@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -56,3 +57,84 @@ class ProjectTestCase(unittest.TestCase):
         with open(full, "w", encoding="utf-8") as f:
             f.write(text)
         return full
+
+    def git(self, *args, env=None):
+        """git in the project, with a test identity; raises when it fails; its stdout, stripped."""
+        return git(self.root, *args, env=env)
+
+    def write_config(self, accept=True, root=None, **values):
+        return write_config(root or self.root, accept=accept, **values)
+
+
+SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
+
+
+def git(cwd, *args, env=None):
+    """git in `cwd` as a test author (a fixed identity), raising when it fails; its stdout, stripped."""
+    p = subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd, check=True,
+                       capture_output=True, encoding="utf-8", errors="replace",
+                       env={**os.environ, **env} if env else None)
+    return p.stdout.strip()
+
+
+def git_out(cwd, *args):
+    """git's stdout, stripped, whether or not it succeeded."""
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8",
+                          errors="replace").stdout.strip()
+
+
+def scaffold(root, *args, env=None):
+    """(exit code, stdout + stderr) of scaffold.py on the project at `root`, with the plugin root set as Claude Code
+    sets it."""
+    p = subprocess.run([sys.executable, SCAFFOLD, "--root", root, *args], capture_output=True, encoding="utf-8",
+                       errors="replace", env=dict(os.environ, CLAUDE_PLUGIN_ROOT=PLUGIN_ROOT, **(env or {})))
+    return p.returncode, p.stdout + p.stderr
+
+
+def write_config(root, accept=True, **values):
+    """Merge `values` into the project's .sdlc/config.json; with `accept`, also record the user's acceptance of the
+    resulting mode, skips and approval policy in the trust anchor's record, as the anchor does on their reply (a
+    relaxation counts only once accepted, ADR 0030)."""
+    sys.path.insert(0, HOOKS)
+    import sdlc_scopes
+    path = os.path.join(root, ".sdlc", "config.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError:
+        data = {}
+    data.update(values)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    if accept:
+        mode, skip = sdlc_scopes.configured(root)
+        anchor = os.path.join(root, ".sdlc", ".work", "trust-anchor.json")
+        try:
+            with open(anchor, encoding="utf-8") as f:
+                record = json.load(f)
+        except (OSError, ValueError):
+            record = {}
+        record["_config"] = {"mode": mode, "skip": skip, "notices": [],
+                             "approval": sdlc_scopes.approval_configured(root)}
+        os.makedirs(os.path.dirname(anchor), exist_ok=True)
+        with open(anchor, "w", encoding="utf-8") as f:
+            json.dump(record, f)
+
+
+def hook_cmd(name):
+    """A hook's command line, as hooks.json runs it."""
+    return [sys.executable, os.path.join(HOOKS, name)]
+
+
+def ask_user_question(cwd, hook, pairs, header, options, use_id):
+    """One AskUserQuestion round trip as Claude Code makes it: user_answer.py records the questions (PreToolUse),
+    then `hook` reads the answers (PostToolUse). `pairs`: [(question, answer)], one entry per question."""
+    qs = [{"question": q, "header": header, "options": [{"label": o} for o in options]} for q, _ in pairs]
+    utf8 = {"PYTHONUTF8": "1"}
+    run_hook(hook_cmd("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": cwd, "tool_name": "AskUserQuestion",
+                                          "tool_use_id": use_id, "tool_input": {"questions": qs}}, cwd, utf8)
+    given = {q: a for q, a in pairs}
+    run_hook(hook_cmd(hook), {"hook_event_name": "PostToolUse", "cwd": cwd, "tool_name": "AskUserQuestion",
+                              "tool_use_id": use_id, "tool_input": {"questions": qs, "answers": given},
+                              "tool_response": {"questions": qs, "answers": given}}, cwd, utf8)

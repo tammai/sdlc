@@ -81,14 +81,7 @@ class ModeVerifyTest(test_verify.VerifyTest):
         code, out, _ = self.verify()
         self.assertEqual(code, 1, out)
         self.assertIn("test lock: tests/t.py changed since its red run (AC-001)", out)
-        p = subprocess.run([sys.executable, STATE, "--root", self.root, "deviation", "login",
-                            "test-change tests/t.py What: a message on the assert. Why: the failure said nothing."],
-                           capture_output=True, encoding="utf-8", errors="replace")
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        code, out, _ = self.verify("red", "--at", head, "AC-001")
-        self.assertEqual(code, 0, out)
-        code, out, _ = self.verify()
-        self.assertEqual(code, 0, out)
+        # the way back (a test-change deviation, red at Base) is test_test_lock's re_red_at_base, the same here
 
 
 class ModeDoctorTest(test_doctor.DoctorTest):

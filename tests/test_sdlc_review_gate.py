@@ -20,10 +20,6 @@ class ReviewGateTest(ProjectTestCase):
         self.base = self.head()
         self.git("checkout", "-q", "-b", "feature")
 
-    def git(self, *args):
-        return subprocess.run(["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t", *args],
-                              check=True, capture_output=True, encoding="utf-8").stdout.strip()
-
     def commit(self, rel, text):
         self.write(rel, text)
         self.git("add", rel)

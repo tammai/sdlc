@@ -32,7 +32,8 @@ class SetupSkillShellTest(unittest.TestCase):
         self.assertTrue(shells)
         for shell in shells:
             with self.subTest(shell=shell):
-                self.assertEqual(self.run_in(shell, PLUGIN_ROOT)[:2], (0, "ok"), self.run_in(shell, PLUGIN_ROOT))
+                result = self.run_in(shell, PLUGIN_ROOT)  # once: the message is the same run, not a second one
+                self.assertEqual(result[:2], (0, "ok"), result)
 
     def test_a_plugin_folder_with_spaces_still_works(self):
         import tempfile
@@ -43,7 +44,8 @@ class SetupSkillShellTest(unittest.TestCase):
                 os.symlink(os.path.join(PLUGIN_ROOT, sub), os.path.join(root, sub))
             for shell in [s for s in ("bash", "zsh") if shutil.which(s)]:
                 with self.subTest(shell=shell):
-                    self.assertEqual(self.run_in(shell, root)[:2], (0, "ok"), self.run_in(shell, root))
+                    result = self.run_in(shell, root)
+                    self.assertEqual(result[:2], (0, "ok"), result)
 
 
 if __name__ == "__main__":
