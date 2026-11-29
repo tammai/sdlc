@@ -1,6 +1,8 @@
 # Todo
 
 ## Open
+- [ ] Trust anchor: a feature whose `Base:` has no `.sdlc/config.json` (started before setup was committed) gets a blocking "commands, docs_dir or done … differ from Base" notice. Take the config as first seen when Base has none, as Track and Risk are (Base is itself a watched field, so moving it is its own notice). 3.18.0 smoke test F (2026-11-29)
+- [ ] `/sdlc:eject` removes the runtime-state ignore lines, so `.sdlc/state/*.json` files show as untracked afterwards; keep those lines, or remove the files with them. 3.18.0 smoke test H5 (2026-11-29)
 - [ ] Guarded changes: an old untracked lint config or manifest, newly hidden by reordering `.gitignore` lines or deleting a `!` negation, isn't seen: no line is new and its time is old. Fix by comparing git's ignore decision at Base (a temporary index or `--exclude-from` with the base's files). Round-3 review L3 of 2026-11-29-l-code-health-round-2 (2026-11-29)
 
 ## Done

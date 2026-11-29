@@ -78,6 +78,16 @@ class CleanupTest(unittest.TestCase):
             with self.subTest(rel):
                 self.assertNotIn("open_regular(sdlc_scopes._inside(", read(rel))
         self.assertLessEqual(ship.count("open_regular(sdlc_scopes._inside("), 1)  # the baseline, read as text
+        # the scripts that now call the resolver run without --home (3.18.0 smoke test C4: context_diet crashed)
+        import subprocess
+        import tempfile
+        home = tempfile.mkdtemp(prefix="sdlc-config-")
+        self.addCleanup(__import__("shutil").rmtree, home, True)
+        p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "context_diet.py"), "--root", home],
+                           capture_output=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "CLAUDE_CONFIG_DIR": home})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("Traceback", p.stderr)
 
 
 if __name__ == "__main__":

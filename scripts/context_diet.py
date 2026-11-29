@@ -236,8 +236,8 @@ def main():
     ap.add_argument("--root", default=os.getcwd(), help="project directory (default: current)")
     a = ap.parse_args()
     root = os.path.abspath(a.root)
-    config = os.path.join(a.home, ".claude") if a.home else (
-        scaffold.claude_config_dir())
+    import scaffold  # noqa: PLC0415  (sibling script: the one Claude config-folder resolver)
+    config = os.path.join(a.home, ".claude") if a.home else scaffold.claude_config_dir()
 
     layers = [("user", os.path.join(config, "settings.json")),
               ("project", os.path.join(root, ".claude", "settings.json")),
