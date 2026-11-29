@@ -47,7 +47,9 @@ def _finished_by(root, state, shas):
     """One of these commits is the one that took the feature from active to done (Ship's own commit)."""
     for s in shas:
         out = _git(root, "show", "--format=", "--unified=0", s, "--", state) or ""
-        if re.search(r"^-Status:[ \t]*active", out, re.M | re.I) and re.search(r"^\+Status:[ \t]*done", out, re.M | re.I):
+        removed = "\n".join(line[1:] for line in out.splitlines() if line.startswith("-"))
+        added = "\n".join(line[1:] for line in out.splitlines() if line.startswith("+"))
+        if sdlc_layout.is_active(removed) and sdlc_layout.is_done(added):
             return True
     return False
 
@@ -76,16 +78,11 @@ def _active_features(root, shas=()):
             continue
         if not sdlc_layout.PROCESS_RE.search(text):
             continue  # an older feature (no `Process: 3`) is migrated or finished on its own sdlc, not gated here
-        if (re.search(r"^Status:[ \t]*active[ \t]*(\(|$)", text, re.M | re.I)
-                or f["state"] in touched and re.search(r"^Status:[ \t]*done", text, re.M | re.I)
+        if (sdlc_layout.is_active(text)
+                or f["state"] in touched and sdlc_layout.is_done(text)
                 and _finished_by(root, f["state"], shas)):
             found.append(text)
     return found
-
-
-def _active_feature(root, shas=()):
-    found = _active_features(root, shas)
-    return found[0] if len(found) == 1 else None
 
 
 def _remote_default(repo, cache):
@@ -174,9 +171,9 @@ def _workbench_feature(repo_root):
             continue
         if not sdlc_layout.PROCESS_RE.search(text):
             continue
-        active = bool(re.search(r"^Status:[ \t]*active[ \t]*(\(|$)", text, re.M | re.I))
+        active = sdlc_layout.is_active(text)
         rec = sdlc_scopes.feature_repos(text).get(name) or {}
-        shipping = (not active and bool(rec.get("branch")) and bool(re.search(r"^Status:[ \t]*done", text, re.M | re.I))
+        shipping = (not active and bool(rec.get("branch")) and sdlc_layout.is_done(text)
                     and not _merged(repo, rec["branch"], rec.get("base"), remote))
         if active or shipping:
             owners.append((text, active))
@@ -303,10 +300,10 @@ def review_wanted(repo_root):
         found = _active_features(repo_root)
         if not found:
             return False
-        base = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", found[0], re.M)
+        base = sdlc_layout.base_of(found[0])
         if len(found) > 1 or not base:
             return True
-        start = _git(repo_root, "rev-parse", "--verify", "-q", base.group(1))
+        start = _git(repo_root, "rev-parse", "--verify", "-q", base)
         return not start or _security_touched(repo_root, found[0], start, None, [], worktree=True)
     except Exception:
         return True
@@ -337,10 +334,10 @@ def decide(repo_root, shas, reviewed):
             return {"defer": True, "off": True, "shas": [], "own": [], "range": None, "active": False}
         text = found[0] if len(found) == 1 else None
         stage = sdlc_layout.stage_of(text, exact=True)  # case-sensitive, as this gate always read it
-        base = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", text or "", re.M)
-        if stage is None or not base or _git(repo_root, "merge-base", "--is-ancestor", base.group(1), "HEAD") is None:
+        base = sdlc_layout.base_of(text)
+        if stage is None or not base or _git(repo_root, "merge-base", "--is-ancestor", base, "HEAD") is None:
             return given
-        start = _git(repo_root, "rev-parse", "--verify", "-q", base.group(1))
+        start = _git(repo_root, "rev-parse", "--verify", "-q", base)
         point = _branch_point(repo_root)  # None on the default branch: nothing to count from, so never defer
         anchor = point or start
         if anchor != start and _git(repo_root, "merge-base", "--is-ancestor", anchor, start) is None:

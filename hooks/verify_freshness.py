@@ -103,8 +103,7 @@ def feature_base(root, feature):
     text = feature_state(root, feature)
     if text is None:
         return None
-    m = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", text, re.M)
-    return m.group(1) if m else None
+    return sdlc_layout.base_of(text)
 
 
 def changed_since(root, base):

@@ -35,7 +35,9 @@ def active_states(root):
 
 def problem(tool_input, states):
     agent = str(tool_input.get("subagent_type") or "").split(":")[-1]
-    if agent == "fork" or agent.startswith("impeccable-"):  # impeccable spawns its own agents with no model
+    # fork runs on the parent's model; impeccable spawns its own agents with no model; web-fetch is the harness's
+    # stand-in for a fetch tool and takes no model (#157)
+    if agent in ("fork", "web-fetch") or agent.startswith("impeccable-"):
         return None
     model = str(tool_input.get("model") or "").strip().lower()
     if not model:

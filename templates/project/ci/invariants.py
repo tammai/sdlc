@@ -251,6 +251,10 @@ def check_baseline(base, deviations):
     if refused:
         return [refused]
     code, before = git("show", f"{base}:{path}")
+    if code != 0 and git("cat-file", "-e", f"{base}^{{commit}}")[0] != 0:
+        # the base isn't here (a shallow checkout) or git failed: unread is not unchanged (fails closed)
+        return [Problem("baseline_unchecked", f"{path}: can't read the base commit {base} to compare the baseline "
+                        "against", base, "fetch the base commit (actions/checkout with fetch-depth: 0) and run again")]
     old = baseline_rows(before) if code == 0 else {}
     if not old:
         return []  # no baseline at the base yet: the first fill is the recording, not growth
