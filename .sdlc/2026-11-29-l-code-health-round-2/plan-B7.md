@@ -1,0 +1,4 @@
+# B7 plan: docs and close-out
+
+- AC-019 (CH-16, CH-17): spec 12 lists every state.py command, flag and event; spec 05 and the security hook's docstring drop the removed areas-of-concern pass; five sdlc-extras agents (PRD, spec 11, wiki, marketplace); the specs index says kept current; spec 11 and Limitations name the other agents' seven hooks and both Codex versions; VER-FR-045 lists every not-run exit; README lists every command; Health-check covers every doctor group; Configuration has `prd` and the at-Base baseline; one-liners in specs 11, 13, 03-sdlc, 01-shared-contracts, the track matrix, the autopilot page and the ADR index. The stale-docs audit added the web-fetch exemption (ORC-FR-015), the report name with a time, and the suite's hosts check (runbook, ADR 0007).
+- AC-020: every todo item open at Base is done or closed with its reason; the CHANGELOG's Unreleased entry names #157, which the PR closes.

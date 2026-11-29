@@ -24,7 +24,7 @@ Not covered: bugs (bug-hunter's `/hunt`), security and personal data (`/audit`),
 
 1. **Facts and cost.** `scripts/code_health.py` sorts the files into the four lanes, estimates their tokens and plans one agent per chunk of about 120k tokens (at most 8, the lanes taking turns; past that, narrow by path). It also finds what a script finds for free: blocks of 6+ identical lines in two places, across folders no single agent sees together, and paths the docs name that no longer exist. You see the lanes, the agents and the tokens, and nothing runs until you say go.
 2. **Audit.** One `code-health-auditor` per planned chunk, in parallel, on the standard tier. Each finding needs `path:line` evidence, what it costs, a proposed action, an effort (S/M/L) and a confidence. A guess is dropped, not reported.
-3. **Report.** The findings are merged and ranked by impact over effort, marked `new` or `still open` against the last run, with the findings now `gone` listed. The report is saved to `.sdlc/.work/code-health/<date>.md` (git-ignored, a snapshot).
+3. **Report.** The findings are merged and ranked by impact over effort, marked `new` or `still open` against the last run, with the findings now `gone` listed. The report is saved to `.sdlc/.work/code-health/<date>-<HHMMSS>.md` (git-ignored, a snapshot).
 4. **You pick.** A small fix becomes a line in the todo file, a bigger one a `/sdlc:start` line for you to run. A dismissed finding goes into `.sdlc/code-health-ignore.md` with your reason; commit it so the team shares it, and later runs skip it. The command never edits code.
 
 From a shell, the scan alone: `python3 <plugin>/scripts/code_health.py [path …] --format md` (or JSON without `--format`).

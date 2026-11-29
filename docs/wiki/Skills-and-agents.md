@@ -24,4 +24,5 @@
 | `analyst`, `builder`, `releaser` | Team mode (config `team`): Define, Build and Ship of an M or L feature, each a fresh agent the orchestrator coordinates, held to its role by the role guard |
 | `pr-test-analyzer`, `silent-failure-hunter` | `/sdlc:review-pr`, chosen by the diff |
 | `sdlc-extras:comment-analyzer`, `sdlc-extras:type-design-analyzer`, `sdlc-extras:code-simplifier` | `/sdlc:review-pr`, chosen by the diff, when the `sdlc-extras` plugin is installed (skipped, and said so, otherwise) |
+| `sdlc-extras:feature-reviewer` | Not dispatched by sdlc's phases; available to call by name when `sdlc-extras` is installed |
 | `sdlc-extras:conversation-analyzer` | `/sdlc:hookify`: find behaviors worth preventing with hooks, when `sdlc-extras` is installed (otherwise the session does the analysis) |

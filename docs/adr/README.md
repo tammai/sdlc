@@ -13,7 +13,7 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0007](0007-multi-tool-adapters.md) | One plugin for Claude Code, Codex, Cursor and Antigravity | Accepted |
 | [0008](0008-lite-flow-for-low-risk-m.md) | Low-risk M features run the Lite flow by default | Superseded by 0020 |
 | [0009](0009-cheaper-pipeline-and-control-contract.md) | A cheaper pipeline, a control contract, and fewer commit reviews | Accepted, amended by 0010; superseded in part by 0020 |
-| [0010](0010-four-phases.md) | Four phases instead of eleven stages | Accepted, amended by 0011 and 0014 |
+| [0010](0010-four-phases.md) | Four phases instead of eleven stages | Accepted, amended by 0011, 0014 and 0022 |
 | [0011](0011-track-cost.md) | Fewer agents per track and a bounded Prove | Accepted, amended by 0012, 0013 and 0016; superseded in part by 0020 |
 | [0012](0012-enforced-prove-budget.md) | An enforced Prove budget, and M full without QA | Accepted, amended by 0013; superseded in part by 0020 |
 | [0013](0013-build-proves-prove-judges.md) | Build proves, Prove judges | Accepted, amended by 0014 and 0015; superseded in part by 0020 |
@@ -23,10 +23,10 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0017](0017-thin-main-session-and-stage-agents.md) | A thin main session, kept-alive stage agents, one record file | Superseded by 0020 |
 | [0018](0018-m-maker-in-the-main-session.md) | On M the main session is the maker; the checker stays a fresh subagent | Superseded by 0020 |
 | [0019](0019-model-security-review-only-for-security-touched-work.md) | The model security review runs only for security-touched work; the reviewer SDK installs lazily | Accepted |
-| [0020](0020-sdlc-2-slim-process-core.md) | sdlc 2.0: the slim process core (same record at every size, intent before code, reviews recommended after the build) | Accepted |
+| [0020](0020-sdlc-2-slim-process-core.md) | sdlc 2.0: the slim process core (same record at every size, intent before code, reviews recommended after the build) | Accepted, amended by 0022 and 0023 |
 | [0021](0021-impeccable-for-ui-design.md) | UI design work can go to impeccable (config `design`); sdlc keeps the record, gates and review verdict | Accepted |
 | [0022](0022-phases-numbered-one-to-four.md) | The phases are numbered 1 to 4 (was 1, 4, 5, 8); `Process: 3`, a migration renumbers state files | Accepted |
-| [0023](0023-two-review-rounds.md) | Review aims for two rounds: one full review, one closing check | Accepted |
+| [0023](0023-two-review-rounds.md) | Review aims for two rounds: one full review, one closing check | Accepted, amended by 0029 |
 | [0024](0024-deploy-targets.md) | Setup records how a project deploys (config `deploy`, a runbook); production is never routine; platform references give Define its checks | Accepted |
 | [0025](0025-workbench-for-multi-app-projects.md) | New multi-app projects can get one repo per app inside a workbench repo (beside 0005's monorepo), which holds the contract and one feature record driving a PR per repo | Accepted |
 | [0026](0026-stack-blueprints-in-setup.md) | The stack-blueprints knowledge lives in setup: a selection table the agent applies, more stacks, conventions rendered when a feature first touches an area; no separate tool, no resolver code | Accepted |

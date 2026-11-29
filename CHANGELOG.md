@@ -4,6 +4,19 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+### Fixed (from the second /sdlc:code-health run, the open todo items, and #157)
+- **A `web-fetch` dispatch no longer needs a model name** while a feature is active (#157): it stands in for a fetch tool, as `fork` stands in for the session.
+- **The commit review sees every active feature.** A state file saying `Status: active - paused` was active for every guard but not for the commit-review gate, which then skipped the commit's security review. One rule (`sdlc_layout.is_active`, `base_of`) now serves all of them.
+- **The baseline is read one way everywhere.** Ship, scaffold, doctor, the trust anchor and CI share one reader (`sdlc_scopes.configured_baseline`, `baseline_tests`; CI's copy is parity-tested). Doctor warns on a non-string or blank `baseline` instead of crashing. The trust anchor watches the configured file and says when config moves it. CI's growth check compares with each active feature's `Base:` too, a moved baseline with its old file, and fails closed (`baseline_unchecked`) when it can't read the base. A baseline waiver, in Ship and CI, refuses a short name that matches two listed tests and a coverage threshold missed beside listed failures.
+- **Plan approval:** a downsize the policy still covers lowers the approval floor, so a later relaxed policy judges the new size; `scaffold.py approval` in advisory mode says nothing is enforced; a feature in a nested repo is approved as `approve <nested path>/<feature>` and listed from the outer session; `.sdlc/.work/` ignores itself in an app repo whose folder already existed.
+- **Guarded changes see git-ignored lint configs and manifests** (and ones a new `.gitignore` line hides), by the guards' own closed list of names.
+- **Security review leftovers:** a guidance file can't close its own `<project-security-guidance>` block; when the host hook's deadline cuts one script, the others' outputs (a deny included) still count; the living spec isn't read from disk when git can't run; a `null` config adds no UI areas instead of failing.
+- **Fewer repeated calls:** the freshness hook reads the config once per check; the commit review runs one `diff-tree` per commit; the read-only watch reads HEAD once; verify resolves a workbench's repos once; `diff_stats` greps all new names in one call; prune lists features once.
+- **`/sdlc:code-health`:** report names carry a time (two runs a day never share one); a stale-reference check never touches a folder outside the repo; more than 200 links reach the agents grouped by folder; the duplicate index keeps positions only for repeated windows.
+- **The stepper** never reads `.sdlc/lint` or `.sdlc/capabilities` as a feature, and its desktop and terminal bands say the same words (no `B2  ` for an untitled part).
+- **Cleanups:** unused imports and dead functions gone; one copy each of the AC-entry parser, the plugin-version encoder, the provider list, the rule `paths:` reader, the Claude config-folder resolver (now stripped, as the hooks read it), Ship's changed-file lister and the record reader.
+- **Docs:** spec 12 lists every `state.py` command and event; the other agents' seven hooks, the five `sdlc-extras` agents, the README's commands, the doctor groups, the `prd` key and several spec lines match the code.
+
 ### Fixed (from the first /sdlc:code-health run on this repo)
 - **The project's security guidance reaches the security reviewer again.** The agentic review built its own copies of review_api's prompts, and the investigate prompt had lost `claude-security-guidance.md`'s block. It now builds every prompt, the diff anchoring and the findings text through `hooks/review_api.py`, so the guidance is sent and the prompts exist once.
 - **`state.py slice start B1` takes a bolded backlog row** (`**B1**`), as `backlog.py next` already did. All three readers share one table reader.

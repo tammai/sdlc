@@ -36,17 +36,17 @@ Why: the 3.5.0-rc.5 eval measured M-low tokens +97% and S +62% against 3.4.0 wit
 |---|---|
 | Scope by track | S unchanged. New checks scale with track and risk; see the table below. |
 | Spec-backed mode trigger | A change whose ACs cite IDs found in a `criteria.lock.json` in the repo (or a path in `.sdlc/config.json` → `spec_lock`). No flag. |
-| Mutation testing **(sign-off D6)** | L or high risk, changed lines only, 10-minute cap, stack tool from setup (`stryker`, `mutmut`, `go-mutesting`, `cargo-mutants`, …). Tool missing → `not run`, reported, never a pass. |
+| Mutation testing **(sign-off D6; removed in 3.5.0)** | L or high risk, changed lines only, 10-minute cap, stack tool from setup (`stryker`, `mutmut`, `go-mutesting`, `cargo-mutants`, …). Tool missing → `not run`, reported, never a pass. |
 
 | Check | S | M low | M high | L |
 |---|---|---|---|---|
-| C1 example data (S1) | — | warning | error | error |
+| C1 example data (S1; removed in 3.5.0) | — | warning | error | error |
 | Source tags (S1) | — | only non-`[request]` | all | all |
-| Test lock (S4) | yes | yes | yes | yes |
-| test-auditor (S5) | — | yes | yes | yes |
-| Mutation probe (S6) | — | — | yes | yes |
-| Separate test-writer (S7) | — | — | — | yes |
-| UI render (S9) | — | on `areas.ui` | on `areas.ui` | on `areas.ui` |
+| Test lock (S4) | no (guard `s_tests` turns it on) | yes | yes | yes |
+| test-auditor (S5; removed in 3.5.0) | — | yes | yes | yes |
+| Mutation probe (S6; removed in 3.5.0) | — | — | yes | yes |
+| Separate test-writer (S7; removed in 3.5.0) | — | — | — | yes |
+| UI render (S9; removed in 3.5.0) | — | on `areas.ui` | on `areas.ui` | on `areas.ui` |
 
 ## Requirements
 
@@ -115,15 +115,15 @@ The Acceptance tests table gains a `Level` column (`unit|integration|e2e|manual`
 
 ### S12 Setup — accept.* keys only (see Scope)
 
-`/sdlc:setup` records, per package: the mutation command (offers one per stack, installs nothing), `accept.start` and `accept.base_url` when a `criteria.lock.json` or `acceptance/` is present. `/sdlc:upgrade` migration adds the new config keys with empty values.
+`/sdlc:setup` records `accept.start` and `accept.base_url` when a `criteria.lock.json` or `acceptance/` is present. `/sdlc:upgrade` migration adds the new config keys with empty values.
 
 ## Backlog parts
 
 1. Vendor contracts; S1; S11; S12 config keys and migration.
 2. S4 test lock in `verify.py` and the hook; S3 external tests.
 3. S2 spec-backed trace and `brief.py` display; S10.
-4. S5 test-auditor agent and brief; S6 mutation probe.
-5. S7 test-writer; S9 render. (S8 removed.)
+4. S5 test-auditor agent and brief; S6 mutation probe (both removed in 3.5.0).
+5. S7 test-writer; S9 render (both removed in 3.5.0; S8 too).
 
 ## Acceptance
 
