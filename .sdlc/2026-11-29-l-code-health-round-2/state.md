@@ -95,6 +95,7 @@ parts in this session, back to back (the user asked to plan all, then work throu
 - 2026-11-29 drift printable watched_inside  What: round-2 review fixes: guarded_changes watched_inside replaces holds_watched (a fingerprint in the item id) and hiding_rules reads git's top-level-relative source; trust_anchor printable; verify_freshness, verify.py and ship.py create .work through ensure_work_dir. Why: round-2 review N1-N4, N6. Effect: stricter; nothing a guard allowed before passes now.
 - 2026-11-29 test-change tests/test_round2_b3.py What: AC-009's test adds a rule with a leading space, a folder hidden by .git/info/exclude and a same-size rewrite with its time reset; AC-007's checks no hook or script makes .sdlc/.work directly. Why: the round-3 review (H1, H2, M1, M2).
 - 2026-11-29 drift scripts/review_report.py hidden_items new_rule  What: guarded_changes decides a hidden folder by what it holds (hidden_items, new_rule by git's line number, watched_inside with content hashes) instead of matching ignore lines by text; review_report.py and state.py make .work through ensure_work_dir. Why: round-3 review H1, H2, M1, M2, L1, L2 (the text match kept missing spellings). Effect: stricter; dependency folders count only through a new .gitignore line.
+- 2026-11-29 test-change tests/test_round2_b7.py What: test_todo_closed skips, saying why, when the Base commit isn't in the clone. Why: CI checks out one commit, so git show of the todo file at Base failed there (PR #160's first run).
 
 ## Open questions
 -

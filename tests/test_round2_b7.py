@@ -61,6 +61,9 @@ class DocsTest(unittest.TestCase):
             self.assertIn(by, row, f"ADR {n}'s row names its amendment by {by}")
 
     def test_todo_closed(self):
+        have = subprocess.run(["git", "-C", PLUGIN_ROOT, "cat-file", "-e", f"{BASE}^{{commit}}"], capture_output=True)
+        if have.returncode:
+            self.skipTest(f"Base {BASE} isn't in this clone (CI checks out one commit): the todo file at Base can't be read")
         p = subprocess.run(["git", "-C", PLUGIN_ROOT, "show", f"{BASE}:.sdlc/todo.md"], capture_output=True,
                            encoding="utf-8", errors="replace")
         self.assertEqual(p.returncode, 0, p.stderr)
