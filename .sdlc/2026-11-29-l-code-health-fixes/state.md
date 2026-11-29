@@ -1,5 +1,5 @@
 # 2026-11-29-l-code-health-fixes
-Status: active
+Status: done
 Process: 3
 Change: .sdlc/2026-11-29-l-code-health-fixes/change.md   (this feature's record for people)
 Track: L   (sized up because: 28 findings across hooks, scripts, CI, tests and docs; parts; footprint: 80 files)
@@ -10,14 +10,14 @@ Started: 2026-11-29
 Base: 4527858
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: fdce7a2 tree fb1b2113dcc5fc28dd488a1c7e8053fae9d02628
+Verified: ede3ba7 tree a32cae22127548985c8f4e639c985b73de3fcbf7
 Slice: B9   Slice base: 208878d   Slice gates: none
-Current: Stage 2 – Build
+Current: Stage 4 – Ship
 
 ## Stages
 - [x] 1 Define   — the change file, the plan sections below
 - [x] 2 Build
-- [ ] 3 Review   — the change file's ## Review
+- [x] 3 Review   — the change file's ## Review
 - [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
 
 ## How the build runs
@@ -70,6 +70,10 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 Stage 2: pass
 - 2026-11-29 review: ran code (L) and security (Risk: high: the security review's prompts, the guards' lexer, every git call), self-chosen: L
 - 2026-11-29 Stage 3: fail — security review r1: SEC-1, SEC-2 high
+- 2026-11-29 Stage 2: pass
+- 2026-11-29 Stage 3: pass — round 2: both PASS; fixing in passing CR2-1 (CHANGELOG) and CR2-2/SEC-6 rest (the gate's exact stage pattern), test first
+- 2026-11-29 Stage 2: pass
+- 2026-11-29 Stage 3: pass
 
 ## Deviations
 - 2026-11-29 setup What: sdlc setup none (the plugin's own repo); suite on Python 3.9.6 (no 3.10 here). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand.
@@ -100,6 +104,7 @@ parts in this session, back to back (autopilot here at the user's request)
 - 2026-11-29 test-change plugins/sdlc-stepper/tests/stepper.test.tsx What: a test that a half-written state file is read again at the same mtime. Why: code review r1 CR-3.
 - 2026-11-29 hooks/sdlc_layout.py hooks/sdlc_review_gate.py hooks/gitq.py hooks/read_only_watch.py plugins/sdlc-stepper/hooks/register.tsx What: review r1 fixes: active() reads each state file whole again (SEC-1); _touched reads diff-tree -z (SEC-2 = CR-1); the review gate's stage needs a case-sensitive Current: line as before (SEC-6); gitq refuses an empty folder (CR-2); the watch reads a git that didn't run as unreadable (CR-4); the stepper never remembers a file that didn't parse (CR-3). Why: code and security reviews r1. Effect: CH-3's header-only speed-up is withdrawn (a ticket: a per-process cache).
 - 2026-11-29 tests/test_code_health_fixes_review.py What: the review round 1 fixes' tests (a padded state file, a quoted feature folder, an empty git folder, a git that can't run for the watch). Why: SEC-1, SEC-2/CR-1, CR-2, CR-4. Effect: none beyond those fixes.
+- 2026-11-29 stage_of What: stage_of(text, exact=True) is the commit-review gate's old case-sensitive pattern; the gate uses it. Why: security r2 SEC-6 rest and code r2 CR2-2 (low): a lowercase variant could defer a Build commit where it was reviewed before. Effect: the gate reads the stage exactly as at Base.
 
 ## Open questions
 -

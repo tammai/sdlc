@@ -155,11 +155,14 @@ def features(root):
 
 
 STAGE_RE = re.compile(r"^Current:\s*Stage\s*(\d+)", re.M | re.I)
+STAGE_EXACT_RE = re.compile(r"^Current:\s*Stage\s*(\d+)\b", re.M)
 
 
-def stage_of(text):
-    """The stage number on a state file's `Current:` line, or None: the one stage pattern the hooks use."""
-    m = STAGE_RE.search(text or "")
+def stage_of(text, exact=False):
+    """The stage number on a state file's `Current:` line, or None: the one stage pattern the hooks use. `exact`:
+    spelled as state.py writes it (case-sensitive), as the commit-review gate has always read it, so a hand-written
+    variant can't defer a commit there."""
+    m = (STAGE_EXACT_RE if exact else STAGE_RE).search(text or "")
     return int(m.group(1)) if m else None
 
 

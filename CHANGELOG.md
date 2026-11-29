@@ -10,7 +10,6 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 - **`verify.py` refuses a `.sdlc/config.json` that isn't a JSON object** with `not run:`, instead of a traceback. Repo config is read one way (`sdlc_scopes.repo_config`).
 - **Hot paths no longer grow with every finished feature:**
   - A Review-stage commit review runs a few git calls per commit, where it ran about two per done feature.
-  - Every hook reads only the header of a finished feature's state file.
   - The stepper band skips finished features it has already read.
   - A Stop reads the transcript once, however many rules check it.
   - On Codex, Cursor and Antigravity, an event's hook scripts run in parallel.

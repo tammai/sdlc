@@ -114,3 +114,42 @@ The rest are copies that have drifted or will, dead code, CI and test-suite wast
 
 - New findings a later code-health run may turn up.
 - Changing what any guard decides.
+
+## Review
+
+- **Recommended and chosen:** code and security. The code review fired because the track is L and Public Surface isn't none. The security review fired because the risk is high: the security review's own prompts, the guards' shell lexer and every git call were refactored. Chosen by the trigger list (L, self-chosen); the parts ran unattended at the user's request.
+- **Verdicts:**
+  - Code: `.sdlc/.work/findings/2026-11-29-l-code-health-fixes/code-reviewer-r1.md` FAIL (CR-1), then `code-reviewer-r2.md` PASS.
+  - Security: `security-r1.md` FAIL (SEC-1, SEC-2), then `security-r2.md` PASS.
+  - Both reviews ran as general-purpose agents on opus with the reviewer brief; the sdlc agent types weren't loaded in this session.
+- **Fixed** (tests in `tests/test_code_health_fixes_review.py`):
+  - **SEC-1:** `sdlc_layout.active()` read only each state file's first 4 KB, so padding hid an active feature from the guards (a forged answer got through). It reads each file whole again; the header-only speed-up (CH-3) is withdrawn and AC-007 is now manual.
+  - **SEC-2 = CR-1:** the commit-review gate's `_touched` matched git's quoted path names, so a Ship commit in a feature folder with a non-ASCII name went unreviewed. It now reads `diff-tree -z`.
+  - **CR-2:** `gitq.run("")` ran git in the hook's own folder; it is now refused.
+  - **CR-3:** the stepper could remember a half-written state file; it now remembers only a file that parsed as finished.
+  - **CR-4 / SEC-5:** the read-only watch took a git that couldn't run as "no HEAD"; it is now "unreadable", as before.
+  - **SEC-6, CR2-2:** the gate reads the stage case-sensitively, exactly as at Base (`stage_of(exact=True)`).
+  - **CR-5, CR2-1:** the record and CHANGELOG now say what was built.
+- **Tickets** (in `.sdlc/todo.md`):
+  - SEC-3: the project's guidance file can close its own tag in the investigate prompt.
+  - SEC-4: a script cut by the host hook's deadline makes later scripts' outputs drop.
+  - CR-4 rest: `capabilities.committed` reads the disk file when git can't run.
+  - CR-6: stricter answers to odd inputs.
+  - CH-3: a per-process state cache instead of the withdrawn header read.
+  - The vendored contract tests' subclass re-run, upstream.
+  - Spec 11's Codex 0.162 against 0.154.0 elsewhere.
+  - B8's skipped merges: the spelling loops, `pre`/`pre_hook`, two medium-rated workbench pairs.
+- **Drift and manual checks:**
+  - Every Deviation is in the state file. The main ones:
+    - one runner, `hooks/gitq.py`, instead of the two planned;
+    - two shims kept on subprocess;
+    - the vendored contracts left unedited;
+    - test-file changes, each re-proved red at Base;
+    - B8's test merges and the ones skipped on judgment;
+    - the SKILL.md size limit kept;
+    - the suite run on Python 3.9.6, since 3.10 isn't installed.
+  - AC-013 is manual: the code reviewer and I each changed one NAMED pattern in a copy, `test_ci_parity.py` failed both tests, and the restored copy passes.
+  - AC-007 is manual: withdrawn (SEC-1). The padded-file test guards the rule.
+- **Security:** no high open after round 2. No dependency was added, so there was no dependency audit.
+- **Lessons filed:** two recurring defects in `.sdlc/recurring-defects.md`: a speed-up that reads part of what a guard decides from, and a git path list read without `-z`.
+

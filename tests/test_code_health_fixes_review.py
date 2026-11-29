@@ -54,3 +54,8 @@ class ReviewRound1Test(ProjectTestCase):
         with mock.patch.object(gitq, "run", head_check_stalls):
             with self.assertRaises(RuntimeError):  # unreadable, as before: not "no HEAD"
                 read_only_watch.snapshot(self.root)
+
+    def test_the_review_gate_reads_the_stage_case_sensitively_as_before(self):  # security review r2, SEC-6's rest
+        self.assertIsNone(sdlc_layout.stage_of("Current: stage 2 – Build\n", exact=True))
+        self.assertEqual(sdlc_layout.stage_of("current: stage 2\nCurrent: Stage 3 – Review\n", exact=True), 3)
+        self.assertEqual(sdlc_layout.stage_of("Current: stage 2 – Build\n"), 2)  # the other hooks' reading
