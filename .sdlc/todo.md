@@ -16,6 +16,15 @@
   - The `links` list (up to 10,000) goes whole into every agent's prompt.
   - The duplicate index can reach about 1.3 GB at its 2,000,000-line budget. (2026-11-29)
 
+- [ ] CH-2: the Stage-3 commit review runs `git show` per done feature per sha, twice (hooks/sdlc_review_gate.py:51-80, 327-329), about 200 git processes per commit; call `_active_features` once and check only features whose state file the commit touched — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+- [ ] CH-4: `state.py slice start B1` refuses a `**B1**` backlog row that backlog.py accepts; three copies of the table scan (scripts/state.py:216-253, scripts/backlog.py:22-45) → one row iterator — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+- [ ] CH-5: the stage numbers 1/4/5/8 in flow.md's state template (skills/orchestrator/references/flow.md:87-91), ORC-FR-013 and spec 12 (plus spec 12's dropped Build field) → 1-4 as state.py writes — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+- [ ] CH-6: "Model selection" points at a SKILL.md section gone since 2.0, in ~10 files (knowledge/conventions/model-tiers-by-name.md, .claude/rules/skills.md, commands/code-health.md, commands/review-pr.md, hooks/model_router.py, …); restore the heading or repoint to flow.md's Models bullet — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+- [ ] CH-7: ci.yml has no concurrency group, so superseded PR runs keep running; add one that cancels in progress on pull_request only — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+- [ ] CH-8: the stepper re-reads every state file on every tool call (plugins/sdlc-stepper/hooks/register.tsx:61-99); sort by mtime and stop at the first match, or cache by path and mtime — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+- [ ] CH-9: core/rule_engine.py:251-269 re-reads the whole transcript per transcript condition; cache it per evaluate_rules run — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+- [ ] CH-10: a parity test for the failing-test parser copied between scripts/ship.py:246-301 and templates/project/ci/invariants.py:263-317 — code health, report .sdlc/.work/code-health/2026-11-29.md (2026-11-29)
+
 ## Done
 - [x] Baseline path leftovers: CI reads config's `baseline` by Ship's rules, and both refuse a path out of the repo or a link (2026-11-26-s-ci-baseline-path)
 - [x] Verify names every `Base:` it can't use in one run; the root's drift still waits until they're fixed (2026-11-26-s-verify-every-base)

@@ -347,23 +347,7 @@ def _cap_files_for_prompt(files):
     written INSIDE the content so the reviewer knows the file is incomplete.
     """
     global _last_review_truncated_bytes
-    _last_review_truncated_bytes = 0
-    out = []
-    total = 0
-    for fp, content in files:
-        if len(content) > DIFF_PER_FILE_BYTES:
-            _last_review_truncated_bytes += len(content) - DIFF_PER_FILE_BYTES
-            content = content[:DIFF_PER_FILE_BYTES] + "\n... [truncated by security-guidance: file exceeds per-file byte cap]"
-        room = DIFF_TOTAL_BYTES - total
-        if room <= 0:
-            _last_review_truncated_bytes += len(content)
-            out.append((fp, "[omitted by security-guidance: total diff byte cap reached]"))
-            continue
-        if len(content) > room:
-            _last_review_truncated_bytes += len(content) - room
-            content = content[:room] + "\n... [truncated by security-guidance: total diff byte cap reached]"
-        total += len(content)
-        out.append((fp, content))
+    out, _last_review_truncated_bytes = review_api.cap_diff_for_prompt(files)
     return out
 
 
@@ -1225,27 +1209,8 @@ def _format_vulns_guidance(vulns: List[Dict[str, Any]]) -> Optional[str]:
     if not vulns:
         return None
     severity_order = {"critical": 0, "high": 1, "medium": 2}
-    vulns = sorted(vulns, key=lambda v: severity_order.get(v.get("severity", "medium"), 2))
-    by_file: Dict[str, list] = {}
-    for v in vulns:
-        by_file.setdefault(v.get("filePath", "unknown"), []).append(v)
-    lines = [
-        "Security Review: Potential vulnerabilities detected",
-        "",
-        f"Affected files: {', '.join(by_file)}",
-        "The following issues were flagged by automated security review. Address each, or briefly note why it doesn't apply. Valid reasons to proceed without changes: the user explicitly asked for this and you've already surfaced the security tradeoffs, or the pattern isn't actually exploitable in this context. Do not dismiss findings solely because the service is internal-only — internal services are common SSRF/IDOR targets:",
-        "",
-    ]
-    n = 1
-    for fp, vs in by_file.items():
-        lines.append(f"  {fp}:")
-        for v in vs:
-            sev = (v.get("severity") or "medium").upper()
-            lines.append(f"    {n}. [{sev}] [{v.get('category', 'Unknown')}] {v.get('vulnerableCode', 'N/A')}")
-            lines.append(f"       Suggested fix: {v.get('fix', 'N/A')}")
-            lines.append("")
-            n += 1
-    return "\n".join(lines)
+    return review_api.format_findings(
+        sorted(vulns, key=lambda v: severity_order.get(v.get("severity", "medium"), 2)))
 
 
 # CC truncates the rewakeSummary override at 300 chars. Cap a little under so
@@ -1877,19 +1842,11 @@ def _agentic_review(
             "disk than in the diff, trust the diff.\n"
         )
 
+    # review_api builds the prompt (with the project's security guidance) for the hook and external harnesses alike
     diff_text = "\n\n".join(
         f"=== DIFF: {fp} ===\n{content}" for fp, content in _cap_files_for_prompt(diff_files)
     )
-    user_prompt = (
-        "Review this change for security vulnerabilities.\n\n"
-        f"Changed files (you may Read these and any other file in the repo):\n"
-        + "\n".join(f"  - {p}" for p in touched_paths[:50])
-        + context_note
-        + "\n\nUnified diff (only + lines are new):\n\n"
-        + diff_text
-        + "\n\nInvestigate per the method in your instructions, then return "
-        "the findings list."
-    )
+    user_prompt = review_api.build_investigate_prompt(touched_paths, diff_files, context_note=context_note)
 
     # Always prefer the user's installed `claude` over the SDK's bundled CLI.
     # The bundled CLI is whatever shipped with the pip-installed SDK version
@@ -2130,55 +2087,12 @@ def _agentic_review(
     # normalized whitespace; keep if any non-trivial token from the cited code
     # appears on a +-line (lenient — only drops obvious unchanged-context hits).
     if os.environ.get("SG_AGENTIC_DIFF_INTERSECT") != "0":
-        added = [ln[1:] for ln in diff_text.splitlines()
-                 if ln.startswith("+") and not ln.startswith("+++")]
-        removed = [ln[1:] for ln in diff_text.splitlines()
-                   if ln.startswith("-") and not ln.startswith("---")]
-
-        def _norm(s: str) -> str:
-            return " ".join(t for t in " ".join(s.split()).split() if len(t) > 2)
-
-        added_norm = _norm("\n".join(added))
-        removed_norm = _norm("\n".join(removed))
-
-        def _intersects_diff(cand: Dict[str, Any]) -> bool:
-            vc_raw = " ".join(str(cand.get("vulnerableCode") or "").split())
-            vc = _norm(vc_raw)
-            if len(vc) < 8:
-                return True
-            # 1) vc 3-gram appears in + lines (original check, now symmetric norm)
-            toks = vc.split()
-            for i in range(max(1, len(toks) - 2)):
-                if " ".join(toks[i:i + 3]) in added_norm:
-                    return True
-            # 2) any individual + line (≥8 chars) is contained in vc — handles
-            #    "investigate cites whole block, diff added one list item"
-            for ln in added:
-                ln_n = _norm(ln)
-                if len(ln_n) >= 8 and ln_n in vc:
-                    return True
-            # 3) deletion-aware: vc tokens match REMOVED lines and there are
-            #    fewer + than - lines in the diff — vuln introduced by removing
-            #    a guard. Keep so self-refute can adjudicate.
-            if len(added) < len(removed):
-                for i in range(max(1, len(toks) - 2)):
-                    if " ".join(toks[i:i + 3]) in removed_norm:
-                        return True
-            return False
-
-        # SOFT intersect: tag instead of drop. Non-intersecting candidates
-        # reach self-refute with a `_diff_anchor` flag so the refute pass
-        # can apply higher scrutiny without hard-dropping correct findings
-        # that cite off-diff sinks.
-        for c in candidates:
-            c["_diff_anchor"] = "in_diff" if _intersects_diff(c) else "off_diff"
+        # SOFT intersect (review_api.tag_diff_anchor): tag, sort in_diff first, never drop; self-refute applies
+        # stricter evidence to off_diff candidates
+        review_api.tag_diff_anchor(candidates, diff_text)
         metrics["pre_existing_dropped"] = sum(
             1 for c in candidates if c.get("_diff_anchor") == "off_diff"
         )
-        # Sort in_diff first so self-refute processes anchored findings
-        # before noise; off_diff candidates are evaluated only after
-        # in_diff ones, with stricter survival criteria below.
-        candidates.sort(key=lambda c: c.get("_diff_anchor") != "in_diff")
 
     # Stage 2: filter. Two modes:
     #   self_refute (default) — second batched agent loop adversarially
@@ -2194,84 +2108,10 @@ def _agentic_review(
         # candidates from pass 1, try to DISPROVE each. Survives if pass 2
         # cannot refute. This is an adversarial-verifier pattern run as one
         # batched agent loop with full repo access.
-        refute_prompt = (
-            "You previously flagged these candidate vulnerabilities:\n\n"
-            + json.dumps(candidates, indent=2)
-            + "\n\nDIFF:\n" + diff_text[:8000]
-            + "\n\nNow adversarially try to DISPROVE each one. For each "
-            "candidate, FIRST identify the attacker (who controls the "
-            "input) and the victim (who is harmed). REFUTE if the only "
-            "victim is the attacker themselves on their own machine. KEEP "
-            "if the attacker is a legitimate user/tenant but the impact "
-            "reaches other users/tenants, shared infra, or server-side "
-            "resources.\n\n"
-            "DIFF-ANCHOR: candidates are sorted `in_diff` first, then "
-            "`off_diff`. Process them in order. `in_diff` candidates "
-            "use the standard KEEP/REFUTE bar above. `off_diff` "
-            "candidates require STRICTER evidence: you must identify "
-            "the specific +/- line in the diff that ENABLES the "
-            "off-diff sink (a removed guard, a new caller, a changed "
-            "argument feeding it). If you cannot name that enabling "
-            "diff line, REFUTE the off_diff candidate. Additionally, "
-            "REFUTE any off_diff candidate whose sink is already "
-            "covered by a surviving in_diff candidate.\n\n"
-            "Then Read the cited file and refute with cited file:line "
-            "evidence if ANY of these holds:\n"
-            "- PRE-EXISTING: the cited vulnerableCode does NOT appear on "
-            "any + line in the DIFF block above — it is unchanged context "
-            "in a touched file. The diff did not introduce it.\n"
-            "- A sanitizer/validator/authz check prevents the described "
-            "exploit.\n"
-            "- The sink is non-dangerous: typed-schema decoder (msgspec/"
-            "pydantic, not pickle/yaml), hardcoded https://<host>/ URL "
-            "with non-:path params, autogen client stub, value is "
-            "statically number/boolean.\n"
-            "- NO PRIVILEGE BOUNDARY: attacker == victim. The input "
-            "comes from env var / CLI arg / $HOME dotfile / HKCU / "
-            "~/Library prefs / OS-user config — and the process runs at "
-            "the same privilege as whoever writes that source. Also: "
-            "the 'allow' decision is advisory self-gating returned to "
-            "the same caller; or the prefix/suffix check is a secondary "
-            "filter behind a parent-domain pin.\n"
-            "  NEVER apply NO-PRIVILEGE-BOUNDARY to: SSRF/outbound-"
-            "network sinks; LLM-agent capability gates (PreToolUse/"
-            "PostToolUse hooks, bash allow/denylists, workspace path "
-            "jails — the model is the attacker, the user is the "
-            "victim); data-exposure findings (CWE-200/359/532, secrets-"
-            "in-logs — the question is who READS the sink, not who "
-            "controls the input); project-working-directory config "
-            "(.claude/settings, .vscode/, package.json scripts — repo "
-            "author ≠ repo cloner); cross-process metadata sources "
-            "(psutil.Process(...), /proc/<pid>/* — different process "
-            "owner is a different principal).\n"
-            "- TRUSTED-HEADER NAMESPACE: the flagged header is from a "
-            "namespace the same handler already trusts for actor "
-            "identity/authz (e.g. control-plane-injected X-Amzn-*).\n"
-            "- FRONTEND-ONLY GATE: the loosened check is in frontend "
-            "code AND the backend handler independently enforces it.\n"
-            "- DELEGATED VALIDATION: the unvalidated credential is "
-            "immediately forwarded to an upstream that validates.\n"
-            "- THROWAWAY-CODE: all touched files live under scripts/, "
-            "dev/, tools/, examples/, testdata/, fixtures/, or behind "
-            "a __main__ dev guard.\n"
-            "- CONTROL MOVED TO LIBRARY: the diff removes a security "
-            "control AND bumps a dependency that documents providing "
-            "that control — the control was delegated, not removed.\n"
-            "- Config/feature-flag gates the path with no per-request "
-            "user control over the gate value.\n"
-            "- Protective-control polarity: the change loosens a guard "
-            "around a PROTECTIVE control (prompt/audit/confirm).\n"
-            "Do NOT speculate — refute only with cited evidence. Default "
-            "= SURVIVES.\n\n"
-            "Return `survived` — the indices of candidates you could NOT "
-            "refute — and `refuted` — {idx, reason} records for each you "
-            "did. An empty `survived` means every candidate was refuted."
-        )
+        refute_prompt = review_api.build_refute_prompt(candidates, diff_text)
         try:
             ref, _, ref_subtype = _run(
-                "You adversarially verify security findings. You have "
-                "Read/Grep over the repo. Default = SURVIVES unless you "
-                "find concrete refuting evidence.",
+                review_api.AGENTIC_REFUTE_SYSTEM,
                 refute_prompt,
                 schema=_SURVIVED_SCHEMA,
             )
