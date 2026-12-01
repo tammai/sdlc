@@ -17,7 +17,8 @@ domain model on. It runs only when the user asks; a normal setup never asks abou
    - `exists: true` → the file there is the user's: it is the starting draft, never replaced. Show it, and offer to
      extend it from the inputs below or to turn it on as it is (step 6). `on: true` too → it's on already: offer a
      review of it instead, and stop unless the user wants changes.
-2. Clean working tree (else ask the user to commit or stash), then branch `sdlc/objects`.
+2. Clean working tree (else ask the user to commit or stash). Branch `sdlc/objects` before writing anything (step 5
+   at the latest): nothing is written on the branch you came from.
 3. **Read what it's drafted from**, only what `$S objects` lists under `inputs`: `prd` (greenfield: the PRD is the
    source), `product` (impeccable's `PRODUCT.md`: its terminology is the product's own words) and each of `files`
    (brownfield: schema, models, types, enums and routes, schema first). `more` says how many matching files were
@@ -29,8 +30,8 @@ domain model on. It runs only when the user asks; a normal setup never asks abou
    (`- Bill, Receipt → Invoice`). The template is `${CLAUDE_PLUGIN_ROOT}/templates/objects-template.md`. The repo
    has UI files (`areas.ui`)? Each object also gets `Shown as`, naming components from `<docs>/design-system.md`
    (impeccable mode: `DESIGN.md`). **Hard stop at each batch:** the user approves, edits or drops each object before
-   anything is written, as setup's knowledge audit does. Nothing approved → write nothing, switch back to the branch
-   you came from, delete `sdlc/objects` and stop.
+   anything is written, as setup's knowledge audit does. Nothing approved → write nothing and stop (made `sdlc/objects`
+   already? switch back to the branch you came from and delete it).
 5. Write the approved objects to the `path` `$S objects` printed (adding to an existing file, never dropping what the
    user didn't). Keep it under 200 lines; Define reads only that much.
 6. `$S objects --enable` checks the file (`objects.py check`'s rules) and, when it passes, turns `objects` on in

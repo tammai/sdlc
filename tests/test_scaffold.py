@@ -109,6 +109,19 @@ class ScaffoldTest(ProjectTestCase):
         self.sc("step-done", "commit", "--complete")
         self.assertEqual(self.sc("status")["setup"], "complete")
 
+    def test_step_done_names_a_step_left_uncommitted(self):
+        # smoke test 3.20.0 C2: setup grouped several steps into one commit, so a resume could lose a done step's work
+        self.git("init", "-q")
+        self.init()
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "detect")
+        out = self.sc("step-done", "detect")
+        self.assertNotIn("uncommitted", out)  # only the lock changed: the next step's commit takes it
+        self.write(".claude/rules/sdlc.md", "rules\n")
+        out = self.sc("step-done", "rules")
+        self.assertEqual(out["uncommitted"], [".claude/rules/sdlc.md"])
+        self.assertIn("setup – rules", out["commit"])
+
     def test_commands_need_a_lock(self):
         self.assertIn("init", self.sc("migrations", expect=1)["error"])
 

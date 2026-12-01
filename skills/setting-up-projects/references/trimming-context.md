@@ -30,6 +30,8 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/context_diet.py" --root .`. It print
 
 ## 3. Show
 
+Always show this step once the user asked for the diet, even when nothing would be turned off (say so under the table). A plugin with an `off` or `duplicate` verdict is proposed whatever its `tokens`: an LSP lists no names, so it counts 0, yet it starts a language server in every session.
+
 One table, plugins first and then the rest, sorted by tokens:
 
 | Source | Est. tokens/call | Verdict | Reason |
