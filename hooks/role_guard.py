@@ -858,8 +858,10 @@ def unbranched_problem(data, root):
     except ValueError:
         return None
     features = list(sdlc_layout.active(root))
-    if not features or not writable:
+    if not writable:
         return None
+    if not features:
+        return default_branch_problem(data, root, writable)
     branched = set()
     for _, text in features:
         branched |= {n for n, rec in sdlc_scopes.feature_repos(text).items() if rec.get("branch")}
@@ -875,6 +877,53 @@ def unbranched_problem(data, root):
             return (f"sdlc: {found} is in {name}/, which the active feature hasn't branched yet. First run "
                     f"python3 {shlex.quote(script)} repo {feature} {name} (it creates the feature's branch there "
                     "from the default branch), then make the change.")
+    return None
+
+
+def setup_finished(root):
+    """True when the workbench's lock says setup is complete; anything else (no lock, unreadable, in progress) is
+    False: setup's own writes into an app repo (a greenfield generator) come before any feature."""
+    import sdlc_scopes
+    try:
+        lock = sdlc_scopes.read_repo_json(root, ".sdlc/scaffold.lock.json")
+        return isinstance(lock, dict) and isinstance(lock.get("setup"), dict) and lock["setup"].get("complete") is True
+    except Exception:
+        return False
+
+
+def on_default_branch(repo):
+    """The branch an app repo has checked out when it is its default (origin/HEAD's, else main or master), or when
+    git can't name one (a detached HEAD, git failing): a write there would land outside any feature branch. None when
+    it is on another branch."""
+    import gitq
+    code, current, _ = gitq.run(repo, "symbolic-ref", "--short", "-q", "HEAD")
+    current = current.strip() if code == 0 else ""
+    if not current:
+        return "a detached HEAD"
+    code, origin, _ = gitq.run(repo, "symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD")
+    defaults = {origin.strip().split("/", 1)[-1]} if code == 0 and origin.strip() else {"main", "master"}
+    return current if current in defaults else None
+
+
+def default_branch_problem(data, root, writable):
+    """With setup finished and no feature active, the deny reason when this call writes into a writable repo while it
+    is on its default branch: the write would land there, before any feature branches the repo (3.21.0 smoke K4).
+    A branch made by hand (a trivial change) and setup's own writes go ahead."""
+    if not setup_finished(root):
+        return None
+    for name in writable:
+        found = written(data, root, {canon(name)}, folders=True)
+        if deep_reason(found):
+            return deep_reason(found)
+        if not found:
+            continue
+        branch = on_default_branch(os.path.join(root, name))
+        if branch:
+            script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "state.py")
+            return (f"sdlc: {found} is in {name}/, which is on {branch}, and no feature is active. Start the feature "
+                    f"before writing any test or code there: in the workbench, git switch -c <feature>, then python3 "
+                    f"{shlex.quote(script)} new <feature> … and python3 {shlex.quote(script)} repo <feature> {name} "
+                    f"(it branches {name}/), then write. A trivial change: make a branch in {name}/ first.")
     return None
 
 

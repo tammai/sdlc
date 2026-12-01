@@ -2,7 +2,7 @@
 
 # Integrated or separated
 
-Decision: `${CLAUDE_PLUGIN_ROOT}/docs/adr/0034-separated-layout.md`. Asked right after the full-or-advisory question, on greenfield and brownfield alike, with the question tool (hard stop):
+Decision: `${CLAUDE_PLUGIN_ROOT}/docs/adr/0034-separated-layout.md`. Asked right after the full-or-advisory question, on greenfield and brownfield alike, with the question tool, in a call of its own (hard stop; never a tab beside the mode, team or checks questions). It is not the multi-app workbench of `workbench.md` (one repo per app): don't word an option as one.
 
 - **Integrated** (default, recommended when the team uses sdlc): sdlc's files go in this repo, as the rest of `SKILL.md` describes.
 - **Separated** (recommended when teammates don't use sdlc, their hooks would clash with sdlc's, or the history must stay free of sdlc): every sdlc file and record goes in a private `<project>-workbench` repo, and the codebase sits inside it, gitignored. The codebase may be one repo, a monorepo or polyglot; one codebase per workbench.
@@ -22,7 +22,7 @@ Name the answer in the `detect` step's commit. Integrated: carry on with `SKILL.
 - **Started in an empty folder, or one that is already the workbench:** that folder is the workbench. Ask for the codebase's clone URL (or the path of a checkout to move in) in the same question as the branch pattern (below).
 - **Started inside the codebase:** setup can't move the session. Say so, propose `<parent>/<project>-workbench/` with the codebase cloned (or moved) into it, and stop: the user restarts the session in the workbench and runs `/sdlc:setup` there. Write nothing in the codebase.
 
-The workbench's remote is a **private** repo of the user's: propose its name; creating it (`gh repo create --private`) is outward-facing, so only on the user's yes. No remote yet is fine: setup's commits stay local.
+The workbench's remote is a **private** repo of the user's. Ask it in the same question as the codebase URL and the branch pattern: propose a name and offer to create it now (`gh repo create <name> --private`), later, or never; creating it is outward-facing, so only on the user's yes. No remote yet is fine: setup's commits stay local.
 
 ## `detect`
 
@@ -61,6 +61,7 @@ No sdlc file, hook, rule, CI workflow, lint import, `.gitignore` line or commit 
 - Every session starts in the workbench. A session started in the codebase finds the workbench's `.sdlc/` but not its `.claude/`; its status line says to start in the workbench.
 - The codebase's own `.claude/settings.json` (the teammates' hooks and permissions) doesn't load in sdlc sessions: that's what keeps them from clashing.
 - A feature runs as in a workbench (`workbench.md`, Working in a workbench): `state.py repo <f> <codebase>` branches it before the first change there, `verify.py` runs its commands in its folder, `ship.py` lists the workbench then the codebase.
+- Claude Code adds its own `Co-Authored-By` line to the commits it makes, in the codebase too; that's Claude Code's commit attribution setting, not sdlc's, and the user turns it off there if teammates shouldn't see it.
 - To stop using sdlc: move `<codebase>/` out and delete the workbench.
 
 Report: the workbench's folder and remote, the codebase's folder and remote, the branch pattern, the skipped steps, and that sessions start in the workbench.
