@@ -4,7 +4,11 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
-- **Where secrets live.** Setup has a `secrets` step (also `/sdlc:setup secrets`, and a row in `/sdlc:setup settings`) that records the project's secrets store as `secrets.store`: `none`, `env-file`, `bitwarden`, `1password`, `doppler`, `platform` or `other`. For Bitwarden Secrets Manager, Define now shows its checks on every change: commands that need secrets run through `bws run --`, a secret's value is never printed into the session, one read-only machine account per environment. The optional integrations list names Bitwarden, 1Password and Doppler. No migration: repos set up before aren't asked; run `/sdlc:setup secrets` to record it ([ADR 0033](docs/adr/0033-secrets-store.md)).
+## 3.20.0 — 2026-12-01
+
+No migration: repos set up before aren't asked the new secrets step; run `/sdlc:setup secrets` to record it.
+
+- **Where secrets live.** Setup has a `secrets` step (also `/sdlc:setup secrets`, and a row in `/sdlc:setup settings`) that records the project's secrets store as `secrets.store`: `none`, `env-file`, `bitwarden`, `1password`, `doppler`, `platform` or `other`. For Bitwarden Secrets Manager, Define now shows its checks on every change: commands that need secrets run through `bws run --`, a secret's value is never printed into the session, one read-only machine account per environment. The optional integrations list names Bitwarden, 1Password and Doppler ([ADR 0033](docs/adr/0033-secrets-store.md)).
 
 ## 3.19.0 — 2026-12-01
 
