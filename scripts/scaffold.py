@@ -36,6 +36,7 @@ import sdlc_scopes  # noqa: E402
 PLUGIN_ROOT = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG = ".sdlc/config.json"
 LOCK = ".sdlc/scaffold.lock.json"
+SETUP_BRANCH = "sdlc/setup"  # setup works here; step-done commits each step on it
 SCRATCH = ".sdlc/.work"  # gitignored scratch: the lock's and config's temp copies go here while they're saved
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
@@ -552,8 +553,19 @@ def cmd_step_done(p, a):
     if pending:
         out["pending"] = pending
     import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    # Each step is its own commit, so an interrupted setup resumes from it. On setup's own branch (clean when it
+    # was made) this command makes that commit, lock included: told to, agents grouped steps (smoke test 3.20.1 C2)
+    code, branch, _ = gitq.run(p.root, "rev-parse", "--abbrev-ref", "HEAD")
+    if code == 0 and branch.strip() == SETUP_BRANCH:
+        gitq.run(p.root, "add", "-A")
+        msg = f"chore(sdlc): setup – {a.step}" + (" (pending)" if a.pending else "")
+        code, _, err = gitq.run(p.root, "commit", "-q", "-m", msg)
+        if code == 0:
+            out["committed"] = msg
+        elif gitq.run(p.root, "diff", "--cached", "--quiet")[0] != 0:  # something to commit, and it failed
+            out["commit_error"] = err.strip()[-300:] or f"git commit exited {code}"
+        return out
     code, status, _ = gitq.run(p.root, "status", "--porcelain", "--untracked-files=all")
-    # each step is its own commit, so an interrupted setup resumes from it; the lock is what this command just wrote
     loose = sorted({line[3:] for line in status.splitlines() if line[3:] and line[3:] != LOCK}) if code == 0 else []
     if loose:
         out["uncommitted"] = loose[:20]

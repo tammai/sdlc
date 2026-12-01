@@ -85,3 +85,4 @@ class TrimmingProcedureTest(unittest.TestCase):
         show = text.split("## 3. Show", 1)[1].split("## 4.", 1)[0]
         self.assertIn("Always show this step", show)
         self.assertIn("whatever its `tokens`", show)
+        self.assertIn("go inside the dialog", show)  # 3.20.1 C4: shown before the dialog, it was never seen

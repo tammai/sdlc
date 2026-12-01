@@ -30,6 +30,7 @@ class SecretsStoreTest(unittest.TestCase):
         self.assertIn("**Ask first** (hard stop)", step)
         self.assertIn("$S secrets --store", step)
         self.assertIn("Never read or print a secret's value", step)
+        self.assertIn("a dialog of its own", step)  # 3.20.1 C10: bundled, it lost its bitwarden option
 
     def test_every_store_the_script_takes_is_offered(self):
         import sys

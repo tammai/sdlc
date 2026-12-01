@@ -2,7 +2,8 @@
 
 Records where the project's secrets live, so Define can weigh how a change gets them (ADR 0033). Setup asks it after `deploy`; `/sdlc:setup secrets` runs it alone, as the skill's `/sdlc:setup <step>` sentence says. `/sdlc:upgrade` doesn't ask it in a repo set up before.
 
-1. **Ask first** (hard stop): where the secrets live, proposed from what the repo shows.
+1. **Ask first** (hard stop), in a dialog of its own, never as a tab beside another step's question: where the secrets
+   live, proposed from what the repo shows.
 
    | Store | Pick it when |
    |---|---|
