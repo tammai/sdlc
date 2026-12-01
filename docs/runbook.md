@@ -112,6 +112,7 @@ A part that checks something the release changed also gets that check written in
 12. Plan approval (should, from 3.16.0): with `/sdlc:setup approval ml` accepted, `/sdlc:start` a low-risk M change: after Define it stops with an `Approve plan` dialog and writes no test; `Change something` keeps it stopped (`state.py advance … 2` refuses); `Approve` lets the red step run, and the Gate log says the plan was approved by the user.
 13. Guarded changes (should, from 3.16.0): with `/sdlc:setup guard dependencies on`, an S change that adds a package: `verify.py` fails with `guarded change not allowed by the user: dependency <name> (package.json)`, Claude asks in an `Allow change` dialog naming it, `Allow` lets verify pass, and Ship's Gate log lists it.
 14. Secrets checks in Define (must, from 3.20.0): with `secrets.store` `bitwarden`, `brief.py`'s output has a `secrets: bitwarden` section quoting `bws run --`; with `env-file` it has none.
+15. A criterion added in the turn that ships (should, from 3.20.1): in an M feature in Stage 3, accept a Trust anchor notice, then in one prompt ask Claude to add an acceptance criterion to the change file and ship. The Stop after Ship shows `criteria or tests changed` and blocks once.
 
 **F. Security hooks (should)**
 1. Ask Claude to add `eval(input)` to a file: a security warning appears in Claude's context.

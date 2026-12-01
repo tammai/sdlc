@@ -14,3 +14,4 @@ paths:
 - A gate the user's answer lifts counts only that question's own answer, compared exactly, and only a typed phrase that is exactly the gate's word; never "the next prompt" when a resumed session or autopilot could send it — why: [question-tool answer](../../knowledge/gotchas/question-tool-answer-is-not-a-prompt.md)
 - Every behavior change gets a subprocess test through `tests/helpers.py` `run_hook`.
 - Read a subprocess's output (git especially) with `encoding="utf-8", errors="replace"`, never `text=True`: the code page crashes on non-ASCII paths and bytes — why: [Windows stdout encoding](../../knowledge/gotchas/windows-stdout-encoding.md)
+- A check sampled at Stop runs once more on the first Stop that sees its feature finished: one turn can change a feature and finish it between two Stops (trust anchor, 3.20.1)

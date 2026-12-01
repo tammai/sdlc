@@ -4,7 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
-Fixes for the 3.20.0 known issues:
+## 3.20.1 — 2026-12-01
+
+No migration. Fixes for the 3.20.0 known issues:
 - **The trust anchor checks a feature once more after it finishes.** Ship can finish a feature between two Stops, and that last stretch went unchecked, so a criterion added to the change file in the turn that ships went through without a notice. The first Stop that sees a feature done now runs every check on it once more.
 - **The context diet always shows its table** once you ask for it, and proposes a plugin with an `off` or `duplicate` verdict even at 0 listed tokens (an LSP lists no names but still starts a language server).
 - **`scaffold.py step-done` names a step's uncommitted files** (`uncommitted`, with a `commit` line), so setup commits each step before the next, which an interrupted setup resumes from.
