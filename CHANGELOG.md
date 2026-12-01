@@ -4,6 +4,15 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+Fixes for the 3.20.0 known issues:
+- **The trust anchor checks a feature once more after it finishes.** Ship can finish a feature between two Stops, and that last stretch went unchecked, so a criterion added to the change file in the turn that ships went through without a notice. The first Stop that sees a feature done now runs every check on it once more.
+- **The context diet always shows its table** once you ask for it, and proposes a plugin with an `off` or `duplicate` verdict even at 0 listed tokens (an LSP lists no names but still starts a language server).
+- **`scaffold.py step-done` names a step's uncommitted files** (`uncommitted`, with a `commit` line), so setup commits each step before the next, which an interrupted setup resumes from.
+- **`/sdlc:setup objects` only has to branch before it writes**, not before it shows the draft: nothing is written on the branch you came from either way.
+- **The flow says the file-writing tool makes a missing folder itself,** the reason an S change file was written with `mkdir -p … && cat <<EOF`.
+- **Eject's report names only what the plan removes,** not a fixed list (it named an `AGENTS.md` block a repo didn't have).
+- **The setup diagram draws all 17 common steps,** PRD, deploy, secrets, Definition of Done and review rounds included.
+
 ## 3.20.0 — 2026-12-01
 
 No migration: repos set up before aren't asked the new secrets step; run `/sdlc:setup secrets` to record it.

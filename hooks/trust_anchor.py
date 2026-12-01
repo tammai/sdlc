@@ -13,7 +13,8 @@ check, so this can't prevent a change; it makes one visible. For each active fea
     passing full run of the current code, at every size (that run is Review's evidence)
   - leaving Review while the latest round of a review's report says `VERDICT: FAIL`, unless the user waived it
   - verify.py's record of its last run differs from the freshness hook's own copy (a hand-edited record)
-  - a feature seen active stopped being active, other than by finishing (`Status: done`)
+  - a feature seen active stopped being active, other than by finishing (`Status: done`); one that finished since the
+    last Stop gets every check above once more on the next, so a criterion changed in the turn that ships still shows
 Only current features (`Process: 3`) are anchored; an older one is migrated by `state.py migrate`, and a current one whose `Process:`
 line changes keeps its anchor, so the change is a notice. A new notice blocks the stop once, with a systemMessage so the user sees it; it doesn't block again. The user's
 reply accepts it: the values its notices showed become the new anchor. Only the user's reply clears a notice: a prompt, or their
@@ -364,7 +365,7 @@ def main():
         saved = {}
     relaxed = config_notice(root, saved, replied)
     advisory = sdlc_scopes.advisory(sdlc_scopes.gate_root(root) or root)
-    features, left = {}, []
+    features, left, finished = {}, [], {}
     seen = set()
     located = sdlc_layout.features(root)
     for name, f in ({} if advisory else located).items():  # advisory: only the mode change is said
@@ -380,7 +381,9 @@ def main():
             # is the one normal way out, from Ship on (Ship can be reached and finish between two Stops)
             if status != "done" or max(stage(text) or 0, was.get("stage") or 0) < sdlc_layout.SHIP:
                 left.append(f"{name}: Status: active → {status or 'missing'} at Stage {was.get('stage')}")
-            was["status"] = status
+                was["status"] = status
+            else:  # finished since the last Stop: what changed in that stretch is checked once more, then never
+                features[name], finished[name] = text, True
     for name, was in saved.items():
         if advisory or name == sdlc_scopes.CONFIG_KEY:
             continue
@@ -391,11 +394,13 @@ def main():
         for name, anchor in saved.items():
             if anchor.get("notices") and name != sdlc_scopes.CONFIG_KEY:
                 accept(anchor)
+        for name in finished:
+            saved[name]["status"] = "done"
     else:
         new, shown = list(left) + ([relaxed] if relaxed else []), []
         for name, text in features.items():
             anchor = saved.setdefault(name, {})
-            anchor["status"] = "active"
+            anchor["status"] = "done" if name in finished else "active"
             stricter_now = []
             notices = check(root, name, text, anchor, stricter_now)
             shown += [f"{name}: {n}" for n in stricter_now]

@@ -551,6 +551,13 @@ def cmd_step_done(p, a):
     out = {"completed_steps": setup["completed_steps"], "complete": setup.get("complete", False)}
     if pending:
         out["pending"] = pending
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    code, status, _ = gitq.run(p.root, "status", "--porcelain", "--untracked-files=all")
+    # each step is its own commit, so an interrupted setup resumes from it; the lock is what this command just wrote
+    loose = sorted({line[3:] for line in status.splitlines() if line[3:] and line[3:] != LOCK}) if code == 0 else []
+    if loose:
+        out["uncommitted"] = loose[:20]
+        out["commit"] = f"commit this step now (chore(sdlc): setup – {a.step}), before the next one"
     return out
 
 

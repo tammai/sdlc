@@ -4,6 +4,7 @@ import math
 import os
 import subprocess
 import sys
+import unittest
 
 from helpers import PLUGIN_ROOT, ProjectTestCase
 
@@ -73,3 +74,14 @@ class ContextDietTest(ProjectTestCase):
         self.assertTrue(any(f.endswith("installed_plugins.json") for f in files), out["problems"])
         self.assertIn("sdlc@sdlc", files)  # enabled, but its folder can't be found
         self.assertEqual(src["code-review"]["verdict"], "duplicate")
+
+
+class TrimmingProcedureTest(unittest.TestCase):
+    def test_the_table_is_shown_and_a_zero_token_off_verdict_is_proposed(self):
+        # smoke test 3.20.0 C4: swift-lsp came back `off` at 0 tokens, and setup skipped the table and the question
+        with open(os.path.join(PLUGIN_ROOT, "skills", "setting-up-projects", "references", "trimming-context.md"),
+                  encoding="utf-8") as f:
+            text = f.read()
+        show = text.split("## 3. Show", 1)[1].split("## 4.", 1)[0]
+        self.assertIn("Always show this step", show)
+        self.assertIn("whatever its `tokens`", show)

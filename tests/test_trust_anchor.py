@@ -219,6 +219,25 @@ class TrustAnchorTest(ProjectTestCase):
                    .replace("Status: active", "Status: done"))
         self.assertIsNone(self.stop())
 
+    def test_a_criterion_changed_in_the_turn_that_finishes_is_still_a_notice(self):
+        # Stops are samples: Review edits a criterion, then Ship finishes before the next Stop (smoke test 3.20.0 G3)
+        change = "# Change\n\n## Acceptance criteria\n\n- **AC-001** login works\n"
+        self.write("docs/sdlc/changes/login.md", change)
+        self.write(".sdlc/config.json", json.dumps({"docs_dir": "docs/sdlc"}))
+        self.write(".sdlc/state/login.md", STATE.format(track="M", risk="low", base=self.base, stage=3))
+        self.full_run()
+        self.stop()  # docs_dir differs from Base here: accepted, so only the criterion is left to show
+        self.prompt()
+        self.assertIsNone(self.stop())
+        self.write("docs/sdlc/changes/login.md", change + "- **AC-002** logout works\n")
+        self.write(".sdlc/state/login.md", STATE.format(track="M", risk="low", base=self.base, stage=4)
+                   .replace("Status: active", "Status: done"))
+        out = self.stop()
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("criteria or tests changed", out["systemMessage"])
+        self.prompt()  # accepted: a finished feature isn't checked again
+        self.assertIsNone(self.stop())
+
     def test_review_writing_its_section_of_change_md_is_not_a_notice_but_editing_a_criterion_is(self):
         change = "# Change\n\n## Acceptance criteria\n\n- **AC-001** login works\n"
         self.write("docs/sdlc/changes/login.md", change)
