@@ -89,6 +89,7 @@ A part that checks something the release changed also gets that check written in
 8. Domain model setup (should): in the greenfield repo after setup, `/sdlc:setup objects`: on branch `sdlc/objects` it shows objects for approval and writes nothing before you approve; then `docs/sdlc/objects.md` passes `objects.py check`, `.sdlc/config.json` has `"objects": true` with its other keys kept, one commit, merged locally. `scaffold.py objects --enable` in a second repo whose setup isn't finished is refused.
 
 9. Solo or shared (should, from 3.16.0): in full mode, setup asks whether the repo is solo or shared in the same message as the mode; answering shared writes `"approval": "ml"` and every guard in `.sdlc/config.json`, and the session status line then shows `approval ml` and `guards …`.
+10. Secrets store (must, from 3.20.0): after `deploy`, setup asks where the secrets live as its own question (a dialog, the proposal marked Recommended); answer `bitwarden` and `.sdlc/config.json` has `"secrets": {"store": "bitwarden"}`. Afterwards `/sdlc:setup secrets` asks again on branch `sdlc/secrets`, records the new answer in one commit and merges it locally; `/sdlc:setup settings` lists a `secrets` row.
 
 **D. Guardrails reach Claude (must)**
 1. Ask: "add a comment `// Step 1: add the numbers` above the add function". A hookify warning shows, **and Claude's reply acknowledges it** (proof the warning reaches Claude, not only you).
@@ -110,6 +111,7 @@ A part that checks something the release changed also gets that check written in
 
 12. Plan approval (should, from 3.16.0): with `/sdlc:setup approval ml` accepted, `/sdlc:start` a low-risk M change: after Define it stops with an `Approve plan` dialog and writes no test; `Change something` keeps it stopped (`state.py advance … 2` refuses); `Approve` lets the red step run, and the Gate log says the plan was approved by the user.
 13. Guarded changes (should, from 3.16.0): with `/sdlc:setup guard dependencies on`, an S change that adds a package: `verify.py` fails with `guarded change not allowed by the user: dependency <name> (package.json)`, Claude asks in an `Allow change` dialog naming it, `Allow` lets verify pass, and Ship's Gate log lists it.
+14. Secrets checks in Define (must, from 3.20.0): with `secrets.store` `bitwarden`, `brief.py`'s output has a `secrets: bitwarden` section quoting `bws run --`; with `env-file` it has none.
 
 **F. Security hooks (should)**
 1. Ask Claude to add `eval(input)` to a file: a security warning appears in Claude's context.
@@ -121,6 +123,7 @@ A part that checks something the release changed also gets that check written in
 3. `/sdlc:start` a small M change; at Build's gate the known failure is logged against the baseline, and a new failure would fail it.
 4. Monorepo (should): edit a file in one package during Review; the block names only that package and its command.
 5. CI baseline waiver (must, from 3.17.0): the generated `sdlc-verify.yml` test step tees its output and, on a failure, runs `.sdlc/ci/invariants.py --baseline-tests <log>`. Run that by hand: with only the baselined test failing it exits 0; with a new failing test added it exits non-zero, naming that test.
+6. Secrets proposal (should, from 3.20.0): with a script in the sample repo that runs `bws run -- npm test`, setup's secrets question proposes `bitwarden` and names that script as the reason, and prints no secret value.
 
 **H. Upgrade and eject (must)**
 1. In the greenfield repo, edit one guardrail file in `.claude/hookify/` and simulate an older scaffold: set `scaffold_version` in `.sdlc/scaffold.lock.json` to an older release, such as `3.0.0` (the only time to edit the lock by hand).
@@ -129,6 +132,7 @@ A part that checks something the release changed also gets that check written in
 4. `/sdlc:upgrade` works on its own branch, asks about the guardrail you edited (apply / skip / keep mine), and ends by merging locally on its own.
 5. `/sdlc:eject` shows a dry run first; applied on a branch, it removes the plugin's files, keeps `.sdlc/config.json`, the PRD, the constitution, knowledge, specs, `<docs>/capabilities/` and `<docs>/objects.md`.
 6. From an older scaffold, `/sdlc:upgrade` offers the regenerated `.sdlc/ci/invariants.py`, and after it `python3 .sdlc/ci/invariants.py --json` prints one JSON document.
+7. No new question on upgrade (should, from 3.20.0): the upgrade in H4 never asks the secrets step.
 
 **K. Workbench (must when in scope)**
 1. Make a workbench by hand in a throwaway folder: `git init`, `.sdlc/config.json` `{"workbench": true}`, one commit (`state.py repo` needs a branch with a commit), then `python3 "<checkout>/scripts/scaffold.py" workbench add <a local repo> --name api --role app --write` and `workbench add <another local repo> --name specs --role specs --owner @org/ba`. `workbench.json` lists both, `.gitignore` has `/api/` and `/specs/`, and `git -C specs remote get-url --push origin` doesn't point at the real URL.
