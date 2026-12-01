@@ -50,3 +50,4 @@
 - 2026-11-29 add knowledge/gotchas/ci-checkout-has-one-commit.md — a test reading the feature's Base failed in CI's one-commit checkout; generated CI needs fetch-depth 0 to read the baseline at Base (from 3.18.0 release distill)
 - 2026-11-29 update knowledge/gotchas/text-guards-dont-converge.md — matching .gitignore lines by text failed three review rounds; decide by what the folder holds (from 3.18.0 release distill)
 - 2026-11-29 update .claude/rules/tests.md — a test that reads an older commit skips when CI's clone doesn't have it (from 3.18.0 release distill)
+- 2026-12-01 update .claude/rules/skills.md — setting-up-projects/SKILL.md is at its size limit; new steps go in a reference (from 3.20.0 release distill)
