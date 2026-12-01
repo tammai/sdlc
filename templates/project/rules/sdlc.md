@@ -6,3 +6,4 @@
 - A full test run is that `test` command with no filters (no file, name or package arguments). In a monorepo each package has its own, run from its `path`; only that package's results go fresh.
 - Known pre-existing failures are listed in `{{config.baseline}}`; only new failures block Review.
 - Project principles: `{{layout.constitution}}`. Team knowledge: open `knowledge/index.md` and follow links on demand; don't read the folder wholesale.
+- A rule, correction or lesson to keep (the user says "remember", "always" or "never", or corrects you) goes into the repo with `sdlc:managing-knowledge`: CLAUDE.md, a `.claude/rules/` file, or a `knowledge/` doc (a procedure is a runbook in `knowledge/runbooks/`). Never only into your own memory: it stays on one machine and account, so teammates, other agents and your next machine never see it.

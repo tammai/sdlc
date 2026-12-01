@@ -1,6 +1,6 @@
 ---
 name: managing-knowledge
-description: Files a lesson, decision, gotcha or runbook into the right loading tier (CLAUDE.md, path-scoped rule or knowledge/ doc) so context stays small; also sets up and audits a knowledge base. Use when saving something future agents need, or when CLAUDE.md grows long.
+description: Files a lesson, decision, gotcha or runbook into the right loading tier (CLAUDE.md, path-scoped rule or knowledge/ doc) so context stays small; also sets up and audits a knowledge base. Use when saving something future agents need (a rule or correction the user says to remember, instead of the agent's own memory), or when CLAUDE.md grows long.
 ---
 
 `${CLAUDE_PLUGIN_ROOT}` is the sdlc plugin's folder. Claude Code fills it in; on other agents it stays as written, so use the installed plugin's folder instead: the one above this file that holds `scripts/` and `skills/`.
@@ -16,6 +16,8 @@ Goal: the agent sees the right knowledge at the right moment, and nothing else. 
 | **1 · Always** | `CLAUDE.md` (repo root) | Every session, at launch | ≤ 60 lines total |
 | **2 · By area** | `.claude/rules/<area>.md` with `paths:` | Automatically, the first time the agent reads/edits a matching file | ≤ 30 lines each |
 | **3 · On demand** | `knowledge/**.md` (OKF) | Only when a tier-1/2 line or `knowledge/index.md` points there and the task needs it | No limit; one concept per file |
+
+**Not the agent's own memory.** Claude Code's auto-memory (and any agent's per-user memory) lives on one machine under one account: teammates, other agents and the same user on another machine never see it. Anything worth keeping goes into one of the tiers above, committed with the work. A note that only matters to one person's setup (their editor, their shell) is the one exception.
 
 Enforcement sits beside the tiers: anything that was corrected twice and can be checked mechanically becomes a hook (`/sdlc:hookify`), not more text.
 
