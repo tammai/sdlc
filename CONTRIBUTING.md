@@ -21,6 +21,7 @@ sdlc/
 │                            flow for M and L; review-brief, backlog-slices, ui-work when named), setting-up-projects/ runs setup/upgrade/eject
 │                            (references/trimming-context.md: /sdlc:context-diet; design-mode.md: the design step and
 │                            /sdlc:setup design; workbench.md: greenfield with two or more apps, one repo per app;
+│                            separated.md: a private workbench around one codebase that holds nothing of sdlc;
 │                            stacks.md: the preferred stacks greenfield proposes from); managing-knowledge/references/ holds
 │                            claude-md-improver.md and its folder; project-constitution/references/stack-principles.md
 ├── hooks/

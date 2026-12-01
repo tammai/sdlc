@@ -51,6 +51,21 @@ flowchart LR
 
 Existing monorepos keep their layout.
 
+### Integrated or separated
+
+Setup's second question (after full or advisory) is where sdlc's files go ([ADR 0034](../adr/0034-separated-layout.md)):
+
+- **Integrated** (default): in your repo, as everything above describes.
+- **Separated**: in a private `<project>-workbench` repo of your own, with the codebase (one repo, a monorepo or polyglot) cloned inside it and gitignored. Pick it when teammates don't use sdlc, when their hooks would clash with sdlc's, or to keep the history free of sdlc.
+
+```
+myproj-workbench/          private repo; every session starts here
+  .sdlc/  .claude/  knowledge/  workbench.json
+  myproj/                  the team's repo, untouched
+```
+
+The codebase gets no sdlc file, hook, rule, CI or lint import. `scaffold.py separated myproj --url <url> [--branch-pattern feat/{slug}]` records it. Its commands live in the workbench's config and run in `myproj/`. A feature branches the codebase under your pattern (`{feature}`, the default, or `{slug}`), commits there with the title alone, and `ship.py` opens its PR with a body of what changed and how it was verified, with nothing about sdlc. It refuses a codebase change that holds a plugin file, and doctor reports one. The codebase's own `.claude/settings.json` (your teammates' hooks) doesn't load in these sessions. Procedure: `skills/setting-up-projects/references/separated.md`.
+
 ## Common steps (both modes)
 
 | Step | Notes |

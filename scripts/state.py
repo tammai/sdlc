@@ -664,10 +664,25 @@ def record_repo(root, name, text):
     if branch in defaults:
         raise Refused(f"the workbench is on {branch}, a default branch: the feature's branch is named after the "
                       "workbench's, so check out the feature's branch in the workbench first")
+    if sdlc_scopes.separated(root) == name:  # the codebase's branch follows the team's convention (ADR 0034)
+        cfg, _ = sdlc_scopes.repo_config(root)
+        try:
+            branch = sdlc_scopes.branch_name((cfg or {}).get("branch_pattern"), branch)
+        except ValueError as e:
+            raise Refused(f"config {e}; fix it with scaffold.py separated {name} --branch-pattern <pattern>")
+        if branch in defaults:
+            raise Refused(f"config branch_pattern gives {branch}, a default branch: fix it with scaffold.py separated "
+                          f"{name} --branch-pattern <pattern>")
     base = git_run(repo, "rev-parse", start + "^{commit}")[1]
     if git_run(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] == 0:
         # Left by a run that branched but didn't get to record it: adopted when checked out and grown from the base
         current = git_run(repo, "branch", "--show-current")[1]
+        ahead = git_run(repo, "rev-list", "--count", f"{base}..{branch}")[1]
+        if sdlc_scopes.separated(root) == name and ahead not in ("", "0"):
+            # a pattern like feat/{slug} can name an earlier feature's branch: its commits would ship with this one
+            raise Refused(f"{name} already has a branch {branch} with {ahead} commit(s) on it, from another feature "
+                          f"whose name gives the same branch: merge or rename it in {name}/, or change config "
+                          "branch_pattern, then run this again")
         if current != branch or git_run(repo, "merge-base", "--is-ancestor", base, branch)[0] != 0:
             raise Refused(f"{name} already has a branch {branch} that isn't checked out or doesn't start from {start}: "
                           f"check it out in {name}/ to use it, or rename it, then run this again")

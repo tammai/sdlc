@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Separated setup: keep sdlc out of the codebase.** Setup now asks, right after full or advisory, whether sdlc's files go in the repo (integrated, as before) or in a private `<project>-workbench` around it (separated, [ADR 0034](docs/adr/0034-separated-layout.md)). Separated, the codebase (one repo, a monorepo or polyglot) gets nothing from sdlc. Its commands live in the workbench and run in its folder, its branches follow your `branch_pattern`, its commits carry the title alone, and its PR body says nothing about sdlc. `ship.py` refuses a change that puts a plugin file there, doctor reports one, and a session started inside the codebase is told to start in the workbench. New: `scaffold.py separated`, config `separated` and `branch_pattern`.
+
 Fixes for the 3.20.0 known issues:
 - **The trust anchor checks a feature once more after it finishes.** Ship can finish a feature between two Stops, and that last stretch went unchecked, so a criterion added to the change file in the turn that ships went through without a notice. The first Stop that sees a feature done now runs every check on it once more.
 - **The context diet always shows its table** once you ask for it, and proposes a plugin with an `off` or `duplicate` verdict even at 0 listed tokens (an LSP lists no names but still starts a language server).
