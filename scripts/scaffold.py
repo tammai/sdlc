@@ -3519,7 +3519,7 @@ def build_parser():
     s.add_argument("--enable", action="store_true",
                    help="turn an installed but disabled impeccable plugin on for this repo, on this machine")
     s.set_defaults(fn=cmd_design)
-    s = sub.add_parser("review-rounds", help="the last review round before the user decides (2 to 5); with a number, "
+    s = sub.add_parser("review-rounds", help="the last review round before the user decides (2 to 9); with a number, "
                                              "record it")
     s.add_argument("rounds", nargs="?")
     s.set_defaults(fn=cmd_review_rounds)

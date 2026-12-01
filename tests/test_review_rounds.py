@@ -86,6 +86,15 @@ class ReviewRoundsTest(ProjectTestCase):
         self.assertEqual(self.edit(), "deny")
         self.assertIn("login (round 3): the last review round allowed", self.reason())
 
+    def test_a_cap_of_nine_stops_at_round_nine(self):
+        self.prompt("/sdlc:setup review-rounds 9")
+        for n in range(1, 9):
+            self.report(n, "FAIL — 1 high: H1")
+            self.assertIsNone(self.edit(), n)  # rounds up to 9 run without asking
+        self.report(9, "FAIL — 1 high: H1")
+        self.assertEqual(self.edit(), "deny")
+        self.assertIn("login (round 9): the last review round allowed", self.reason())
+
     def test_a_raise_waits_for_the_users_prompt_a_lower_cap_applies_at_once(self):
         self.report(1, "FAIL — 1 high: H1")
         self.report(2, "FAIL — 1 high: H1")
@@ -196,7 +205,7 @@ class ReviewRoundsTest(ProjectTestCase):
     def test_an_out_of_range_typed_cap_is_named_not_granted(self):
         self.report(1, "FAIL — 1 high: H1")
         self.report(2, "FAIL — 1 high: H1")
-        self.assertIn("2 to 5", self.said("/sdlc:setup review-rounds 9"))
+        self.assertIn("2 to 9", self.said("/sdlc:setup review-rounds 10"))
         self.assertEqual(self.edit(), "deny")  # not a grant either
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes through read-only modes")
@@ -294,7 +303,7 @@ class ReviewRoundsTest(ProjectTestCase):
         self.report(1, "FAIL — 1 high: H1")
         self.report(2, "FAIL — 1 high: H1")
         self.assertIsNone(self.edit())  # the committed 4 holds: a bad value below must be what lowers it
-        for bad in (None, "4", True, 3.5, 1, 6, "not an object"):
+        for bad in (None, "4", True, 3.5, 1, 10, "not an object"):
             if bad == "not an object":
                 self.write(".sdlc/config.json", "[5]")
             else:
@@ -302,7 +311,7 @@ class ReviewRoundsTest(ProjectTestCase):
             self.assertEqual(self.edit(), "deny", bad)
         self.config(2)
         self.assertEqual(self.edit(), "deny")  # the ceiling follows a readable 2
-        for bad in ("1", "6", "x", "\u0663"):  # typed values out of range, or not ASCII digits, set nothing
+        for bad in ("1", "10", "x", "\u0663"):  # typed values out of range, or not ASCII digits, set nothing
             self.prompt(f"/sdlc:setup review-rounds {bad}")
             with open(self.path(".sdlc/.work/review-rounds.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["login"]["ceiling"], 2, bad)

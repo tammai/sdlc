@@ -8,7 +8,7 @@ subagent and skill, so the agent can only read and ask the user: one more round,
 `.sdlc/.work/findings/` stay open, so a round-3 reviewer still finishing its report isn't cut off, and so do the
 project's test command and the plugin's verify.py, which change no code (the freshness hook asks for a run before
 Review's turn ends).
-The last round is config's `review_rounds` (2 to 5, default 2). It is a safety stop, so the agent's own edit to config
+The last round is config's `review_rounds` (2 to 9, default 2). It is a safety stop, so the agent's own edit to config
 can only lower it. Each feature keeps a ceiling (`ceiling` in the store): it starts at the value committed at the
 feature's Base, follows config down whenever config is lower, and goes up only when the user types
 `/sdlc:setup review-rounds <n>`. The hook reads that number from the prompt itself and writes it into config, so it
@@ -32,7 +32,7 @@ import user_answer  # sibling hook: an AskUserQuestion answer the user gave in t
 import verify_freshness as vf  # sibling hook: project root
 
 CAP = 2  # default: the review, then the check of its fixes
-MOST = 5  # beyond this the cap is no longer a stop
+MOST = 9  # beyond this the cap is no longer a stop
 STATE = os.path.join(".sdlc", ".work", "review-rounds.json")
 # The user's own command, as typed: /sdlc:setup, /setup, or a Codex skill's $sdlc-setup
 SET = re.compile(r"\s*[/$](?:sdlc[:-])?setup\s+review-rounds\s+([0-9]{1,3})\s*$", re.I)
