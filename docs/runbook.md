@@ -179,6 +179,7 @@ Every command prints one JSON object. Exit codes: 0 ok, 1 error, 2 refused becau
 | `relocate [--docs-dir <d>] [--apply]` | move an old-layout repo: state to `.sdlc/state/`, a feature's `change.md` to `<d>/changes/<feature>.md` and its other documents to `<d>/intents/<feature>/`, with `git mv`; tracked files only; dry run unless `--apply`; clean tree only; all or nothing (any conflict moves nothing); records `docs_dir` |
 | `status` | setup state, steps done, drift (`current` / `behind` / `ahead` / `plugin_too_old`), pending migrations, file states, `layout`, and `docs_site` (the file that shows `docs/` is published as a site) |
 | `config` | effective config: plugin defaults merged with the project's overrides |
+| `settings` | each setting `/sdlc:setup` changes: the value honoured now, the value config asks when a relaxation is still pending, default or not, and the command that changes it; read-only, behind `/sdlc:setup settings` |
 | `step-done <step> [--complete] [--pending <why>]` | record setup progress (resumable); `--pending` holds a step open (it runs again on resume, and `--complete` refuses until it's done) |
 | `contract` | check the commands per scope: required ones present, package paths exist, tools on PATH; reports the recorded runs |
 | `commands` | scopes plus the install steps and verify plan, each with its directory |

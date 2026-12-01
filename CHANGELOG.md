@@ -4,6 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+### Added
+- **`/sdlc:setup settings`, a settings menu:** it shows every setting `/sdlc:setup` can change (value, default or not, a relaxation still waiting for your reply to the trust anchor), then asks which to change and changes it through the existing subcommand, so validation and the trust anchor work as before. `scaffold.py settings` is the read-only report behind it.
+
 ### Changed
 - **`review_rounds` goes up to 9** (was 5): a repo can allow up to 9 review rounds before the agent stops and asks you. The minimum stays 2, and the agent's own edit to config can still only lower the cap ([ADR 0029](docs/adr/0029-configurable-review-round-cap.md)).
 

@@ -1222,6 +1222,110 @@ def render_text(template_text, p):
     return text
 
 
+BY_HAND = ("commands", "packages", "areas", "ci", "rules")
+
+
+def cmd_settings(p, a):
+    """What each setting /sdlc:setup changes is now, for the settings menu, each row from the reader that enforces it:
+    `value` (what it honours), `asked` when config asks otherwise (`pending`: a relaxation the user hasn't accepted;
+    `enforced: false`: advisory mode runs no flow), `invalid` for a value in config that reader ignores, `default`,
+    `at` for a row set in the workbench rather than here, and the command that changes it. Writes nothing: every change
+    goes through its own setter."""
+    import review_rounds
+    if p.lock is None:
+        raise Refused("this repo isn't set up for sdlc yet: run /sdlc:setup first")
+    gating = gating_report(p)
+    gate = script_gate(p)
+    gate_cfg = (sdlc_scopes.repo_config(gate)[0] or {}) if gate else {}
+    cfg = p.config or {}
+    advisory = gating["effective"]["mode"] == "advisory"
+    at = gate if os.path.realpath(gate) != os.path.realpath(p.root) else None
+    show = lambda keys: [sdlc_scopes.guard_name(k) for k in keys]  # noqa: E731
+    rounds = review_rounds.configured(gate_cfg.get("review_rounds"))
+    team = gate_cfg.get("team") is True
+    done, done_problem = sdlc_scopes.done_config(gate)
+    deploy, deploy_bad = stored_deploy(p)
+    objects_on, objects_why = objects_switch(p)
+    story = cfg.get("storybook")
+
+    def bad(c, key, ok):  # the raw value when one is there and its reader ignores it
+        return c[key] if key in c and not ok(c[key]) else None
+    rows = [
+        dict(name="mode", value=gating["effective"]["mode"], asked=gating["mode"], default="full", gate=True,
+             change="mode full|advisory", invalid=bad(gate_cfg, "mode", lambda v: v in sdlc_scopes.MODES)),
+        dict(name="skip", value=gating["effective"]["skip"], asked=gating["skip"], default=[], gate=True,
+             change=f"skip {'|'.join(sdlc_scopes.SKIPPABLE)} … (or skip --clear)",
+             invalid=bad(gate_cfg, "skip", lambda v: isinstance(v, list) and set(v) <= set(sdlc_scopes.SKIPPABLE))),
+        dict(name="approval", value="high-risk" if advisory else sdlc_scopes.approval(gate), gate=True,
+             asked=sdlc_scopes.approval_configured(gate), default="high-risk", off=advisory,
+             change=f"approval {'|'.join(sdlc_scopes.APPROVALS)}",
+             invalid=bad(gate_cfg, "approval", lambda v: v in sdlc_scopes.APPROVALS)),
+        dict(name="guards", value=show(sdlc_scopes.guards(gate)), asked=show(sdlc_scopes.guards_configured(gate)),
+             default=[], gate=True, change=f"guard {'|'.join(show(sdlc_scopes.GUARDS))} on|off (or checks solo|shared)",
+             invalid=bad(gate_cfg, "guards", lambda v: isinstance(v, dict) and all(
+                 k in sdlc_scopes.GUARDS and isinstance(x, bool) for k, x in v.items()))),
+        dict(name="review_rounds", value=rounds or review_rounds.CAP, asked=rounds if advisory else None,
+             default=review_rounds.CAP, gate=True, off=advisory,
+             change=f"review-rounds <{review_rounds.CAP}-{review_rounds.MOST}>",
+             applies="a lower value at once; a higher one from the next feature started after it is committed, or "
+                     "at once for active features only when the user typed /sdlc:setup review-rounds <n> themselves",
+             invalid=bad(gate_cfg, "review_rounds", lambda v: review_rounds.configured(v) is not None)),
+        dict(name="team", value=team and not advisory, asked=team, default=False, gate=True, off=advisory,
+             change="team on|off", invalid=bad(gate_cfg, "team", lambda v: isinstance(v, bool))),
+        dict(name="done", value=done, default=[], gate=True, change="done",
+             invalid=gate_cfg.get("done") if done_problem else None, note=done_problem),
+        dict(name="design", value=design_mode(p), default="builtin", change="design",
+             invalid=bad(cfg, "design", lambda v: v in DESIGN_MODES)),
+        dict(name="storybook", value=storybook_on(p), default=False, change="design",
+             invalid=bad(cfg, "storybook", lambda v: isinstance(v, bool)),
+             note="off: impeccable mode keeps its own system" if story is True and design_mode(p) == "impeccable"
+             else None),
+        dict(name="deploy", value=deploy["target"], default=None, change="deploy",
+             environments=deploy["environments"] or None,
+             runbook=deploy["runbook"] if deploy["runbook"] not in (None, DEFAULT_RUNBOOK) else None,
+             invalid=deploy_bad or None),
+        dict(name="objects", value=objects_on, asked=cfg.get("objects") if objects_why else None, default=False,
+             change="objects", note=objects_why),
+    ]
+    out = []
+    for r in rows:
+        asked, off, default = r.pop("asked", None), r.pop("off", False), r.pop("default")
+        row = {"name": r.pop("name"), "value": r.pop("value"), "change": f"/sdlc:setup {r.pop('change')}"}
+        if r.pop("gate", False) and at:
+            row["at"] = at
+        row.update({k: v for k, v in r.items() if v is not None})
+        value = None if row["name"] == "deploy" and row["value"] == "none" else row["value"]
+        row["default"] = (value == default and asked in (None, row["value"])
+                          and not {"invalid", "note", "environments", "runbook"} & set(row))
+        if asked not in (None, row["value"]) or (off and asked is not None and asked != default):
+            row["asked"] = asked
+            if off:
+                row["enforced"] = False
+            elif row["name"] in ("mode", "skip", "approval", "guards"):
+                row["pending"] = True
+        out.append(row)
+    setup = (p.lock.get("setup") or {}).get("complete")
+    return {"setup": "complete" if setup else "in_progress", "settings": out,
+            "by_hand": {"keys": list(BY_HAND), "how": "edit .sdlc/config.json; after commands or ci, run "
+                        "/sdlc:upgrade so the generated CI follows"}}
+
+
+def objects_switch(p):
+    """(on, why off or None): the domain model as objects.path() reads it, the rule cmd_objects reports."""
+    import objects
+    import spec_lock
+    value = (p.config or {}).get("objects")
+    if value is None or value is False:
+        return False, None
+    if spec_lock.spec_backed_repo(p.root):
+        return False, "off: this repo is spec-backed, so rspec's domain.md is its model"
+    try:
+        objects.target(p.root, value)
+    except ValueError as e:
+        return False, f"off: objects {value!r}: {e}"
+    return True, None
+
+
 def cmd_render(p, a):
     lock = p.require_lock()
     # a shell loop over this script's own output on Windows hands both on with a trailing `\r` (3.12.0 smoke C3):
@@ -3411,6 +3515,8 @@ def build_parser():
 
     sub.add_parser("status", help="setup state, drift, pending migrations, file states").set_defaults(fn=cmd_status)
     sub.add_parser("config", help="effective config (plugin defaults + project overrides)").set_defaults(fn=cmd_config)
+    sub.add_parser("settings", help="each setting /sdlc:setup changes: its value now, the default, pending relaxations "
+                   "and the command that changes it (read-only)").set_defaults(fn=cmd_settings)
 
     s = sub.add_parser("step-done", help="mark a setup step complete (resumable setup)")
     s.add_argument("step")
