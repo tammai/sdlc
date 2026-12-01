@@ -8,6 +8,21 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 No migration: `/sdlc:upgrade` regenerates an unedited `.claude/rules/sdlc.md`.
 
+Checked on 2026-12-01 on macOS, at commit 32ac58b plus the smoke-test fix below:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, E, G and H** (the release touches setup, `scaffold.py`, templates, the orchestrator and the review-rounds hook; D, F and K cover nothing it changed), in real Claude Code sessions in tmux loading the checkout with `--plugin-dir`, the installed sdlc plugins switched off. Every must item passed.
+  - New checks: C10, the settings menu (every row at its default, review rounds raised to 9 and approval set to `ml` through the menu and committed through their subcommands, `/sdlc:setup review-rounds 10` refused naming 2 to 9) and G6 (the menu in a brownfield repo; `Nothing` changes no file); C3, the rule that lessons go into the repo.
+  - One fix came out of it. C10 and G6: the menu's table never reached the user, because text written before a question dialog was hidden. The settings now go inside the dialog (each group option's description, and the whole table as its preview in Claude Code), and the menu ends with the table as its reply; C10 and G6 were rerun and passed.
+- **Partly exercised:** A, the marketplace install (loading from the checkout was checked instead); G2's audit batches (the sample repo was too small); H6's offer of a regenerated `invariants.py` (the file was already current); C7 and C8 weren't run.
+
+### Known issues
+- An S feature's Ship commit isn't recorded as reviewed by the commit review gate (`.git/sg-reviewed-shas`): the state file is first added in that commit, so the gate doesn't see the feature as active and is `off`. No model call either way (smoke test E6).
+- When the only verify failure is a baselined test, Build's gate `state.py advance <f> 3 --gate pass --verified` is refused ("no current passing verify"), and `flow.md` doesn't say to pass the head and tree from `verify.py status` (smoke test G3).
+- Setup's plugin report (C4) shows no table of plugins with tokens and verdicts, and its summary can say the companions weren't written when it was sdlc itself that was skipped.
+- In a repo not set up yet, a bare `/sdlc:setup` may first try `scaffold.py settings`; it is refused and setup goes on (smoke test G).
+- Setup's CI question says `sdlc-verify.yml` will show red on a baselined test, though the generated workflow waives it (wording only).
+- `/sdlc:eject` removes the `.gitignore` lines for the runtime state files, so `.sdlc/state/*.json` files show as untracked afterwards (smoke test H5, as in 3.18.0).
+
 ### Added
 - **`/sdlc:setup settings`, a settings menu:** it shows every setting `/sdlc:setup` can change (value, default or not, a relaxation still waiting for your reply to the trust anchor), then asks which to change and changes it through the existing subcommand, so validation and the trust anchor work as before. `scaffold.py settings` is the read-only report behind it.
 
