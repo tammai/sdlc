@@ -101,6 +101,10 @@ def commands(text):
         return None
     # docs_dir too: the freshness hook and the role guard treat that folder as non-code
     watched = {"commands": cfg.get("commands"), "packages": cfg.get("packages"), "docs_dir": cfg.get("docs_dir")}
+    if cfg.get("separated") is not None:  # ADR 0034: where the commands run, and whether they run there at all
+        watched.update(separated=cfg.get("separated"), workbench=cfg.get("workbench"))
+    if cfg.get("branch_pattern") is not None:
+        watched["branch_pattern"] = cfg.get("branch_pattern")
     if cfg.get("done") not in (None, []):  # only when set: an anchor taken before `done` existed still matches
         watched["done"] = cfg.get("done")
     return json.dumps(watched, sort_keys=True)

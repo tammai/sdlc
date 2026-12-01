@@ -21,7 +21,7 @@ import sdlc_layout  # noqa: E402
 import verify_freshness as vf  # noqa: E402  (project root)
 
 
-def status_line(root):
+def status_line(root, cwd=None):
     st = scaffold.cmd_status(scaffold.Project(root), None)
     p = sdlc_layout.paths(root, "<feature>")
     import gitq
@@ -63,6 +63,11 @@ def status_line(root):
                         if {"dependencies", "lint_config"} & set(honoured_guards) else "")
                      + (" (ui-evidence: Ship needs screenshots of a UI change in the work folder's ui/, ui-work.md)"
                         if "ui_evidence" in honoured_guards else ""))
+    code = sdlc_scopes.separated(root)
+    here = sdlc_scopes.session_project(cwd) or cwd
+    if code and here and inside(here, os.path.join(root, code)):  # ADR 0034: the workbench's .claude/ loads only there
+        parts.insert(0, f"started in the separated codebase {code}/: start sessions in the workbench ({root}) so its "
+                        "rules and settings load")
     prd = sdlc_layout.prd(root)
     parts.append(f"PRD {prd if os.path.isfile(os.path.join(root, prd)) else 'none'}")
     if st.get("pending_migrations"):
@@ -72,13 +77,18 @@ def status_line(root):
     return "sdlc session status (in place of `scaffold.py status` and `paths`): " + " · ".join(parts)
 
 
+def inside(path, folder):
+    a, b = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(folder))
+    return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
+
+
 def main():
     data = json.load(sys.stdin)
     root = vf.project_root(data.get("cwd"))
     if not root:
         return
     try:
-        context = status_line(root)
+        context = status_line(root, data.get("cwd"))
     except ValueError as e:  # a lock or config scaffold can't read: say so, rather than start with no status at all
         context = f"sdlc session status: unreadable ({e}); run /sdlc:doctor"
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))

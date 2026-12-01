@@ -54,6 +54,7 @@ import sdlc_scopes  # noqa: E402  (a workbench: its repos, the feature's ## Repo
 import capabilities  # noqa: E402  (the living spec, #73: checked first, written after verify)
 import problems as P  # noqa: E402  (a refusal's code and fix, for --json)
 import verify  # noqa: E402  (status, the full run, and what the tests leave behind)
+import scaffold  # noqa: E402  (a separated codebase's PR body names its verify plan)
 
 MESSAGE = os.path.join(".sdlc", ".work", "commit-msg.txt")
 # state.py's control contract: runtime files, never committed, even where the repo's .gitignore misses them
@@ -449,11 +450,13 @@ def _ui_evidence(root, feature, paths, base):
         raise Refused("UI evidence not checked: the state file has no Base: commit", "ui_evidence_not_checked")
     globs = ui_globs(root)
     touched = any(globmatch.glob_match(g, f) for g in globs for f in (changed_since(root, m.group(1)) if m else []))
+    code = sdlc_scopes.separated(root)
     for name, repo_base in repos:  # a workbench: each app repo's code, against the workbench's areas.ui (paths
-        # prefixed with the repo's folder) and the app repo's own, which can add areas, never remove one
+        # prefixed with the repo's folder) and the app repo's own, which can add areas, never remove one; a separated
+        # codebase has no config of its own, so the workbench's areas are all there are (ADR 0034)
         own = changed_since(os.path.join(root, name), repo_base)
         touched = touched or any(globmatch.glob_match(g, f"{name}/{f}") for g in globs for f in own) \
-            or any(globmatch.glob_match(g, f) for g in ui_globs(os.path.join(root, name)) for f in own)
+            or name != code and any(globmatch.glob_match(g, f) for g in ui_globs(os.path.join(root, name)) for f in own)
     if not touched:
         return None
     folder = os.path.join(root, paths["work"], "ui")
@@ -600,13 +603,49 @@ def check_repos(root, state):
                           f"switch it back (git -C {shlex.quote(name)} switch {shlex.quote(rec['branch'])}) and run "
                           "ship.py again", "repo_off_branch",
                           fix=f"git -C {shlex.quote(name)} switch {shlex.quote(rec['branch'])}")
+    code = sdlc_scopes.separated(root)
+    for name, rec in kept:
+        if name != code:
+            continue
+        # The codebase keeps nothing from sdlc (ADR 0034): what the feature changed there, committed or not
+        owned = sorted(f for f in codebase_files(os.path.join(root, name), rec["base"]) if sdlc_scopes.plugin_owned(f))
+        if owned:
+            raise Refused(f"{name} is a separated codebase, but the feature's changes there include plugin files: "
+                          f"{', '.join(owned)}. sdlc's files live in the workbench: remove them from {name}/ (and "
+                          "from its commits), then run ship.py again", "plugin_files_in_codebase")
     return kept
+
+
+def codebase_files(repo, base):
+    """What the codebase will hold that the feature added or changed since base, committed or not, and untracked
+    files: deletions are cleanups, and nothing is filtered out (a committed `.sdlc/.work/` file ships too)."""
+    tracked = git(repo, "diff", "-z", "--name-only", "--diff-filter=d", base).split("\0")
+    untracked = git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
+    return {f for f in tracked + untracked if f}
+
+
+def neutral_body(root, change, message, name):
+    """A separated codebase's PR body: the title, the change's acceptance criteria without their ids, and the
+    commands its verify plan ran (relative to the codebase); nothing of sdlc, the workbench or the record."""
+    text = verify.read(os.path.join(root, change)) or ""
+    criteria = [re.sub(r"^\s*[-*]\s+(?:\*\*)?AC-\d+(?:\*\*)?\s*(?:→[^:]*:)?\s*", "- ", line)
+                for line in (verify.section(text, "Acceptance criteria") or "").splitlines()
+                if re.match(r"^\s*[-*]\s+(?:\*\*)?AC-\d+", line)]
+    cfg, _ = sdlc_scopes.repo_config(root)
+    steps = []
+    for step in scaffold.verify_plan(cfg or {})["verify"]:
+        where = step["cwd"][len(name) + 1:] if step["cwd"].startswith(name + "/") else "." if step["cwd"] == name \
+            else step["cwd"]
+        steps.append(f"- `{step['run']}`" + (f" (in `{where}`)" if where and where != "." else ""))
+    return (f"{message}\n\n## What changed\n\n" + ("\n".join(criteria) or "- see the commits") +
+            "\n\n## How it was verified\n\n" + ("\n".join(steps) or "- the tests named above") + "\n")
 
 
 def ship_repos(root, feature, change, message, workbench_files, workbench_branch, repos):
     """A workbench feature: each repo it branched (check_repos), staged on its feature branch with its own commit
     message naming the change file, and a PR body linking the others; listed with the workbench in merge order."""
     urls = {r["name"]: r["url"] for r in sdlc_scopes.manifest(root)}
+    code = sdlc_scopes.separated(root)
     work = os.path.join(root, ".sdlc", ".work")
     branch_now = workbench_branch or git(root, "branch", "--show-current").strip()
     entries = {sdlc_scopes.WORKBENCH_SCOPE: {
@@ -623,7 +662,8 @@ def ship_repos(root, feature, change, message, workbench_files, workbench_branch
             git(repo, "add", "-A", "--", *files)
         msg = os.path.join(work, f"commit-msg-{name}.txt")
         with open(msg, "w", encoding="utf-8", newline="\n") as f:
-            f.write(f"{message}\n\nRecord: {change} in the workbench ({os.path.basename(root)})\n")
+            f.write(f"{message}\n" if name == code  # a separated codebase: the subject alone (ADR 0034)
+                    else f"{message}\n\nRecord: {change} in the workbench ({os.path.basename(root)})\n")
         entries[name] = {"name": name, "path": repo, "branch": rec["branch"], "staged": files, "message": msg,
                          "url": urls.get(name)}
     order = sdlc_scopes.merge_order(root, list(entries))
@@ -635,7 +675,8 @@ def ship_repos(root, feature, change, message, workbench_files, workbench_branch
                   for n in order if n != name]
         body = os.path.join(work, f"pr-{'workbench' if name == sdlc_scopes.WORKBENCH_SCOPE else name}.md")
         with open(body, "w", encoding="utf-8", newline="\n") as f:
-            f.write(f"{message}\n\nOne sdlc feature across repos: `{feature}`, recorded in the workbench "
+            f.write(neutral_body(root, change, message, name) if name == code else
+                    f"{message}\n\nOne sdlc feature across repos: `{feature}`, recorded in the workbench "
                     f"(`{change}`).\n\nMerge order:\n" + "\n".join(plan) + "\n\nThe other PRs of this feature:\n"
                     + ("\n".join(others) or "- none") + "\n")
         out.append({**e, "pr_body": body,

@@ -50,3 +50,6 @@
 - [x] Approval policy: a feature re-created under the same name inherits the old approval — `state.py new` clears it (2026-11-25-m-approval-hardening)
 - [x] Plan approval in a workbench session started in an app repo — the question is recorded when the feature waits at the workbench (2026-11-25-m-approval-hardening)
 - [x] Guarded changes hardening and leftovers: dependency sources, more suppressions and manifests, a plain move, an unreadable Base manifest, what an Allow covers, errors as not checked (2026-11-25-m-guarded-changes-hardening)
+- [ ] Separated workbench: a `packages[].path` with `..` still leads out of the codebase after the prefix (as it leads out of an integrated repo); refuse it where scopes are read (security r1 S-2, 2026-12-01-l-separated-workbench)
+- [ ] Separated workbench: doctor's `separated codebase` row looks for plugin files at the codebase's top only; ship refuses them at any depth (security r2, 2026-12-01-l-separated-workbench)
+- [ ] Separated workbench: a failed clone on `scaffold.py separated <listed name>` leaves its `.gitignore` line (harmless) (code r2 CR2-04, 2026-12-01-l-separated-workbench)

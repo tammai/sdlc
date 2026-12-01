@@ -38,16 +38,35 @@ def scopes(config):
     name is named after its path (`named` False, so the contract check can still report it)."""
     cfg = _dict(config)
     pkgs = packages(cfg)
+    code = code_root(cfg)  # a separated workbench: every scope is a folder of the codebase inside it (ADR 0034)
+
+    def at(path):
+        return norm(f"{code}/{path}") if code else path
     if pkgs:
         out = []
         for pk in pkgs:
             path = norm(pk.get("path"))
             name = pk.get("name") if isinstance(pk.get("name"), str) and pk.get("name") else None
-            out.append({"name": name or path, "path": path, "stack": pk.get("stack"),
+            out.append({"name": name or path, "path": at(path), "stack": pk.get("stack"),
                         "commands": _dict(pk.get("commands")), "accept": pk.get("accept", {}), "named": bool(name)})
         return out
-    return [{"name": ROOT_SCOPE, "path": ".", "stack": None, "commands": _dict(cfg.get("commands")),
+    return [{"name": ROOT_SCOPE, "path": at("."), "stack": None, "commands": _dict(cfg.get("commands")),
              "accept": cfg.get("accept", {}), "named": True}]  # accept null: not applicable, kept as None
+
+
+def code_root(config):
+    """A separated workbench's codebase folder (ADR 0034): config `"workbench": true` with `"separated"` a plain
+    folder name that isn't one the workbench owns; else None. Config is untrusted: anything else is None, never a
+    path."""
+    cfg = _dict(config)
+    name = cfg.get("separated")
+    if cfg.get("workbench") is not True or not isinstance(name, str):
+        return None
+    try:
+        check_name(name)
+    except ValueError:
+        return None
+    return None if name.lower() in RESERVED else name
 
 
 # --- the workbench: one repo per app, cloned inside a parent workbench repo ---------------------------------------
@@ -793,8 +812,15 @@ def manifest(root):
 
 def workbench_scopes(root):
     """One scope per writable repo (its folder, the commands and stack from its own .sdlc/config.json), then the
-    workbench itself. `configured` False when an app has no readable config of its own yet."""
+    workbench itself. `configured` False when an app has no readable config of its own yet. A separated workbench's
+    codebase has no config of its own: its scopes are the workbench config's (scopes, rooted in its folder)."""
     import os
+    try:
+        own = read_repo_json(root, ".sdlc/config.json")
+    except (OSError, ValueError):
+        own = {}
+    own = _dict(own)
+    code = code_root(own)
     out = []
     for repo in manifest(root):
         if not repo["write"]:
@@ -803,6 +829,9 @@ def workbench_scopes(root):
             folder = repo_dir(root, repo["name"])
         except ValueError:
             continue  # links outside the workbench: never a scope sdlc reads or runs in
+        if repo["name"] == code:
+            out += [dict(sc, repo=repo, configured=True) for sc in scopes(own)]
+            continue
         try:
             cfg = read_repo_json(folder, ".sdlc/config.json")
             cfg = cfg if isinstance(cfg, dict) else {}
@@ -812,13 +841,84 @@ def workbench_scopes(root):
         out.append({"name": repo["name"], "path": repo["name"], "stack": _dict(cfg.get("project")).get("stack"),
                     "commands": _dict(cfg.get("commands")), "accept": cfg.get("accept", {}), "named": True,
                     "repo": repo, "configured": configured})
-    try:
-        own = read_repo_json(root, ".sdlc/config.json")
-    except (OSError, ValueError):
-        own = {}
-    out.append({"name": WORKBENCH_SCOPE, "path": ".", "stack": None, "commands": _dict(_dict(own).get("commands")),
+    out.append({"name": WORKBENCH_SCOPE, "path": ".", "stack": None,
+                "commands": {} if code else _dict(own.get("commands")),  # separated: the codebase's commands
                 "accept": {}, "named": True, "repo": None, "configured": True})
     return out
+
+
+def separated(root):
+    """The codebase folder of a separated workbench at root (ADR 0034): config's `separated` (code_root), listed in
+    workbench.json as a writable repo; else None. Any read error: None (doctor reports it)."""
+    try:
+        name = code_root(read_repo_json(root, ".sdlc/config.json"))
+        if name and any(r["name"] == name and r["write"] for r in manifest(root)):
+            repo_dir(root, name)  # a plain folder in the workbench, never a link out of it (S-1)
+            return name
+    except Exception:
+        pass
+    return None
+
+
+def codebase_problem(root, config):
+    """None, or why the commands config names can't run: config names a separated codebase (code_root) that
+    separated(root) doesn't confirm (unlisted, read-only, or a link out of the workbench). The one check every
+    caller that runs commands makes, so config alone never decides where they run."""
+    import os
+    code = code_root(config)
+    if code and separated(root) != code:
+        return (f"not run: the separated codebase {code}/ isn't a writable repo folder listed in {WORKBENCH_FILE} (a "
+                f"plain folder in the workbench, not a link): fix it with scaffold.py separated {code}")
+    if code and not os.path.isdir(os.path.join(root, code, ".git")):  # a fresh clone of the workbench (CR2-02)
+        return f"not run: the separated codebase {code}/ is not cloned: run scaffold.py separated {code}"
+    return None
+
+
+BRANCH_PATTERN_DEFAULT = "{feature}"
+_FEATURE_PREFIX = r"^\d{4}-\d{2}-\d{2}-(?:trivial|s|m|l)-"
+
+
+def branch_name(pattern, feature):
+    """The codebase branch of a separated workbench's feature: config `branch_pattern` (default `{feature}`) with
+    `{feature}` the feature's name and `{slug}` that name without its date and track. ValueError when the pattern
+    isn't a string naming at least one of the two and no other `{…}`, or doesn't make a branch name check_branch
+    takes."""
+    import re
+    pattern = BRANCH_PATTERN_DEFAULT if pattern is None else pattern
+    fields = re.findall(r"\{([^{}]*)\}", pattern) if isinstance(pattern, str) else []
+    if not fields or set(fields) - {"feature", "slug"} or "{" in re.sub(r"\{(?:feature|slug)\}", "", pattern) \
+            or "}" in re.sub(r"\{(?:feature|slug)\}", "", pattern):
+        raise ValueError(f"branch_pattern {pattern!r} must use {{feature}} or {{slug}} and no other {{…}}")
+    slug = re.sub(_FEATURE_PREFIX, "", feature, flags=re.I) or feature
+    name = pattern.replace("{feature}", feature).replace("{slug}", slug)
+    try:
+        return check_branch(name)
+    except ValueError as e:
+        raise ValueError(f"branch_pattern {pattern!r} gives {e}")
+
+
+# What the plugin writes into a repo it sets up: a separated workbench's codebase must hold none of it (ADR 0034)
+_PLUGIN_OWNED = r"(?:^|/)(?:\.sdlc(?:/|$)|\.claude/rules/sdlc[^/]*$|\.claude/hookify/sdlc-[^/]*$|\.github/workflows/sdlc-[^/]*$)"
+
+
+def plugin_owned(rel):
+    """True for a repo-relative path the plugin owns (`.sdlc/…`, `.claude/rules/sdlc*`, `.claude/hookify/sdlc-*`,
+    `.github/workflows/sdlc-*`) at any depth (a package's own), compared case-insensitively (macOS and Windows)."""
+    import re
+    return bool(re.search(_PLUGIN_OWNED, str(rel).replace("\\", "/").lstrip("/"), re.I))
+
+
+def plugin_files(folder):
+    """The plugin-owned paths present in `folder` (a separated codebase), `.sdlc/` as one entry."""
+    import os
+    found = [".sdlc/"] if os.path.lexists(os.path.join(folder, ".sdlc")) else []
+    for sub in (".claude/rules", ".claude/hookify", ".github/workflows"):
+        try:
+            names = sorted(os.listdir(os.path.join(folder, sub)))
+        except OSError:
+            continue
+        found += [f"{sub}/{n}" for n in names if plugin_owned(f"{sub}/{n}")]
+    return found
 
 
 REPOS_HEADING = "Repos"

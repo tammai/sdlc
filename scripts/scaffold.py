@@ -173,7 +173,12 @@ def deep_merge(base, override):
 
 
 def effective_config(config):
-    return deep_merge(read_json(os.path.join(PLUGIN_ROOT, DEFAULTS), {}), config or {})
+    defaults = read_json(os.path.join(PLUGIN_ROOT, DEFAULTS), {})
+    code = sdlc_scopes.code_root(config)
+    if code and isinstance(defaults.get("areas"), dict):  # a separated workbench: root-anchored globs miss the codebase
+        defaults = dict(defaults, areas={k: v + [f"{code}/{g}" for g in v if not g.startswith("**/")]
+                                         if isinstance(v, list) else v for k, v in defaults["areas"].items()})
+    return deep_merge(defaults, config or {})
 
 
 def plugin_version():
@@ -1628,6 +1633,9 @@ def cmd_run_commands(p, a):
     can't start (tool missing, timeout) fails this; a non-zero exit is only recorded (a known failure is normal
     in brownfield; the baseline step classifies it)."""
     p.require_lock()
+    wrong = sdlc_scopes.codebase_problem(p.root, p.config)
+    if wrong:
+        raise ValueError(wrong)
     sh = shell()
     plan = verify_plan(p.config)
     runs, not_runnable = {}, []
@@ -1670,6 +1678,9 @@ def verify_steps(config, scope_name):
 
 
 def cmd_contract(p, a):
+    wrong = sdlc_scopes.codebase_problem(p.root, p.config)
+    if wrong:
+        raise ValueError(wrong)
     cfg = effective_config(p.config)
     required = cfg.get("contract", {}).get("required", [])
     out = {"required": required, "monorepo": bool(cfg.get("packages")), "scopes": {}}
@@ -1700,9 +1711,10 @@ def cmd_contract(p, a):
     # checked too; the contract's required commands are the packages'
     root_steps = {st["step"]: st["run"] for st in verify_plan(p.config)["verify"] if st["scope"] == ROOT_SCOPE}
     if root_steps and ROOT_SCOPE not in out["scopes"]:
+        home = sdlc_scopes.code_root(p.config) or "."  # a separated workbench: the root steps run in the codebase
         not_found = {k: exe for k, cmd in root_steps.items() for exe in [executable(cmd)]
-                     if exe and not resolves(exe, p.root)}
-        out["scopes"][ROOT_SCOPE] = {"path": ".", "missing": [], "not_applicable": [], "not_found": not_found,
+                     if exe and not resolves(exe, p.path(home))}
+        out["scopes"][ROOT_SCOPE] = {"path": home, "missing": [], "not_applicable": [], "not_found": not_found,
                                      "problems": [], "ok": True}
     out["ok"] = all(s["ok"] for s in out["scopes"].values())
     out["tools_ok"] = all(not s["not_found"] for s in out["scopes"].values())
@@ -1723,8 +1735,8 @@ def verify_plan(config):
     # other root commands keep not running there, as before workbenches (an existing monorepo behaves as it did)
     root_cmds = sdlc_scopes.root_commands(cfg)
     # the root's Storybook too (a monorepo may build its catalog from the root, e.g. `pnpm -F web build-storybook`)
-    root = {"name": ROOT_SCOPE, "path": ".", "commands": {k: root_cmds[k] for k in ("storybook", "test")
-                                                          if root_cmds.get(k)}}
+    root = {"name": ROOT_SCOPE, "path": sdlc_scopes.code_root(cfg) or ".",
+            "commands": {k: root_cmds[k] for k in ("storybook", "test") if root_cmds.get(k)}}
     for sc in scopes(config) + [root]:
         cmds = sc["commands"]
         if cmds.get("install") and sc is not root:
@@ -2561,14 +2573,28 @@ def cmd_workbench(p, a):
     if a.contract:
         kind, _, version = a.contract.partition(":")
         entry["contract"] = {kind: version}
+    checked, cloned = _add_repo(p, data, entry)
+    return {"added": checked, "cloned": cloned}
+
+
+def check_new_entry(p, data, entry):
+    """The entry checked against the manifest as it is (names compared case-insensitively) and its folder, which
+    may be missing or a git repo, never a link or something else; ValueError otherwise. Writes nothing."""
     checked = sdlc_scopes._check_entry(len(data["repos"]), entry, {str(r.get("name")).lower() for r in data["repos"]})
-    name = checked["name"]
-    dest = sdlc_scopes.repo_dir(p.root, name)
+    dest = sdlc_scopes.repo_dir(p.root, checked["name"])
     if os.path.lexists(dest) and not os.path.isdir(os.path.join(dest, ".git")):
-        raise ValueError(f"{name}/ exists and isn't a git repo: move it away or pick another --name")
+        raise ValueError(f"{checked['name']}/ exists and isn't a git repo: move it away or pick another --name")
+    return checked
+
+
+def _add_repo(p, data, entry):
+    """Check, gitignore, clone (or adopt the git repo already there) and record one manifest entry:
+    (checked entry, cloned)."""
+    checked = check_new_entry(p, data, entry)
+    name = checked["name"]
     added = _ignore(p, name)  # before the clone: a crash after it leaves an ignored folder, never a repo git commits
     try:
-        cloned = _clone_into(p, name, url, read_only=not checked["write"])
+        cloned = _clone_into(p, name, entry["url"], read_only=not checked["write"])
     except (ValueError, OSError):
         if added:  # a refused clone leaves the .gitignore as it was
             lines = [x for x in _gitignore_lines(p) if sdlc_scopes.ignored_name(x) != name]
@@ -2576,7 +2602,62 @@ def cmd_workbench(p, a):
         raise
     data["repos"].append(entry)
     _write_atomic(p.path(sdlc_scopes.WORKBENCH_FILE), json.dumps(data, indent=2) + "\n")
-    return {"added": checked, "cloned": cloned}
+    return checked, cloned
+
+
+def cmd_separated(p, a):
+    """The separated layout (ADR 0034): with a name, make this a workbench around that one codebase (clone it into
+    <name>/, or adopt the git repo already there, as the one writable app; gitignore it; record `separated` and any
+    `branch_pattern`). Every check comes before the first write. Alone, print the setting."""
+    if not a.name:
+        cfg = p.config if isinstance(p.config, dict) else {}
+        return {"separated": sdlc_scopes.separated(p.root),
+                "branch_pattern": cfg.get("branch_pattern") or sdlc_scopes.BRANCH_PATTERN_DEFAULT}
+    p.require_lock()
+    if not isinstance(p.config, dict):
+        raise ValueError(f"{CONFIG} is not a JSON object")
+    name = sdlc_scopes.check_name(a.name)
+    if name.lower() in sdlc_scopes.RESERVED:
+        raise ValueError(f"{name!r} is the workbench's own (reserved: {', '.join(sorted(sdlc_scopes.RESERVED))})")
+    have = sdlc_scopes.code_root(dict(p.config, workbench=True))
+    if have and have != name:
+        raise ValueError(f"this workbench already holds the codebase {have}/: one codebase per separated workbench")
+    if a.branch_pattern is not None:
+        sdlc_scopes.branch_name(a.branch_pattern, "2026-01-01-m-sample")
+    data = _workbench_data(p)  # validated: a malformed manifest refuses here
+    repos = sdlc_scopes.manifest(p.root)
+    others = [r["name"] for r in repos if r["write"] and r["name"].lower() != name.lower()]
+    if others:
+        raise ValueError(f"workbench.json lists other writable repos ({', '.join(others)}): a separated workbench "
+                         "holds one codebase")
+    listed = next((r for r in repos if r["name"].lower() == name.lower()), None)  # one folder on macOS and Windows
+    if listed and listed["name"] != name:
+        raise ValueError(f"{sdlc_scopes.WORKBENCH_FILE} already lists {listed['name']!r}: use that name")
+    if listed and not listed["write"]:
+        raise ValueError(f"{name} is listed read-only in {sdlc_scopes.WORKBENCH_FILE}: the codebase is writable")
+    if listed and a.url and a.url != listed["url"]:
+        raise ValueError(f"{name} is listed with the URL {listed['url']}, not {a.url}: fix {sdlc_scopes.WORKBENCH_FILE} "
+                         "or leave --url out")
+    if not listed and not a.url:
+        raise ValueError(f"--url is needed: {name} isn't in {sdlc_scopes.WORKBENCH_FILE} yet")
+    added = cloned = False
+    if not listed:
+        entry = {"name": name, "url": sdlc_scopes.check_url(a.url), "role": "app", "write": True}
+        cloned = _add_repo(p, data, entry)[1]  # its checks all come before its first write
+        added = True
+    else:
+        dest = sdlc_scopes.repo_dir(p.root, name)  # never a link out of the workbench (S-1)
+        if os.path.lexists(dest) and not os.path.isdir(os.path.join(dest, ".git")):
+            raise ValueError(f"{name}/ exists and isn't a git repo: move it away")
+        _ignore(p, name)
+        cloned = _clone_into(p, name, listed["url"])  # a fresh clone of the workbench gets its codebase back
+    p.config["workbench"] = True
+    p.config["separated"] = name
+    if a.branch_pattern is not None:
+        p.config["branch_pattern"] = a.branch_pattern
+    p.save()
+    return {"separated": name, "branch_pattern": p.config.get("branch_pattern") or sdlc_scopes.BRANCH_PATTERN_DEFAULT,
+            "added": added, "cloned": cloned}
 
 
 def _clone_into(p, name, url, read_only=False):
@@ -3614,6 +3695,13 @@ def build_parser():
     s.add_argument("--owner", help="add: the owning team's handle")
     s.add_argument("--contract", help="add: provides:v<N> or consumes:v<N>")
     s.set_defaults(fn=cmd_workbench)
+    s = sub.add_parser("separated", help="the separated layout: a workbench around one codebase (ADR 0034); with a "
+                       "name, clone or adopt it and record it; alone, print the setting")
+    s.add_argument("name", nargs="?", help="the codebase's folder in the workbench")
+    s.add_argument("--url", help="the codebase's clone URL (needed unless workbench.json lists it)")
+    s.add_argument("--branch-pattern", help="the codebase's feature branch: {feature} (default) or {slug}, e.g. "
+                   "feat/{slug}")
+    s.set_defaults(fn=cmd_separated)
     sub.add_parser("contract", help="check the project's commands in config (per package in a monorepo)") \
         .set_defaults(fn=cmd_contract)
     s = sub.add_parser("run-commands", help="run install and the verify plan once; record each exit in the lock")

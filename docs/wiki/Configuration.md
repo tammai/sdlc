@@ -41,6 +41,8 @@ Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differ
 | `project.kind` | `greenfield` or `brownfield`, set by setup |
 | `project.profile`, `project.owners` | Multi-app repos: `lean` or `large`, and for `large` the CODEOWNERS entries (`{pattern: [handles]}`, in order) |
 | `workbench` | `true` in a workbench repo (with `workbench.json`). In an app repo: the workbench's repo name (`shop-workbench` or `acme/shop-workbench`), which its CI checks out and which stops features starting there |
+| `separated` | A separated workbench's codebase folder (`myproj`): its commands and `packages` are this config's own and run there; sdlc writes nothing in it. Set with `scaffold.py separated` ([ADR 0034](../adr/0034-separated-layout.md)) |
+| `branch_pattern` | A separated codebase's feature branch: `{feature}` (default, the feature's name) or `{slug}` (without date and track), e.g. `feat/{slug}` |
 | `api_contract` | Multi-app repos with the contract check: `{"path", "spec"}` |
 | `docs_dir` | Where sdlc documents live (default `docs/sdlc`; use `.sdlc` or another folder if `docs/` is a published site). Without it, a repo uses the old all-in-`.sdlc/` layout |
 | `contract.required` | Commands every package must list, `null` allowed (default: all five) |
