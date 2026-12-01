@@ -5,6 +5,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 ## Unreleased
 
 ### Changed
+- **Rules and lessons go into the repo, not the agent's memory.** The `.claude/rules/sdlc.md` rule (full and advisory mode) and `sdlc:managing-knowledge` now tell the agent to file a rule, correction or lesson the user wants kept in CLAUDE.md, a `.claude/rules/` file or a `knowledge/` doc (a procedure as a runbook), not only in its own memory, which stays on one machine and account. `/sdlc:upgrade` regenerates the rule.
 - **`review_rounds` goes up to 9** (was 5): a repo can allow up to 9 review rounds before the agent stops and asks you. The minimum stays 2, and the agent's own edit to config can still only lower the cap ([ADR 0029](docs/adr/0029-configurable-review-round-cap.md)).
 
 ## 3.18.0 — 2026-11-29
