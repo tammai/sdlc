@@ -72,6 +72,8 @@ Existing monorepos keep their layout.
 
 The steps that write `.claude/` run only under Claude Code.
 
+To see every setting these steps recorded and change one later, type `/sdlc:setup settings` ([Configuration](Configuration.md)).
+
 ## Who owns which file
 
 Everything the plugin places is tracked in `.sdlc/scaffold.lock.json`. The class decides what an upgrade may do:

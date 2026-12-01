@@ -47,7 +47,7 @@ Teams that try to fix this assemble several plugins and conventions by hand, eac
 
 | # | Capability | Spec | Commands / entry points |
 |---|---|---|---|
-| 01 | Project setup, upgrade, eject; commands per package; generated CI | [01-setup-upgrade-eject](specs/01-setup-upgrade-eject.md) | `/sdlc:setup`, `/sdlc:upgrade`, `/sdlc:eject` |
+| 01 | Project setup, upgrade, eject; commands per package; generated CI | [01-setup-upgrade-eject](specs/01-setup-upgrade-eject.md) | `/sdlc:setup` (`/sdlc:setup settings` to see and change settings), `/sdlc:upgrade`, `/sdlc:eject` |
 | 02 | Orchestrated lifecycle: tracks, four phases with the same record at every size, intent before code, how the build runs (inline, parts or parallel), hard stops, backlog parts, autopilot, trust anchor, resume, on-request deploy | [02-orchestration](specs/02-orchestration.md) | `/sdlc:start`, `/sdlc:status`, `/sdlc:deploy`, `scripts/backlog.py`, `scripts/autopilot.py`, `hooks/model_router.py`, `hooks/trust_anchor.py` |
 | 03 | Scope tracing, the review recommendation and review facts | [03-scope-and-review](specs/03-scope-and-review.md) | Define, Review; `/sdlc:review-pr`, `/sdlc:code-review`, `scripts/diff_stats.py` |
 | 04 | Verification: `verify.py` in Build (each criterion's test from the change file recorded red, the verify plan, drift against the state file's plan), reused in Review; Review's 120 s command limit (a hook), freshness hook, baseline; green locally and on CI before merge; the black-box QA tester on request | [04-verification](specs/04-verification.md) | Build, Review, `hooks/verify_freshness.py` |
