@@ -268,7 +268,19 @@ def check_workbench(r, root):
     r.add(g, "workbench gitignore", "warn" if open_ else "ok",
           ("not gitignored: " + ", ".join(open_)) if open_ else "every repo folder",
           "add /<name>/ to .gitignore for each" if open_ else None)
-    bare = [x["name"] for x in repos if x["write"] and x not in missing
+    cfg = sdlc_scopes.repo_config(root)[0] or {}
+    code = sdlc_scopes.separated(root)
+    if cfg.get("separated") is not None:  # ADR 0034: one writable codebase, holding nothing of sdlc
+        if not code:
+            r.add(g, "separated codebase", "fail",
+                  f"separated {cfg.get('separated')!r} isn't a writable repo listed in {sdlc_scopes.WORKBENCH_FILE}",
+                  "scaffold.py separated <folder> --url <clone URL>")
+        elif os.path.isdir(os.path.join(root, code)):
+            owned = sdlc_scopes.plugin_files(os.path.join(root, code))
+            r.add(g, "separated codebase", "fail" if owned else "ok",
+                  (f"plugin files in {code}/: " + ", ".join(owned)) if owned else f"{code}/ holds nothing of sdlc",
+                  f"remove them from {code}/: sdlc's files live in the workbench" if owned else None)
+    bare = [x["name"] for x in repos if x["write"] and x not in missing and x["name"] != code
             and not os.path.isfile(os.path.join(root, x["name"], ".sdlc", "config.json"))]
     r.add(g, "workbench app setup", "warn" if bare else "ok",
           ("no .sdlc/config.json: " + ", ".join(bare)) if bare else "every app set up",
@@ -338,9 +350,13 @@ def check_repo(r, root):
                       f"{len(rules)} rules ({', '.join(d for _, d in rules)})" if rules else "") if x)
                   if unwritten else "rules and guardrails written",
                   "; ".join(fixes) if unwritten else None)
-        if scaffold.sdlc_scopes.is_workbench(root):
+        separated = scaffold.sdlc_scopes.code_root(p.config)  # ADR 0034: the codebase's commands are the workbench's
+        if scaffold.sdlc_scopes.is_workbench(root) and not separated:
             # A workbench holds no product code: each app repo records and runs its own commands (doctor there)
             r.add(g, "commands", "ok", "a workbench: each app repo holds its own commands (run /sdlc:doctor in it)")
+        elif scaffold.sdlc_scopes.codebase_problem(root, p.config):
+            r.add(g, "commands", "fail", scaffold.sdlc_scopes.codebase_problem(root, p.config),
+                  f"scaffold.py separated {separated}")
         else:
             contract = scaffold.cmd_contract(p, None)
             problems, tools = [], []

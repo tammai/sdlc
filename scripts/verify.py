@@ -503,9 +503,12 @@ def repo_failures(root, feature, timeout):
     kept, dropped = _branched(root, feature)
     # A branch line sdlc may not act on (another team's repo, one not cloned) fails verify, and its commands never run
     failures = [why if why.startswith("not run:") else f"not run: {why}" for why in dropped]
+    import sdlc_scopes  # noqa: PLC0415  (an app repo's config linked out of it reads as absent)
+    code = sdlc_scopes.separated(root)
     for name, _ in kept:
+        if name == code:
+            continue  # a separated codebase's commands are the workbench config's: the main plan ran them in its folder
         repo = os.path.join(root, name)
-        import sdlc_scopes  # noqa: PLC0415  (an app repo's config linked out of it reads as absent)
         config, _ = sdlc_scopes.repo_config(repo, missing=None)
         if not isinstance(config, dict):
             failures.append(P.problem("repo_config_missing", f"{name}: no readable .sdlc/config.json (its small sdlc setup holds its commands)", target=name, fix=f"run /sdlc:setup in {name}"))
@@ -538,7 +541,10 @@ def full(root, feature, timeout=1800, whole=False):
                                   target="config"))
         config = {}
     test_output = {}
-    for step in scaffold.verify_plan(config)["verify"]:
+    wrong = sdlc_scopes.codebase_problem(root, config)  # never a command in a folder config alone names (S-1)
+    if wrong:
+        failures.append(P.problem("codebase_invalid", wrong, target="config"))
+    for step in [] if wrong else scaffold.verify_plan(config)["verify"]:
         name = f"{step['scope'] or scaffold.ROOT_SCOPE} {step['step']}"
         code, out = run(step["run"], os.path.join(root, step["cwd"]), timeout,
                         tail=TEST_OUTPUT if step["step"] == "test" else 2000)
@@ -950,8 +956,11 @@ def accept_target(root):
         return None, f"not run: {why}"
     found = [(sc["accept"], sc["path"]) for sc in scaffold.scopes(config)
              if isinstance(sc.get("accept"), dict) and sc["accept"].get("start")]
+    wrong = sdlc_scopes.codebase_problem(root, config)
+    if wrong:
+        return None, wrong
     if isinstance(config.get("accept"), dict) and config["accept"].get("start"):
-        found = [(config["accept"], ".")]
+        found = [(config["accept"], sdlc_scopes.code_root(config) or ".")]  # a separated workbench: the codebase
     if len(found) != 1:
         return None, ("not run: accept.start and accept.base_url aren't set in .sdlc/config.json" if not found else
                       "not run: several packages set accept.start; set the root's accept to choose")

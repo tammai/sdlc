@@ -147,7 +147,7 @@ def initial_workbench_state(root, feature, scopes, states):
     for sc in scopes:
         where = scope_dir(root, sc)
         if sc.get("repo"):
-            rec = recorded.get(sc["name"]) or {}
+            rec = recorded.get(sc.get("repo_name") or sc["name"]) or {}
             changed = changed_since(where, rec["base"]) if rec.get("branch") else []
             note = f"unchanged since its base {rec['base']}" if rec.get("branch") else "not touched by the feature"
         else:
@@ -179,10 +179,14 @@ def load_scopes(root, state_test_cmd):
         config = {}
     config = config if isinstance(config, dict) else {}
     if config.get("workbench") is True and sdlc_scopes.is_workbench(root):
+        code = sdlc_scopes.separated(root)  # ADR 0034: the codebase's scopes, named as its packages, rooted in it
+        root_test = sdlc_scopes.root_commands(config).get("test") if code else None
         try:
             return [{"name": sc["name"], "path": sc["path"], "repo": sc["repo"] is not None,
+                     "repo_name": sc["repo"]["name"] if sc["repo"] else None,
+                     "root": code if sc["repo"] and sc["repo"]["name"] == code else None,
                      "tests": [t for t in [sc["commands"].get("test")] if t]}
-                    for sc in sdlc_scopes.workbench_scopes(root)], []
+                    for sc in sdlc_scopes.workbench_scopes(root)], [root_test] if root_test else []
         except ValueError:
             pass  # a manifest it can't read: the workbench alone, as before (doctor reports the manifest)
     if sdlc_scopes.packages(config):
@@ -207,13 +211,18 @@ def scope_for(scopes, rel_path):
     owners = [sc for sc in scopes if sc["path"] != "." and (rel_path == sc["path"] or rel_path.startswith(sc["path"] + "/"))]
     if owners:
         return [max(owners, key=lambda sc: len(sc["path"]))]
+    # A separated codebase's file in none of its packages (its manifest, shared config) is every package's
+    mine = [sc for sc in scopes if sc.get("root") and (rel_path == sc["root"] or rel_path.startswith(sc["root"] + "/"))]
+    if mine:
+        return mine
     # A workbench: a file in no app repo is the workbench's own
     return [sc for sc in scopes if sc["name"] == sdlc_scopes.WORKBENCH_SCOPE] or scopes
 
 
 def scope_dir(root, sc):
     """The git worktree a scope's tree is taken in: its own repo in a workbench, else the project."""
-    return os.path.join(root, sc["path"]) if sc.get("repo") else root
+    # a separated codebase's package: the codebase's own top, where git names paths one way (ADR 0034)
+    return os.path.join(root, sc.get("root") or sc["path"]) if sc.get("repo") else root
 
 
 def run_dir(command, end, root, cwd):
@@ -360,8 +369,9 @@ def exit_is_the_tests(command, tests):
 def fresh_scopes(command, scopes, root_tests, root, cwd, configured):
     """Names of the scopes a Bash command fully tests."""
     end = match_full_run(command, root_tests) if root_tests else None
-    if end is not None and run_dir(command, end, root, cwd) == ".":
-        return [sc["name"] for sc in scopes]
+    home = next((sc["root"] for sc in scopes if sc.get("root")), ".")  # a separated codebase's root test runs there
+    if end is not None and run_dir(command, end, root, cwd) == home:
+        return [sc["name"] for sc in scopes if home == "." or sc.get("root") == home]
     names = []
     for sc in scopes:
         end = match_full_run(command, sc["tests"])
@@ -550,7 +560,9 @@ def main():
         changed = changed_code_files(where, s_st["tree"], new_tree)
         if changed is None:
             continue
-        if sc.get("repo"):  # every change in its own repo is its, named from the workbench
+        if sc.get("root"):  # a separated codebase's package: its own changes, named from the workbench (CR2-01)
+            mine = [g for g in (f"{sc['root']}/{f}" for f in changed) if sc in scope_for(scopes, g)]
+        elif sc.get("repo"):  # every change in its own repo is its, named from the workbench
             mine = [f"{sc['path']}/{f}" for f in changed]
         else:
             mine = [f for f in changed if sc in scope_for(scopes, f)]

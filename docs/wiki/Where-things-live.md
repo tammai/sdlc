@@ -31,7 +31,7 @@ CLAUDE.md                      tier 1, at most 60 lines (never touched by the pl
 
 **Feature names:** `<yyyy-mm-dd>-<s|m|l>-<slug>`, or with a ticket `2026-10-22-m-PROJ-123-month-filter`. The letter is the starting track; sizing up later doesn't rename it. The branch uses the same name. Commit the state file, the change file and the work folder (`release.md` only if you want it).
 
-**A workbench** ([ADR 0025](../adr/0025-workbench-for-multi-app-projects.md)) adds `workbench.json` at its root (each repo's folder, URL, role, owner, `write`, contract role), `contract/v<N>/openapi.yaml`, and one gitignored folder per cloned repo. App repos have their own config (`"workbench": "<name>"`), lock, CI and guardrails, but **no feature records**.
+**A workbench** ([ADR 0025](../adr/0025-workbench-for-multi-app-projects.md)) adds `workbench.json` at its root (each repo's folder, URL, role, owner, `write`, contract role), `contract/v<N>/openapi.yaml`, and one gitignored folder per cloned repo. App repos have their own config (`"workbench": "<name>"`), lock, CI and guardrails, but **no feature records**. A **separated** workbench ([ADR 0034](../adr/0034-separated-layout.md)) holds one codebase that has nothing of sdlc: no config, lock, CI or guardrails; its commands are the workbench config's own (`"separated": "<folder>"`).
 
 ## `state.md`
 
