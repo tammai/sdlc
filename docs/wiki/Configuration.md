@@ -2,6 +2,8 @@
 
 Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differs from the plugin defaults (`templates/project/config.defaults.json`, deep-merged: your values win, lists replace). Most teams only touch it to change a command.
 
+**To see and change settings, type `/sdlc:setup settings`.** It lists every setting below that has a `/sdlc:setup` subcommand, with its value now, whether it is the default, and any change still waiting for your reply to the trust anchor; then it asks which to change and runs that subcommand. `commands`, `packages`, `areas`, `ci` and `rules` are edited by hand.
+
 **After changing `commands` or `ci`, run `/sdlc:upgrade`** so the generated CI follows. Never edit `.sdlc/scaffold.lock.json` by hand.
 
 ## Common keys
