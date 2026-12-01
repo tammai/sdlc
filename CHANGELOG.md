@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.22.0 — 2026-12-01
+
+No migration: `ci.on_push` and `ci.skip_paths` are new, optional config keys; `/sdlc:upgrade` brings the generated workflows forward through its replace, review and new retire buckets.
+
 - **Generated CI spends far fewer runner minutes** ([ADR 0035](docs/adr/0035-ci-on-pull-requests-only.md)). On two private repos it used about 1,030 of GitHub's 2,000 free minutes a month; the same work now takes about 300. `/sdlc:upgrade` rewrites an unedited `sdlc-verify.yml`, `sdlc-invariants.yml` and `sdlc-contract.yml`, and offers a merge for an edited one.
   - `sdlc-verify.yml` runs on pull requests and by hand, no longer again on the push a merge makes. `"ci": {"on_push": true}` brings pushes back, and they stay on their own while another workflow starts on verify's run (`workflow_run`).
   - The invariants check runs as the verify job's first step, so it no longer costs a billed minute of its own. Upgrade's new `retire` bucket deletes `sdlc-invariants.yml` (`scaffold.py retire`) once the verify workflow runs the check; it stays beside CI that sdlc didn't generate and in `large` monorepos.

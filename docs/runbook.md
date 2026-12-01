@@ -134,6 +134,7 @@ A part that checks something the release changed also gets that check written in
 5. `/sdlc:eject` shows a dry run first; applied on a branch, it removes the plugin's files, keeps `.sdlc/config.json`, the PRD, the constitution, knowledge, specs, `<docs>/capabilities/` and `<docs>/objects.md`.
 6. From an older scaffold, `/sdlc:upgrade` offers the regenerated `.sdlc/ci/invariants.py`, and after it `python3 .sdlc/ci/invariants.py --json` prints one JSON document.
 7. No new question on upgrade (should, from 3.20.0): the upgrade in H4 never asks the secrets step.
+8. CI minutes (must, from 3.22.0): before H1, give the greenfield repo the old layout: `python3 "<checkout>/scripts/scaffold.py" render builtin:invariants .github/workflows/sdlc-invariants.yml --class seeded`, then commit. The upgrade in H4 replaces `sdlc-verify.yml` (no `push:` trigger, a first step named `sdlc invariants`) and deletes `sdlc-invariants.yml` without a question, listing it in the report; `.sdlc/scaffold.lock.json` no longer tracks it.
 
 **K. Workbench (must when in scope)**
 1. Make a workbench by hand in a throwaway folder: `git init`, `.sdlc/config.json` `{"workbench": true}`, one commit (`state.py repo` needs a branch with a commit), then `python3 "<checkout>/scripts/scaffold.py" workbench add <a local repo> --name api --role app --write` and `workbench add <another local repo> --name specs --role specs --owner @org/ba`. `workbench.json` lists both, `.gitignore` has `/api/` and `/specs/`, and `git -C specs remote get-url --push origin` doesn't point at the real URL.
