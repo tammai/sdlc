@@ -561,7 +561,14 @@ def cmd_step_done(p, a):
     # Each step is its own commit, so an interrupted setup resumes from it. On setup's own branch (clean when it
     # was made) this command makes that commit, lock included: told to, agents grouped steps (smoke test 3.20.1 C2)
     code, branch, _ = gitq.run(p.root, "rev-parse", "--abbrev-ref", "HEAD")
-    if code == 0 and branch.strip() == SETUP_BRANCH:
+    _, status, _ = gitq.run(p.root, "status", "--porcelain")
+    # an untracked folder that is its own repo (a workbench's codebase before its .gitignore line): `add -A` would
+    # commit it as an embedded repo, so the step is left for the agent to commit by name
+    nested = [x[3:].rstrip("/") for x in status.splitlines()
+              if x.startswith("?? ") and x.endswith("/") and os.path.exists(os.path.join(p.root, x[3:], ".git"))]
+    if nested:
+        out["nested_repos"] = nested
+    if code == 0 and branch.strip() == SETUP_BRANCH and not nested:
         gitq.run(p.root, "add", "-A")
         msg = f"chore(sdlc): setup – {a.step}" + (" (pending)" if a.pending else "")
         code, _, err = gitq.run(p.root, "commit", "-q", "-m", msg)

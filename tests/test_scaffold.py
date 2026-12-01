@@ -143,6 +143,13 @@ class ScaffoldTest(ProjectTestCase):
                                "chore(sdlc): setup – detect"])
         self.assertIn(".claude/rules/sdlc.md", self.git("show", "--name-only", "--format=", "HEAD~1"))
         self.assertEqual(self.git("status", "--porcelain"), "")  # the lock went in too
+        # an untracked folder that is its own repo (a separated codebase not yet ignored) is never swept into a commit
+        os.makedirs(self.path("app"))
+        self.git("-C", "app", "init", "-q")
+        out = self.sc("step-done", "knowledge")
+        self.assertNotIn("committed", out)
+        self.assertEqual(out["nested_repos"], ["app"])
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "chore(sdlc): setup – guardrails")
 
     def test_commands_need_a_lock(self):
         self.assertIn("init", self.sc("migrations", expect=1)["error"])
