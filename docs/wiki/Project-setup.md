@@ -67,7 +67,7 @@ Existing monorepos keep their layout.
 | Design system | UI projects only ([with impeccable](#setup-with-impeccable)). In builtin mode it can make Storybook the living design system instead (`storybook` in [Configuration](Configuration.md)) |
 | Knowledge folder | Greenfield: includes a scaling roadmap (growth steps and the trigger for each) |
 | Deploy | Asks for the target (for example GCP Cloud Run) and each environment, routine or not. Seeds `knowledge/runbooks/deploy.md` |
-| Review rounds | Asks how many review rounds (2 to 5) run before you're asked; stored as `review_rounds` |
+| Review rounds | Asks how many review rounds (2 to 9) run before you're asked; stored as `review_rounds` |
 | Definition of Done | Asks for the team's own bar beyond tests and review (a changelog line, docs updated…), up to 10 items, stored as `done`; every change ticks each with its evidence before Ship. `/sdlc:setup done` changes it |
 
 The steps that write `.claude/` run only under Claude Code.

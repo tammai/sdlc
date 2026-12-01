@@ -932,9 +932,16 @@ class ScaffoldTest(ProjectTestCase):
         self.assertEqual(self.sc("review-rounds")["review_rounds"], 2)  # no key: today's cap
         self.assertEqual(self.sc("review-rounds", "3")["review_rounds"], 3)
         self.assertEqual(self.read_json(".sdlc/config.json")["review_rounds"], 3)
-        for bad in ("1", "6", "x", "2.5"):
-            self.assertIn("2 to 5", self.sc("review-rounds", bad, expect=2)["refused"])
+        for bad in ("1", "10", "x", "2.5"):
+            self.assertIn("2 to 9", self.sc("review-rounds", bad, expect=2)["refused"])
         self.assertEqual(self.sc("review-rounds")["review_rounds"], 3)  # the refused values changed nothing
+
+    def test_review_rounds_takes_up_to_nine(self):
+        self.init()
+        self.assertEqual(self.sc("review-rounds", "9")["review_rounds"], 9)
+        self.assertEqual(self.read_json(".sdlc/config.json")["review_rounds"], 9)
+        self.assertIn("2 to 9", self.sc("review-rounds", "10", expect=2)["refused"])
+        self.assertEqual(self.sc("review-rounds")["review_rounds"], 9)
 
     def test_deploy_records_target_environments_and_runbook(self):
         self.init()
