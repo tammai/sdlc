@@ -91,6 +91,27 @@ def reference(root, key, field, folder, label):
     return section(f"{label}: {slug} (the rest: ${{CLAUDE_PLUGIN_ROOT}}/{rel})", m.group(1).strip())
 
 
+REVIEW_AREAS = ("sensitive", "migrations", "ui")  # the areas whose paths fire a review (flow.md, s-track.md)
+
+
+def review_areas(root):
+    """The effective globs of the areas that fire a review, plugin defaults included, so the review decision never
+    reads them off the repo's overrides alone (3.21.0 smoke E4: `src/token.ts` shipped unreviewed). None when the
+    repo's config can't be read as an object."""
+    try:
+        cfg = json.loads(config_text(root))
+    except ValueError:
+        return None
+    if not isinstance(cfg, dict):
+        return None
+    import scaffold  # noqa: PLC0415
+    areas = scaffold.effective_config(cfg).get("areas") or {}
+    lines = [f"- {name}: " + ", ".join(f"`{g}`" for g in areas.get(name) or [] if isinstance(g, str))
+             for name in REVIEW_AREAS if isinstance(areas.get(name), list)]
+    return section("review areas (plugin defaults + .sdlc/config.json; a changed path matching sensitive or migrations "
+                   "fires Security, ui fires UI)", "\n".join(lines)) if lines else None
+
+
 def platform(root):
     return reference(root, "deploy", "target", PLATFORMS, "platform")
 
@@ -214,6 +235,9 @@ def brief(root, name=None, criteria=()):
     for rel in (".sdlc/config.json", ".sdlc/baseline.md", "knowledge/index.md", f"{docs}/recurring-defects.md",
                 f"{docs}/constitution.md", sdlc_layout.prd(root), "README.md"):
         parts.append(section(rel, read(root, rel)))
+    areas = review_areas(root)
+    if areas:
+        parts.append(areas)
     for checks in (platform(root), secrets(root)):
         if checks:
             parts.append(checks)

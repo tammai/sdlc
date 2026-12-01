@@ -57,7 +57,7 @@ Plugin-owned files are named `sdlc-*` (or `sdlc.md`); everything else belongs to
 
 **sdlc mode, full or advisory** (hard stop, asked first): `references/advisory.md`, also for `/sdlc:setup mode` and `skip`.
 
-**Files, integrated or separated** (hard stop, asked second): in this repo, or in a private workbench around it: `references/separated.md`.
+**Files, integrated or separated** (hard stop, its own dialog right after the mode's): `references/separated.md`.
 
 **Mode:** greenfield when the repo has no source files (ignore README, LICENSE, docs, dotfiles); brownfield otherwise. If it's unclear (only docs, a spike folder), ask.
 

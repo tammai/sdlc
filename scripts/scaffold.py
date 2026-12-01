@@ -560,7 +560,8 @@ def cmd_step_done(p, a):
     import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
     # Each step is its own commit, so an interrupted setup resumes from it. On setup's own branch (clean when it
     # was made) this command makes that commit, lock included: told to, agents grouped steps (smoke test 3.20.1 C2)
-    code, branch, _ = gitq.run(p.root, "rev-parse", "--abbrev-ref", "HEAD")
+    # symbolic-ref, not rev-parse: a brand-new repo's branch has no commit yet, and rev-parse fails on it (3.21.0 C2)
+    code, branch, _ = gitq.run(p.root, "symbolic-ref", "--short", "-q", "HEAD")
     _, status, _ = gitq.run(p.root, "status", "--porcelain")
     # an untracked folder that is its own repo (a workbench's codebase before its .gitignore line): `add -A` would
     # commit it as an embedded repo, so the step is left for the agent to commit by name

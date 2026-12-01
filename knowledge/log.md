@@ -52,3 +52,4 @@
 - 2026-11-29 update .claude/rules/tests.md — a test that reads an older commit skips when CI's clone doesn't have it (from 3.18.0 release distill)
 - 2026-12-01 update .claude/rules/skills.md — setting-up-projects/SKILL.md is at its size limit; new steps go in a reference (from 3.20.0 release distill)
 - 2026-12-01 update .claude/rules/hooks.md — a Stop-sampled check must cover the turn a feature finishes in (from 3.20.1 release distill)
+- 2026-12-01 add knowledge/gotchas/git-paths-from-a-subfolder.md — git diff and ls-files name paths from different folders in a subfolder (from 3.21.0 release distill)

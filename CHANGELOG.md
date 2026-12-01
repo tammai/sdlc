@@ -4,6 +4,30 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.21.0 — 2026-12-01
+
+No migration: `separated` and `branch_pattern` are new, optional config keys, and integrated repos and multi-app workbenches are unchanged.
+
+Checked on 2026-12-01 on macOS (Claude Code 2.1.333, sessions on sonnet loading the checkout with `--plugin-dir`), at 0c79508 and, for the reruns, 2c89b3f (the smoke-test fixes above):
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, E, G, H and K** (the release touches setup, `scaffold.py`, the feature flow's references and scripts, and the workbench code; D and F cover nothing it changed, so they didn't run).
+  - Four must items failed at 0c79508: C2, E4 and K4 were fixed (above) and passed when rerun at 2c89b3f; E6 is the known issue below, unchanged.
+  - K6 (new, the separated layout) passed every check at 0c79508 and again at 2c89b3f with its question in its own dialog and the remote asked. Late in the rerun, another session's uncommitted edits to CI generation were in the checkout; K6 exercises none of that code.
+- **Partly exercised:** A, the marketplace install (through the plugin CLI with a separate config, and loading from the checkout in a session: a fresh config needs a login); C4's installed-plugin half; E9's graphify half (no graph tool).
+
+### Known issues
+- An S feature's Ship commit isn't recorded as reviewed by the commit review gate (`.git/sg-reviewed-shas`), as in earlier releases (E6).
+- In a workbench, an acceptance test's Run cell runs from the workbench folder: a test in an app repo or separated codebase needs `cd <repo> && …` in its Run cell and a Test path from the workbench (`api/tests/…`). Written as the repo sees it, the red step can record a test that failed to import (K rerun).
+- A monorepo's state file shows `Commands: test: (none recorded)`: `state.py` reads only the root `commands` (G).
+- `/sdlc:upgrade` run after `--dry-run` in the same session reuses the dry run's plan (H6).
+- A session started inside a workbench's app repo shows `active: none` in its status line (K5).
+
+- **A workbench's app repo is never written on its default branch before a feature branches it.** With setup finished and no feature active, a write into a writable repo on its default branch is denied, naming the order: `git switch -c`, `state.py new`, `state.py repo`, then the tests. The S track and the flow now branch the app repo before writing a test there (S and low-risk M wrote their tests first, so they landed on `main`: smoke K4). A branch made by hand, and setup's own writes, go ahead.
+- **`step-done` commits a brand-new repo's first step** (an unborn `sdlc/setup` branch read as no branch: smoke C2).
+- **The brief shows the review areas** (sensitive, migrations, UI) with the plugin's defaults, so an S change to `src/token.ts` runs its security review (smoke E4: the repo's raw config hid the defaults).
+- **An S change's opus review writes its report** to `.sdlc/.work/findings/<feature>/<agent>-r<N>.md` with its `VERDICT:` line, as M and L do, so the round cap and the trust anchor see it (smoke E4 rerun: the security review ran, but its findings stayed in the session).
+- **Separated setup's question comes in its own dialog**, worded apart from the multi-app workbench, and the private workbench remote is asked with the codebase URL.
+
 - **`step-done` never sweeps a nested repo into setup's commit.** An untracked folder that is its own git repo (a separated codebase before its `.gitignore` line) is listed under `nested_repos`, and the step is left for the agent to commit by name.
 - **Separated setup: keep sdlc out of the codebase.** Setup now asks, right after full or advisory, whether sdlc's files go in the repo (integrated, as before) or in a private `<project>-workbench` around it (separated, [ADR 0034](docs/adr/0034-separated-layout.md)). Separated, the codebase (one repo, a monorepo or polyglot) gets nothing from sdlc. Its commands live in the workbench and run in its folder, its branches follow your `branch_pattern`, its commits carry the title alone, and its PR body says nothing about sdlc. `ship.py` refuses a change that puts a plugin file there, doctor reports one, and a session started inside the codebase is told to start in the workbench. New: `scaffold.py separated`, config `separated` and `branch_pattern`.
 
