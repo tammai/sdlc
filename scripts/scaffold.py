@@ -1245,6 +1245,7 @@ def cmd_settings(p, a):
     team = gate_cfg.get("team") is True
     done, done_problem = sdlc_scopes.done_config(gate)
     deploy, deploy_bad = stored_deploy(p)
+    secrets, secrets_bad = stored_secrets(p)
     objects_on, objects_why = objects_switch(p)
     story = cfg.get("storybook")
 
@@ -1284,6 +1285,8 @@ def cmd_settings(p, a):
              environments=deploy["environments"] or None,
              runbook=deploy["runbook"] if deploy["runbook"] not in (None, DEFAULT_RUNBOOK) else None,
              invalid=deploy_bad or None),
+        dict(name="secrets", value=secrets["store"], default=None, change="secrets",
+             invalid=cfg.get("secrets") if secrets_bad else None),
         dict(name="objects", value=objects_on, asked=cfg.get("objects") if objects_why else None, default=False,
              change="objects", note=objects_why),
     ]
@@ -1294,7 +1297,7 @@ def cmd_settings(p, a):
         if r.pop("gate", False) and at:
             row["at"] = at
         row.update({k: v for k, v in r.items() if v is not None})
-        value = None if row["name"] == "deploy" and row["value"] == "none" else row["value"]
+        value = None if row["name"] in ("deploy", "secrets") and row["value"] == "none" else row["value"]
         row["default"] = (value == default and asked in (None, row["value"])
                           and not {"invalid", "note", "environments", "runbook"} & set(row))
         if asked not in (None, row["value"]) or (off and asked is not None and asked != default):
@@ -3131,6 +3134,36 @@ def cmd_deploy(p, a):
     return out
 
 
+# where the project's secrets live (ADR 0033); `platform` is the deploy target's own store
+SECRET_STORES = ("none", "env-file", "bitwarden", "1password", "doppler", "platform", "other")
+
+
+def stored_secrets(p):
+    """config `secrets` with its store checked (repo config is untrusted, and the store names a plugin file): a bad
+    one is null and named in the second value."""
+    current = (p.config or {}).get("secrets")
+    current = current if isinstance(current, dict) else {}
+    store = current.get("store")
+    if store is not None and store not in SECRET_STORES:
+        return {"store": None}, ["store"]
+    return {"store": store}, []
+
+
+def cmd_secrets(p, a):
+    """Where the project's secrets live (config `secrets.store`). With --store, records it."""
+    if a.store is not None:
+        if a.store not in SECRET_STORES:
+            raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.store!r}")
+        p.config = p.config or {}
+        p.config["secrets"] = {"store": a.store}
+        p.save()
+    secrets, invalid = stored_secrets(p)
+    out = {"secrets": secrets}
+    if invalid:
+        out["invalid"] = invalid
+    return out
+
+
 OBJECT_INPUTS_MAX = 40
 
 
@@ -3616,6 +3649,9 @@ def build_parser():
                    help="an environment, routine when it deploys without a go-ahead; repeat for each (replaces the list)")
     s.add_argument("--runbook", help=f"the deploy runbook's path (default {DEFAULT_RUNBOOK})")
     s.set_defaults(fn=cmd_deploy)
+    s = sub.add_parser("secrets", help="where the project's secrets live; with --store, record it")
+    s.add_argument("--store", help=", ".join(SECRET_STORES))
+    s.set_defaults(fn=cmd_secrets)
     s = sub.add_parser("objects", help="the domain model's file, switch and drafting inputs; --enable turns it on")
     s.add_argument("--enable", action="store_true",
                    help="turn config's objects on, once the file exists and passes objects.py check")

@@ -9,8 +9,8 @@ repo has that code graph: Define runs `graphify query` alongside its reads), con
 (only when set), the objects file (only when config's `objects` is on; a spec-backed repo gets a pointer to rspec's
 domain.md instead) and the plugin's change template. A missing file is one
 `(none)` line. When config's `deploy.target` names one of the plugin's platform references, it also
-prints that reference's `## Define checks` and the file's path; a target that isn't a plain slug names no
-file. The code the change touches isn't printed: the agent reads that itself, in the same turn. Run when
+prints that reference's `## Define checks` and the file's path, and likewise for config's `secrets.store`; a value
+that isn't a plain slug names no file. The code the change touches isn't printed: the agent reads that itself, in the same turn. Run when
 sizing a new request, so the router's reading and Define's are one turn.
 Spec-backed work (spec 03 S2): `--criteria ID ...` (the slice's criteria), and the IDs NAME's change file cites,
 print as `cited criteria`: each criterion's line from the spec, with its level and recorded test from the lock.
@@ -26,6 +26,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLATFORMS = "skills/orchestrator/references/platforms"
+SECRET_STORES = "skills/orchestrator/references/secrets"
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "hooks"))
 import sdlc_layout  # noqa: E402  (where the feature's state and documents live)
 import gitq  # noqa: E402  (hooks/: the one way to run git)
@@ -72,22 +73,30 @@ def config_text(root):
     return sdlc_scopes.read_repo_text(root, ".sdlc/config.json") or "{}"
 
 
-def platform(root):
-    """The platform reference's Define checks for config's deploy target, as a section; None when there are none.
-    Repo config is untrusted: only a plain slug may name a file in the plugin."""
+def reference(root, key, field, folder, label):
+    """The plugin reference's Define checks for config's `key.field` (the deploy target, the secrets store), as a
+    section; None when there are none. Repo config is untrusted: only a plain slug may name a file in the plugin."""
     try:
         cfg = json.loads(config_text(root))
     except ValueError:
         return None
-    deploy = cfg.get("deploy") if isinstance(cfg, dict) else None
-    target = deploy.get("target") if isinstance(deploy, dict) else None
-    if not isinstance(target, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", target):
+    entry = cfg.get(key) if isinstance(cfg, dict) else None
+    slug = entry.get(field) if isinstance(entry, dict) else None
+    if not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
         return None
-    rel = f"{PLATFORMS}/{target}.md"
+    rel = f"{folder}/{slug}.md"
     m = re.search(r"^## Define checks\n(.*?)(?=^## |\Z)", read(os.path.dirname(HERE), rel), re.M | re.S)
     if not m:
         return None
-    return section(f"platform: {target} (the rest: ${{CLAUDE_PLUGIN_ROOT}}/{rel})", m.group(1).strip())
+    return section(f"{label}: {slug} (the rest: ${{CLAUDE_PLUGIN_ROOT}}/{rel})", m.group(1).strip())
+
+
+def platform(root):
+    return reference(root, "deploy", "target", PLATFORMS, "platform")
+
+
+def secrets(root):
+    return reference(root, "secrets", "store", SECRET_STORES, "secrets")
 
 
 RULE_DOCS = ("change", "plan", "review")  # the documents config's `rules` may shape
@@ -205,9 +214,9 @@ def brief(root, name=None, criteria=()):
     for rel in (".sdlc/config.json", ".sdlc/baseline.md", "knowledge/index.md", f"{docs}/recurring-defects.md",
                 f"{docs}/constitution.md", sdlc_layout.prd(root), "README.md"):
         parts.append(section(rel, read(root, rel)))
-    checks = platform(root)
-    if checks:
-        parts.append(checks)
+    for checks in (platform(root), secrets(root)):
+        if checks:
+            parts.append(checks)
     pointer = graph(root)
     if pointer:
         parts.append(pointer)
