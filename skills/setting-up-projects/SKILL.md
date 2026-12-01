@@ -53,7 +53,7 @@ Plugin-owned files are named `sdlc-*` (or `sdlc.md`); everything else belongs to
 
 ## Setup
 
-**Before anything:** the working tree must be clean (else ask the user to commit or stash). Create branch `sdlc/setup`. Commit after each step (`chore(sdlc): setup – <step>`) and record it with `$S step-done <step>`, so an interrupted setup resumes. Never mark a step done without doing it. A step that doesn't apply (no AI config to migrate, a repo too small to audit, no lint config to import into) is still recorded, but say so in your next message with the reason, not only in the final report.
+**Before anything:** the working tree must be clean (else ask the user to commit or stash). Create branch `sdlc/setup`. After each step, `$S step-done <step>`: it commits that step, so an interrupted setup resumes. One step per call; fix a `commit_error`. Never mark a step done without doing it. A step that doesn't apply (no AI config to migrate, a repo too small to audit, no lint config to import into) is still recorded, but say so in your next message with the reason, not only in the final report.
 
 **sdlc mode, full or advisory** (hard stop, asked first): `references/advisory.md`, also for `/sdlc:setup mode` and `skip`.
 
@@ -84,7 +84,7 @@ Plugin-owned files are named `sdlc-*` (or `sdlc.md`); everything else belongs to
 | `secrets` | `references/secrets.md` |
 | `done` | `references/definition-of-done.md` |
 | `review-rounds` | **Ask first** (hard stop): how many review rounds run before the agent stops and asks you, 2 (recommended: the review, then one check of its fixes) to 9. `$S review-rounds <n>` records it; alone, it prints it. `/sdlc:setup review-rounds` runs this step alone at any time: a lower value applies at once, a higher one to features started after it is committed, or at once when the user typed `/sdlc:setup review-rounds <n>`, so the agent can never raise it. A feature active (the status line's `active:`, never a guess): leave the change uncommitted, it ships with the feature. None: commit it on the current branch (`chore(sdlc): review rounds <n>`). Never switch branches for it. |
-| `finalize` | `$S status` lists `pending_steps`: any → don't finalize; commit, say what each waits for and that `/sdlc:setup` resumes it (a pending `design-system` needs a restart first). Else `$S step-done finalize --complete`, final commit, then merge `sdlc/setup` locally into the branch it was made from, without asking (`git switch <that branch>` then `git merge --no-ff sdlc/setup`) and delete `sdlc/setup`. Never push or open a PR unless the user asks; a merge conflict stops for the user. |
+| `finalize` | `$S status` lists `pending_steps`: any → don't finalize; commit, say what each waits for and that `/sdlc:setup` resumes it (a pending `design-system` needs a restart first). Else `$S step-done finalize --complete` (its commit is the last), then merge `sdlc/setup` locally into the branch it was made from, without asking (`git switch <that branch>` then `git merge --no-ff sdlc/setup`) and delete `sdlc/setup`. Never push or open a PR unless the user asks; a merge conflict stops for the user. |
 
 ## Join: a second agent in a set-up repo
 

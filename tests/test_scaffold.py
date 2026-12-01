@@ -122,6 +122,35 @@ class ScaffoldTest(ProjectTestCase):
         self.assertEqual(out["uncommitted"], [".claude/rules/sdlc.md"])
         self.assertIn("setup – rules", out["commit"])
 
+    def test_step_done_commits_each_step_on_the_setup_branch(self):
+        # smoke test 3.20.1 C2: told to commit each step, agents grouped steps and hid step-done's output; on
+        # sdlc/setup the command makes the step's commit itself, so steps and commits match one for one
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@t")
+        self.git("config", "user.name", "t")
+        self.write("README.md", "x\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "start")
+        self.git("tag", "start")
+        self.git("switch", "-q", "-c", "sdlc/setup")
+        self.init()
+        self.assertEqual(self.sc("step-done", "detect")["committed"], "chore(sdlc): setup – detect")
+        self.write(".claude/rules/sdlc.md", "rules\n")
+        self.sc("step-done", "rules")
+        self.sc("step-done", "guardrails")  # nothing of its own: the lock alone is still its commit
+        log = self.git("log", "--format=%s", "start..HEAD").splitlines()
+        self.assertEqual(log, ["chore(sdlc): setup – guardrails", "chore(sdlc): setup – rules",
+                               "chore(sdlc): setup – detect"])
+        self.assertIn(".claude/rules/sdlc.md", self.git("show", "--name-only", "--format=", "HEAD~1"))
+        self.assertEqual(self.git("status", "--porcelain"), "")  # the lock went in too
+        # an untracked folder that is its own repo (a separated codebase not yet ignored) is never swept into a commit
+        os.makedirs(self.path("app"))
+        self.git("-C", "app", "init", "-q")
+        out = self.sc("step-done", "knowledge")
+        self.assertNotIn("committed", out)
+        self.assertEqual(out["nested_repos"], ["app"])
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "chore(sdlc): setup – guardrails")
+
     def test_commands_need_a_lock(self):
         self.assertIn("init", self.sc("migrations", expect=1)["error"])
 
