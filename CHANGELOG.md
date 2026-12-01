@@ -8,6 +8,20 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 No migration: repos set up before aren't asked the new secrets step; run `/sdlc:setup secrets` to record it.
 
+Checked on 2026-12-01 on macOS, at commit 9e6a7c4 plus the smoke-test fix below:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, E, G and H** (the release touches setup, `scaffold.py`, `brief.py` and the orchestrator's references; D, F and K cover nothing it changed), in real Claude Code sessions in tmux loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. Every must item passed.
+  - New checks: C10 (setup asks the secrets store after deploy and records it; `/sdlc:setup secrets` asks again on its own branch and merges it; the settings menu has a `secrets` row), E14 (`brief.py` prints the Bitwarden checks only for `bitwarden`), G6 (a repo with `bws run` in a script gets `bitwarden` proposed, the script named, no value printed) and H7 (upgrade doesn't ask the secrets step).
+  - One fix came out of it. C10: in a new repo with nothing to go on, the four-option question left `bitwarden` out, so it had to be typed. The step now always offers it among the four.
+- **Partly exercised:** A, the marketplace install (through the plugin CLI with a separate config, and loading from the checkout in a session); G2's audit batches (the sample repo was too small); E6's security-review skip (no API credentials on this machine); E8 scripted rather than through a live L change. C7, E9 and E11–E13 weren't run.
+
+### Known issues
+- The setup diagram (`docs/diagrams/sdlc_setup_phase.svg`) still draws twelve numbered steps: its description names the deploy and secrets steps, but the boxes need a relayout.
+- Setup's context diet (C4) reported nothing to turn off and showed no table, though `context_diet.py` gave one plugin an `off` verdict.
+- A criterion added to the change file during Review, after the user accepted an earlier Trust anchor notice, shipped in the same turn without a second dialog (smoke test G3; needs checking against 3.19.0).
+- Setup groups several steps into one commit rather than one per step (C2), and `/sdlc:setup objects` makes its branch after the approval, not before the draft (C8).
+- An S change file was written with a shell heredoc rather than the file-writing tool (E2), and eject's report named an `AGENTS.md` block the repo didn't have (H5).
+
 - **Where secrets live.** Setup has a `secrets` step (also `/sdlc:setup secrets`, and a row in `/sdlc:setup settings`) that records the project's secrets store as `secrets.store`: `none`, `env-file`, `bitwarden`, `1password`, `doppler`, `platform` or `other`. For Bitwarden Secrets Manager, Define now shows its checks on every change: commands that need secrets run through `bws run --`, a secret's value is never printed into the session, one read-only machine account per environment. The optional integrations list names Bitwarden, 1Password and Doppler ([ADR 0033](docs/adr/0033-secrets-store.md)).
 
 ## 3.19.0 — 2026-12-01

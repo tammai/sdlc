@@ -14,6 +14,6 @@ Records where the project's secrets live, so Define can weigh how a change gets 
    | `platform` | the deploy target's own store only (Secret Manager, `wrangler secret`, Vercel's variables), with nothing on developer machines |
    | `other` | anything else (Vault, AWS Secrets Manager read locally, sops) |
 
-   Name what you saw in the repo as the reason for the proposal. Never read or print a secret's value to decide.
+   Name what you saw in the repo as the reason for the proposal. Never read or print a secret's value to decide. The question tool takes four options: the proposal first, then the likeliest of `env-file`, `bitwarden`, `platform` and `none`, so a store the plugin has a reference for is always one click; the user types any other.
 2. `$S secrets --store <store>`. A refusal names the allowed stores: ask again.
 3. Say in one line what changes: with a store the plugin has a reference for (`skills/orchestrator/references/secrets/<store>.md`, today `bitwarden`), Define shows its checks on every change; with any other, the choice is only recorded. Setup never installs a CLI, writes a token or rewrites the project's commands: a developer who runs them through the store (`bws run -- <command>`) does so in their own shell.
