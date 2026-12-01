@@ -6,7 +6,21 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## 3.20.1 — 2026-12-01
 
-No migration. Fixes for the 3.20.0 known issues:
+No migration.
+
+Checked on 2026-12-01 on macOS, at commit 39009b6 and, for part C, a18e126 (the smoke-test fixes below):
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, E, G and H** (the release touches setup, `scaffold.py`, the orchestrator's references and the trust-anchor hook; D, F and K cover nothing it changed), in real Claude Code sessions in tmux loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. Every must item passed.
+  - Two must items failed on 39009b6 and were fixed: C2 (setup grouped 22 steps into 7 commits; `step-done` now makes each step's commit) and C10 (bundled with deploy and review rounds, the secrets question lost its `bitwarden` option; it is now a dialog of its own). C was rerun on a18e126: 22 steps, 22 commits; the secrets question alone, `bitwarden` offered; the context diet's table and proposed file inside the dialog (C4).
+  - E15 (new) passed for a reworded criterion; the check now says "reword", since an added criterion can't reach Ship without a red run.
+- **Partly exercised:** A, the marketplace install (through the plugin CLI with a separate config, and loading from the checkout in a session); G2's audit batches (the sample repo was too small); E6's security-review skip (no API credentials here). C6–C9 weren't rerun on a18e126; C7, E8, E9 and E11–E13 weren't run.
+
+### Known issues
+- With a baselined failing test, Build's gate `state.py advance <f> 3 --gate pass --verified` is refused, and `flow.md` doesn't say how to advance without the record (as in 3.19.0); in the smoke test the agent stopped to ask (G3).
+- The setup report doesn't say that sdlc's own plugin key was skipped when the session loads sdlc with `--plugin-dir` (C4).
+- `/sdlc:upgrade`'s 3.6.0 migration asks the deploy target again in a repo that already recorded one (H4).
+
+Fixes for the 3.20.0 known issues:
 - **The trust anchor checks a feature once more after it finishes.** Ship can finish a feature between two Stops, and that last stretch went unchecked, so a criterion added to the change file in the turn that ships went through without a notice. The first Stop that sees a feature done now runs every check on it once more.
 - **The context diet always shows its table, inside the question dialog** (text written before a dialog can be hidden behind it) once you ask for it, and proposes a plugin with an `off` or `duplicate` verdict even at 0 listed tokens (an LSP lists no names but still starts a language server).
 - **Setup makes one commit per step: `scaffold.py step-done` commits it** (`chore(sdlc): setup – <step>`, the lock included) on `sdlc/setup`. Told to commit each step, agents grouped them (22 steps in 7 commits). On another branch it lists the step's uncommitted files instead.
