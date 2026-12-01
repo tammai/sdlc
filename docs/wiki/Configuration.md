@@ -23,6 +23,7 @@ Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differ
 | `team` | `true`: team mode (full mode only). An M or L feature's stages run as role agents the orchestrator coordinates: `analyst` for Define (opus), `builder` for Build and each fix round, the reviewers, `releaser` for Ship; the role guard holds each to its files. `/sdlc:setup team on\|off` |
 | `rules` | Your own lines per document: `{"change": [...], "plan": [...], "review": [...]}`. Define applies `change` and `plan`; every review checks `review` against the diff. Other keys are ignored |
 | `ci` | `os` matrix (default `["ubuntu-latest"]`; add `"windows-latest"` for Windows teammates; Swift runs in its own `verify-macos` job). Toolchain versions: `node_version`, `java_version`, `dotnet_version`, `oasdiff_version` |
+| `secrets` | Set by setup's secrets step (`/sdlc:setup secrets` changes it). `store`: `none`, `env-file`, `bitwarden`, `1password`, `doppler`, `platform`, `other`. A store with a plugin reference (`bitwarden`) gives Define its checks. An invalid value is ignored and reported |
 | `deploy` | Set by setup's deploy step (`/sdlc:setup deploy` changes it). `target`: `none`, `docker-compose`, `gcp-cloud-run`, `vercel`, `cloudflare`, `other`. `environments`: `[{"name", "routine"}]`; only a routine one deploys without your go-ahead, and a production one (any name with a `prod`, `production`, `live` or `prd` part) never does. `runbook`: default `knowledge/runbooks/deploy.md`. An invalid value is ignored and reported |
 
 ## Optional features

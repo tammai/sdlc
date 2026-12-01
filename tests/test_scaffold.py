@@ -959,6 +959,19 @@ class ScaffoldTest(ProjectTestCase):
         self.sc("deploy", "--target", "vercel", "--env", ":routine", expect=2)
         self.assertEqual(self.read_json(".sdlc/config.json")["deploy"]["target"], "gcp-cloud-run")
 
+    def test_secrets_records_the_store_and_checks_the_stored_one(self):
+        self.init()
+        self.assertEqual(self.sc("secrets"), {"secrets": {"store": None}})  # nothing recorded yet
+        self.assertEqual(self.sc("secrets", "--store", "bitwarden")["secrets"], {"store": "bitwarden"})
+        self.assertEqual(self.read_json(".sdlc/config.json")["secrets"], {"store": "bitwarden"})
+        self.assertIn("bitwarden", self.sc("secrets", "--store", "keepass", expect=2)["refused"])
+        self.assertEqual(self.sc("secrets")["secrets"], {"store": "bitwarden"})
+        # repo config is untrusted and the store names a plugin file: a stored path is null and named
+        config = self.read_json(".sdlc/config.json")
+        config["secrets"] = {"store": "../../x"}
+        self.write(".sdlc/config.json", json.dumps(config))
+        self.assertEqual(self.sc("secrets"), {"secrets": {"store": None}, "invalid": ["store"]})
+
     def test_deploy_never_marks_production_routine(self):
         # a committed config is untrusted: it must never let /sdlc:deploy skip production's go-ahead (review r1 S-001)
         self.init()

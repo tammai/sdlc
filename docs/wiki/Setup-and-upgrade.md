@@ -24,7 +24,7 @@ Every one of these runs on its own branch and **merges locally without asking. N
 | **Baseline**: runs them and records what already fails in `.sdlc/baseline.md`. Features are judged only on **new** failures. A failing install or build stops setup | — |
 | **Audit**: explorer agents draft conventions, git-history gotchas, decisions, area rules | Approve, edit or drop each item |
 | **Existing AI config** (CLAUDE.md, AGENTS.md, Cursor rules, ADRs): one migration diff per source. Originals stay unless you say delete | Approve each diff |
-| **The rest**: rules, guardrails, lint snippets, allowlist, PRD, constitution, design system (UI only), knowledge, plugin enablement, context diet, deploy ([details](Project-setup.md#common-steps-both-modes)). Existing CI is left alone, with differing steps pointed out; a repo without CI is offered a workflow, and every repo the `sdlc-invariants` check | Answer each question |
+| **The rest**: rules, guardrails, lint snippets, allowlist, PRD, constitution, design system (UI only), knowledge, plugin enablement, context diet, deploy, secrets ([details](Project-setup.md#common-steps-both-modes)). Existing CI is left alone, with differing steps pointed out; a repo without CI is offered a workflow, and every repo the `sdlc-invariants` check | Answer each question |
 
 3. Try the loop end to end with a small S fix: `/sdlc:start …`.
 

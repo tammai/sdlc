@@ -45,6 +45,20 @@ class BriefTest(ProjectTestCase):
         self.write(".sdlc/config.json", json.dumps({"deploy": "gcp-cloud-run"}))  # malformed: no crash, no section
         self.assertNotIn("===== platform", self.brief())
 
+    def test_prints_secrets_store_checks_only_for_a_store_with_a_reference(self):
+        self.write(".sdlc/config.json", json.dumps({"deploy": {"target": "gcp-cloud-run"},
+                                                    "secrets": {"store": "bitwarden"}}))
+        out = self.brief()
+        self.assertIn("===== secrets: bitwarden", out)
+        self.assertIn("references/secrets/bitwarden.md", out)
+        self.assertIn("bws run --", out)  # the Define checks themselves
+        self.assertIn("===== platform: gcp-cloud-run", out)  # both, not one instead of the other
+        for store in ("none", "env-file", "1password", "../secrets/bitwarden", "Bitwarden"):
+            self.write(".sdlc/config.json", json.dumps({"secrets": {"store": store}}))
+            self.assertNotIn("===== secrets", self.brief(), store)
+        self.write(".sdlc/config.json", json.dumps({"secrets": "bitwarden"}))  # malformed: no crash, no section
+        self.assertNotIn("===== secrets", self.brief())
+
     def test_points_define_at_a_graphify_graph_only_when_the_repo_has_one(self):
         self.assertNotIn("graphify", self.brief())  # none: nothing said, nothing run
         self.write("graphify-out/graph.json", "{}")
