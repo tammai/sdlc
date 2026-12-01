@@ -60,7 +60,11 @@
     "node_version": "22",
     "java_version": "21",
     "dotnet_version": "8.0.x",
-    "oasdiff_version": "1.33.0"
+    "oasdiff_version": "1.33.0",
+    "on_push": false,
+    "skip_paths": [
+      "**/*.md"
+    ]
   },
   "companions": [
     {

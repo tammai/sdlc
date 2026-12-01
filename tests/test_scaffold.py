@@ -1,6 +1,7 @@
 """scripts/scaffold.py: lock, file classes, keyed merges, migrations, upgrade and eject plans."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1372,7 +1373,7 @@ class ScaffoldTest(ProjectTestCase):
         self.assertIn("actions/setup-node@v7", text)
         self.assertIn("shell: bash", text)
         steps = [l.strip() for l in text.splitlines() if l.strip().startswith(("- name:", "pnpm"))]
-        self.assertEqual(steps, ['- name: "install"', "pnpm install --frozen-lockfile", '- name: "lint"', "pnpm lint",
+        self.assertEqual(steps, ['- name: "sdlc invariants"', '- name: "install"', "pnpm install --frozen-lockfile", '- name: "lint"', "pnpm lint",
                                  '- name: "test"', "pnpm test"])
         self.assertNotIn("working-directory", text)
         self.assertEqual(self.lock()["files"][".github/workflows/sdlc-verify.yml"]["template"], "builtin:ci")
@@ -1391,13 +1392,18 @@ class ScaffoldTest(ProjectTestCase):
         self.assertNotIn(".sdlc/ci/invariants.py", offered())  # no CI chosen: nothing to sit next to
         self.sc("render", "builtin:ci", ".github/workflows/sdlc-verify.yml", "--class", "seeded")
         self.template("templates/project/ci/invariants.py", "print('ok')\n")
+        # the whole-repo verify workflow runs the check itself: only the script is offered
         self.assertEqual({k: v for k, v in offered().items() if "invariants" in k},
-                         {".sdlc/ci/invariants.py": "templates/project/ci/invariants.py",
-                          ".github/workflows/sdlc-invariants.yml": "builtin:invariants"})
-        for tpl, dest in (("templates/project/ci/invariants.py", ".sdlc/ci/invariants.py"),
-                          ("builtin:invariants", ".github/workflows/sdlc-invariants.yml")):
-            self.sc("render", tpl, dest, "--class", "seeded")
+                         {".sdlc/ci/invariants.py": "templates/project/ci/invariants.py"})
+        self.sc("render", "templates/project/ci/invariants.py", ".sdlc/ci/invariants.py", "--class", "seeded")
         self.assertFalse([k for k in offered() if "invariants" in k])
+
+    def test_upgrade_offers_the_invariants_workflow_beside_per_package_ci(self):
+        self.commands_config(packages=[{"name": "web", "path": "apps/web", "stack": "typescript",
+                                        "commands": {"test": "pnpm test"}}])
+        self.sc("render", "builtin:ci:web", ".github/workflows/sdlc-verify-web.yml", "--class", "seeded")
+        self.template("templates/project/ci/invariants.py", "print('ok')\n")
+        self.assertIn(".github/workflows/sdlc-invariants.yml", [i["path"] for i in self.sc("upgrade-plan")["add"]])
 
     def test_builtin_ci_polyglot(self):
         self.commands_config(packages=[
@@ -1435,10 +1441,16 @@ class ScaffoldTest(ProjectTestCase):
                              api_contract={"path": "packages/api-contract", "spec": "openapi.yaml"},
                              ci={"oasdiff_version": "1.11.7"})
         text = self.sc("preview", "builtin:contract-check")["text"]
-        self.assertNotIn("paths:", text)  # always runs, so it can be a required check
-        for want in ("fetch-depth: 0", "github.com/oasdiff/oasdiff@v1.11.7",
+        for want in ("fetch-depth: 0", '"packages/api-contract/**"', '".sdlc/ci/contract-check.sh"',
+                     "releases/download/v$V\"", '"$url/oasdiff_${V}_linux_amd64.tar.gz"', "sha256sum -c", "V: \"1.11.7\"",
                      'bash .sdlc/ci/contract-check.sh "origin/${{ github.base_ref }}" packages/api-contract openapi.yaml'):
             self.assertIn(want, text)
+        self.assertNotIn("go install", text)  # a prebuilt release, not a compile on every run
+        self.assertNotIn("setup-go", text)
+        self.write(".sdlc/config.json", json.dumps({"min_plugin_version": "1.3.0", "commands": {"test": "make test"},
+                                                    "api_contract": {"path": "packages/api-contract", "spec": "openapi.yaml"},
+                                                    "ci": {"skip_paths": []}}))
+        self.assertNotIn("    paths:", self.sc("preview", "builtin:contract-check")["text"])  # a required check runs always
 
     def test_builtin_codeowners(self):
         self.commands_config(commands={"test": "make test"}, project={"profile": "large", "owners": {
@@ -1610,6 +1622,115 @@ class ScaffoldTest(ProjectTestCase):
         self.write(".sdlc/config.json", json.dumps({"min_plugin_version": "1.3.0",
                                                     "commands": {"install": "make deps", "test": "make check", "lint": "make lint"}}))
         self.assertEqual([i["path"] for i in self.sc("upgrade-plan")["replace"]], ["ci.yml"])
+
+    # --- generated CI spends few runner minutes (ADR 0035) --------------------------------------
+
+    def ci_text(self, template="builtin:ci", **config):
+        config = {"project": {"stack": ["typescript"]}, "commands": {"install": "pnpm install", "test": "pnpm test"},
+                  **config}
+        if os.path.exists(self.path(".sdlc/scaffold.lock.json")):  # a second config in one test
+            self.write(".sdlc/config.json", json.dumps({"min_plugin_version": "1.3.0", **config}))
+        else:
+            self.commands_config(**config)
+        return self.sc("preview", template)["text"]
+
+    def test_builtin_ci_runs_on_pull_requests_and_by_hand_not_on_pushes(self):
+        text = self.ci_text()
+        self.assertIn("  pull_request:\n", text)
+        self.assertIn("  workflow_dispatch:\n", text)
+        self.assertNotIn("push:", text)  # a merged PR's push reran what its PR run had just passed
+
+    def test_builtin_ci_runs_on_pushes_when_asked(self):
+        self.assertIn("  push:\n    branches: [main, master]", self.ci_text(ci={"on_push": True}))
+
+    def test_builtin_ci_keeps_pushes_while_a_workflow_waits_on_it(self):
+        self.commands_config(project={"stack": ["typescript"]}, commands={"test": "pnpm test"})
+        self.write(".github/workflows/image.yml",
+                   'on:\n  workflow_run:\n    workflows: ["sdlc verify"]\n    types: [completed]\n')
+        self.assertIn("  push:\n", self.sc("preview", "builtin:ci")["text"])
+
+    def test_builtin_ci_skips_markdown_only_changes_but_never_the_sdlc_records(self):
+        text = self.ci_text(baseline="qa/baseline.md", docs_dir="docs/sdlc")
+        paths = re.search(r"  pull_request:\n    paths:\n((?:      - .*\n)+)", text).group(1)
+        self.assertEqual([l.strip()[2:] for l in paths.splitlines()][:2], ['"**"', '"!**/*.md"'])
+        for kept in ('".sdlc/**"', '"docs/sdlc/changes/**"', '"docs/sdlc/intents/**"', '"qa/baseline.md"'):
+            self.assertIn(kept, paths)
+        self.assertNotIn("paths:", self.ci_text(ci={"skip_paths": []}))
+
+    def test_builtin_ci_runs_the_invariants_check_once_in_the_verify_job(self):
+        text = self.ci_text(ci={"os": ["windows-latest", "ubuntu-latest"]})
+        self.assertIn("fetch-depth: 0", text)  # the check compares against the base branch
+        step = text[text.index('- name: "sdlc invariants"'):text.index('- name: "install"')]
+        self.assertIn("if: matrix.os == 'ubuntu-latest'", step)  # once, on Linux, whatever the matrix
+        self.assertIn('invariants.py --base "origin/$BASE_REF" --require-ancestor', step)
+        self.assertIn("[ -f .sdlc/ci/invariants.py ]", step)  # a repo that declined the check runs nothing
+
+    def test_per_package_ci_leaves_the_invariants_check_to_its_workflow(self):
+        self.commands_config(packages=[{"name": "web", "path": "apps/web", "stack": "typescript",
+                                        "commands": {"test": "pnpm test"}}])
+        self.assertNotIn("invariants", self.sc("preview", "builtin:ci:web")["text"])
+
+    def test_builtin_ci_caches_dependencies(self):
+        self.write("pnpm-lock.yaml", "")
+        text = self.ci_text()
+        self.assertLess(text.index("corepack enable"), text.index("actions/setup-node"))  # pnpm must exist first
+        self.assertIn("cache: pnpm", text)
+        self.assertIn("cache-dependency-path: pnpm-lock.yaml", text)
+        self.write(".sdlc/config.json", json.dumps({"min_plugin_version": "1.3.0", "packages": [
+            {"name": "api", "path": "apps/api", "stack": "go", "commands": {"test": "go test ./..."}},
+            {"name": "ml", "path": "ml", "stack": "python", "commands": {"test": "uv run pytest"}},
+            {"name": "jvm", "path": "jvm", "stack": "kotlin", "commands": {"test": "./gradlew test"}}]}))
+        self.write("apps/api/go.mod", "module x\n")
+        self.write("jvm/build.gradle.kts", "")
+        text = self.sc("preview", "builtin:ci")["text"]
+        for want in ("cache-dependency-path: apps/api/go.sum", "enable-cache: true", "cache: gradle"):
+            self.assertIn(want, text)
+
+    def test_builtin_ci_has_no_node_cache_without_a_lockfile(self):
+        self.assertNotIn("cache:", self.ci_text())
+
+    def test_invariants_workflow_runs_on_pull_requests_not_pushes(self):
+        text = self.ci_text("builtin:invariants")
+        self.assertNotIn("push:", text)
+        self.assertIn("  push:\n", self.ci_text("builtin:invariants", ci={"on_push": True}))
+
+    def test_upgrade_retires_the_invariants_workflow_once_verify_runs_the_check(self):
+        self.commands_config(project={"stack": ["typescript"]}, commands={"install": "pnpm install", "test": "pnpm test"})
+        self.template("templates/project/ci/invariants.py", "print('ok')\n")
+        self.sc("render", "templates/project/ci/invariants.py", ".sdlc/ci/invariants.py", "--class", "seeded")
+        self.sc("render", "builtin:invariants", ".github/workflows/sdlc-invariants.yml", "--class", "seeded")
+        self.write(".github/workflows/sdlc-verify.yml", "name: sdlc verify\n")  # an older verify, without the check
+        self.sc("record", "seeded", ".github/workflows/sdlc-verify.yml", "--template", "builtin:ci")
+        plan = self.sc("upgrade-plan")
+        self.assertEqual([i["path"] for i in plan["retire"]], [".github/workflows/sdlc-invariants.yml"])
+        self.assertIn("verify_lacks_invariants",
+                      self.sc("retire", ".github/workflows/sdlc-invariants.yml", expect=2)["refused"])
+        self.sc("render", "builtin:ci", ".github/workflows/sdlc-verify.yml", "--class", "seeded")  # the upgrade's replace
+        out = self.sc("retire", ".github/workflows/sdlc-invariants.yml")
+        self.assertTrue(out["deleted"])
+        self.assertFalse(os.path.exists(self.path(".github/workflows/sdlc-invariants.yml")))
+        self.assertNotIn(".github/workflows/sdlc-invariants.yml", self.lock()["files"])
+        self.assertEqual(self.sc("upgrade-plan")["retire"], [])
+
+    def test_retire_refuses_an_edited_invariants_workflow_until_the_user_says_so(self):
+        self.commands_config(project={"stack": ["typescript"]}, commands={"test": "pnpm test"})
+        self.sc("render", "builtin:ci", ".github/workflows/sdlc-verify.yml", "--class", "seeded")
+        self.sc("render", "builtin:invariants", ".github/workflows/sdlc-invariants.yml", "--class", "seeded")
+        self.write(".github/workflows/sdlc-invariants.yml", "name: mine\n")
+        self.assertIn("edited", self.sc("retire", ".github/workflows/sdlc-invariants.yml", expect=2)["refused"])
+        self.assertTrue(self.sc("retire", ".github/workflows/sdlc-invariants.yml", "--edited-ok")["deleted"])
+
+    def test_retire_only_takes_the_invariants_workflow(self):
+        self.commands_config(project={"stack": ["typescript"]}, commands={"test": "pnpm test"})
+        self.sc("render", "builtin:ci", ".github/workflows/sdlc-verify.yml", "--class", "seeded")
+        self.assertIn("not_retirable", self.sc("retire", ".github/workflows/sdlc-verify.yml", expect=2)["refused"])
+
+    def test_per_package_repo_keeps_the_invariants_workflow(self):
+        self.commands_config(packages=[{"name": "web", "path": "apps/web", "stack": "typescript",
+                                        "commands": {"test": "pnpm test"}}])
+        self.sc("render", "builtin:ci:web", ".github/workflows/sdlc-verify-web.yml", "--class", "seeded")
+        self.sc("render", "builtin:invariants", ".github/workflows/sdlc-invariants.yml", "--class", "seeded")
+        self.assertEqual(self.sc("upgrade-plan")["retire"], [])
 
     def test_unknown_filter_is_an_error(self):
         self.init()

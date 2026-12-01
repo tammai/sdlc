@@ -24,7 +24,7 @@ Every one of these runs on its own branch and **merges locally without asking. N
 | **Baseline**: runs them and records what already fails in `.sdlc/baseline.md`. Features are judged only on **new** failures. A failing install or build stops setup | — |
 | **Audit**: explorer agents draft conventions, git-history gotchas, decisions, area rules | Approve, edit or drop each item |
 | **Existing AI config** (CLAUDE.md, AGENTS.md, Cursor rules, ADRs): one migration diff per source. Originals stay unless you say delete | Approve each diff |
-| **The rest**: rules, guardrails, lint snippets, allowlist, PRD, constitution, design system (UI only), knowledge, plugin enablement, context diet, deploy, secrets ([details](Project-setup.md#common-steps-both-modes)). Existing CI is left alone, with differing steps pointed out; a repo without CI is offered a workflow, and every repo the `sdlc-invariants` check | Answer each question |
+| **The rest**: rules, guardrails, lint snippets, allowlist, PRD, constitution, design system (UI only), knowledge, plugin enablement, context diet, deploy, secrets ([details](Project-setup.md#common-steps-both-modes)). Existing CI is left alone, with differing steps pointed out; a repo without CI is offered a workflow, and every repo the `sdlc invariants` check (inside that workflow, or its own beside existing CI) | Answer each question |
 
 3. Try the loop end to end with a small S fix: `/sdlc:start …`.
 
@@ -35,7 +35,7 @@ Interrupted? Run `/sdlc:setup` again; it resumes. Want one name per thing across
 1. Create an empty repo (a README and LICENSE are fine), then run `/sdlc:setup what you're building`.
 2. Answer a few stack questions. It proposes the stack, layout, generator and commands, plus optional extras (linter, formatter, toolchain pinning), all **off unless you say yes**. **You approve before anything is generated.** No auth, database or infra "for later" unless you asked for it.
 3. The ecosystem's generators build the skeleton with strict types, a test runner and one passing test per package. Every command must pass.
-4. CI: `.github/workflows/sdlc-verify.yml` from the same commands, plus `sdlc-invariants.yml`. Windows teammates: set `"ci": {"os": ["ubuntu-latest", "windows-latest"]}`.
+4. CI: `.github/workflows/sdlc-verify.yml` from the same commands, with the invariants check as its first step. It runs on pull requests (and by hand), not on pushes to main, skips a change to markdown alone and caches dependencies, to spend few runner minutes ([Configuration](Configuration.md) → `ci`). Windows teammates: set `"ci": {"os": ["ubuntu-latest", "windows-latest"]}` (Windows minutes count double on GitHub's free plan).
 5. The common steps as in [14](#14-adopt-sdlc-in-an-existing-repo), with no baseline. Then `/sdlc:start` your first feature.
 
 **Several apps** (web, API, mobile) in one monorepo: `apps/<name>/`, `packages/` for shared code, `docs/` for BA/QA/design files, and `infras/` only if you say yes. Setup asks who works in the repo:
@@ -69,6 +69,7 @@ flowchart TD
 ```
 
 - A new CI workflow is asked about first.
+- Once `sdlc-verify.yml` runs the invariants check itself, `sdlc-invariants.yml` is deleted (asked first if you edited it). If you made `sdlc invariants` a required check, remove it from branch protection, or PRs wait on it.
 - An edited guardrail (`.claude/hookify/sdlc-*.md`) **you apply yourself**: Claude is blocked from editing the rules that constrain it.
 - Afterwards the repo records a minimum plugin version, so teammates on an older plugin are told to update.
 

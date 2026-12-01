@@ -4,6 +4,30 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.22.0 — 2026-12-01
+
+No migration: `ci.on_push` and `ci.skip_paths` are new, optional config keys; `/sdlc:upgrade` brings the generated workflows forward through its replace, review and new retire buckets.
+
+Checked on 2026-12-01 on macOS, at commit fe51710:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, G and H** (the release touches `scripts/scaffold.py`, setup's references and `templates/`; D, E, F and K cover nothing it changed), in real Claude Code sessions in tmux loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. Every must item passed.
+  - A ran through the plugin CLI with a separate config (marketplace add, install, `plugin list` showing 3.22.0 enabled); the in-session `/plugin` check needs a browser login in that config and wasn't run.
+  - H8 (new) passed: the upgrade deleted `sdlc-invariants.yml` without a question and dropped it from the lock. The repo's `sdlc-verify.yml` was already current, so an old verify workflow being replaced in the same upgrade was covered by the suite only.
+  - G2's batched audit drafts weren't exercised (setup judged the sample repo too small to audit).
+  - G's CI dialog called the one generated workflow "both" and said a baselined failure keeps CI red; `brownfield.md` now says it's one workflow and that the test step passes a run whose every failure is baselined.
+
+### Known issues
+
+- Brownfield setup offered the first `/sdlc:code-health` run in plain text instead of a question dialog (smoke G).
+- An M feature in the brownfield smoke repo ran Define and Build on `main` and branched only at Ship (smoke G).
+
+- **Generated CI spends far fewer runner minutes** ([ADR 0035](docs/adr/0035-ci-on-pull-requests-only.md)). On two private repos it used about 1,030 of GitHub's 2,000 free minutes a month; the same work now takes about 300. `/sdlc:upgrade` rewrites an unedited `sdlc-verify.yml`, `sdlc-invariants.yml` and `sdlc-contract.yml`, and offers a merge for an edited one.
+  - `sdlc-verify.yml` runs on pull requests and by hand, no longer again on the push a merge makes. `"ci": {"on_push": true}` brings pushes back, and they stay on their own while another workflow starts on verify's run (`workflow_run`).
+  - The invariants check runs as the verify job's first step, so it no longer costs a billed minute of its own. Upgrade's new `retire` bucket deletes `sdlc-invariants.yml` (`scaffold.py retire`) once the verify workflow runs the check; it stays beside CI that sdlc didn't generate and in `large` monorepos.
+  - A change touching only `ci.skip_paths` (default `**/*.md`) runs no verify; the sdlc records always do. Set `"skip_paths": []` before making a filtered workflow a required check.
+  - Dependencies are cached: pnpm, npm or yarn by the lockfiles, uv, Gradle or Maven, and Go by its own `go.sum` (a module outside the root had no cache).
+  - `sdlc-contract.yml` runs only when the contract changes, and downloads oasdiff's checksummed release instead of compiling it each run.
+
 ## 3.21.0 — 2026-12-01
 
 No migration: `separated` and `branch_pattern` are new, optional config keys, and integrated repos and multi-app workbenches are unchanged.
