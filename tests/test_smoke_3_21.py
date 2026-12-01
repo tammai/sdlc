@@ -76,3 +76,14 @@ class WorkbenchWriteBeforeFeature(WorkbenchFeatureCase):
             with open(os.path.join(PLUGIN_ROOT, "skills", "orchestrator", "references", ref), encoding="utf-8") as f:
                 text = f.read()
             self.assertIn("before writing any test or code in an app repo", text, ref)
+
+
+class STrackReviewReport(ProjectTestCase):
+    def test_an_s_review_on_opus_writes_its_report_where_the_gates_read_it(self):
+        """E4 rerun: the S track's opus reviews (security, UI, code without the built-in skill) name the report file
+        and its VERDICT line, as flow.md does, so the round cap and the trust anchor have something to read."""
+        with open(os.path.join(PLUGIN_ROOT, "skills", "orchestrator", "references", "s-track.md"), encoding="utf-8") as f:
+            text = f.read()
+        step = text.split("5. **Review decision", 1)[1].split("\n6. ", 1)[0]
+        self.assertIn(".sdlc/.work/findings/<name>/<agent>-r<N>.md", step)
+        self.assertIn("VERDICT: PASS", step)
