@@ -25,7 +25,7 @@ knowledge/                     tier 3: on-demand docs, linked from index.md
 .claude/rules/sdlc*.md         plugin policy rules (generated)
 .claude/hookify/*.md           team hookify rules; sdlc-*.md are plugin guardrails (seeded)
 .github/workflows/sdlc-verify.yml       CI from your commands (seeded)
-.github/workflows/sdlc-invariants.yml   runs invariants.py on PRs and pushes (seeded)
+.github/workflows/sdlc-invariants.yml   runs invariants.py on PRs, only beside CI sdlc didn't generate (seeded)
 CLAUDE.md                      tier 1, at most 60 lines (never touched by the plugin)
 ```
 

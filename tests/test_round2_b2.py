@@ -86,13 +86,15 @@ class BaselineTest(ProjectTestCase):
                 self.assertEqual(checks["baseline"]["status"], "warn")
                 self.assertIn("`baseline`", checks["baseline"]["detail"])
         # the generated test job fetches the history when the baseline can waive a run (review r1 M2): the waiver
-        # reads the baseline at an active feature's Base:, which a shallow checkout doesn't have
-        cfg = {"project": {"kind": "brownfield", "stack": ["python"]}, "commands": {"test": "python3 t.py"}}
+        # reads the baseline at an active feature's Base:, which a shallow checkout doesn't have. A per-package
+        # workflow shows it: the whole-repo one always fetches it, for its invariants step (ADR 0035)
+        cfg = {"project": {"kind": "brownfield"},
+               "packages": [{"name": "app", "path": ".", "stack": "python", "commands": {"test": "python3 t.py"}}]}
         with open(cfg_path, "w", encoding="utf-8") as f:
             json.dump(cfg, f)
 
         def checkout_depth():
-            code, data, out = scaffold(made, "preview", "builtin:ci", json=True)
+            code, data, out = scaffold(made, "preview", "builtin:ci:app", json=True)
             self.assertEqual(code, 0, out)
             return "fetch-depth: 0" in data["text"]
         with open(os.path.join(made, ".sdlc", "baseline.md"), "w", encoding="utf-8") as f:

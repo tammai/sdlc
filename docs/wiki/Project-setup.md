@@ -97,7 +97,7 @@ Everything the plugin places is tracked in `.sdlc/scaffold.lock.json`. The class
 | Class | Examples | On upgrade |
 |---|---|---|
 | **Generated** | `.claude/rules/sdlc*.md` | Regenerated |
-| **Seeded** | `.claude/hookify/sdlc-*.md`, `.github/workflows/sdlc-verify.yml`, `sdlc-invariants.yml`, `.sdlc/ci/invariants.py`, `.sdlc/lint/*` | Replaced only if unedited. Edited: you choose merge, skip, or keep yours for good |
+| **Seeded** | `.claude/hookify/sdlc-*.md`, `.github/workflows/sdlc-verify.yml`, `sdlc-invariants.yml` (only beside CI sdlc didn't generate), `.sdlc/ci/invariants.py`, `.sdlc/lint/*` | Replaced only if unedited. Edited: you choose merge, skip, or keep yours for good |
 | **Keyed merge** | Allowlist and plugin keys in `.claude/settings*.json`, `.gitignore` lines, the `<!-- sdlc:begin -->` block in `AGENTS.md` | Only the plugin's own entries; your surrounding text is never touched |
 | **Yours** | Commands in `.sdlc/config.json`, `CLAUDE.md`, PRD, constitution, design system, `knowledge/`, baseline, your rules | Changed only by migrations you approve |
 

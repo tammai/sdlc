@@ -633,6 +633,34 @@ def cmd_forget(p, a):
     return {"forgotten": forgotten, "declined": declined}
 
 
+def cmd_retire(p, a):
+    """Delete the invariants workflow once the verify workflow on disk runs the check (ADR 0035), and untrack it."""
+    lock = p.require_lock()
+    files = lock["files"]
+    path = rel(p.root, a.path)
+    if path != INVARIANTS_WORKFLOW or path not in files:
+        raise Refused(f"not_retirable: only {INVARIANTS_WORKFLOW}, while the lock tracks it")
+    try:
+        with open(p.path(VERIFY_WORKFLOW), encoding="utf-8", errors="replace") as f:
+            verify = f.read() if inside_repo(p.root, VERIFY_WORKFLOW) else ""
+    except OSError:
+        verify = ""
+    if (files.get(VERIFY_WORKFLOW) or {}).get("template") != "builtin:ci" or ".sdlc/ci/invariants.py" not in verify:
+        raise Refused(f"verify_lacks_invariants: {VERIFY_WORKFLOW} doesn't run the check yet; "
+                      "bring it up to date first (the upgrade's replace or review)")
+    state = p.file_state(path, files[path])
+    if state == "outside":
+        raise Refused(f"outside: {path} resolves outside the repo; never deleted")
+    if state == "modified" and not a.edited_ok:
+        raise Refused(f"edited: {path} has the user's edits; delete it with --edited-ok only on their word, "
+                      "or keep it with `forget`")
+    if state != "missing":
+        os.remove(p.path(path))
+    del files[path]
+    p.save()
+    return {"retired": path, "deleted": state != "missing"}
+
+
 DESIGN_MODES = ("builtin", "impeccable")
 # impeccable's detector hook checks the same thing after every UI edit, so in that mode this one isn't installed
 IMPECCABLE_REPLACES = "sdlc-ui-hardcoded-values.md"
@@ -1765,9 +1793,10 @@ STACK_ALIASES = {"typescript": "node", "ts": "node", "javascript": "node", "js":
                  "uv": "python", "kotlin": "java", "gradle": "java", "maven": "java",
                  "csharp": "dotnet", "fsharp": "dotnet", "cargo": "rust", "bash": "shell", "sh": "shell"}
 CI_SETUP = {
-    "node": ["- uses: actions/setup-node@v7", "  with:", '    node-version: "{node_version}"', "- run: corepack enable"],
-    "python": ["- uses: astral-sh/setup-uv@v10.3.3"],  # setup-uv has no moving major tag: pin a full version
-    "go": ["- uses: actions/setup-go@v7", "  with:", "    go-version-file: {go_mod}"],
+    "node": ["- uses: actions/setup-node@v7", "  with:", '    node-version: "{node_version}"'],
+    # setup-uv has no moving major tag: pin a full version
+    "python": ["- uses: astral-sh/setup-uv@v10.3.3", "  with:", "    enable-cache: true"],
+    "go": ["- uses: actions/setup-go@v7", "  with:", "    go-version-file: {go_mod}", "    cache-dependency-path: {go_sum}"],
     "rust": ["- uses: dtolnay/rust-toolchain@stable", "  with:", "    components: clippy, rustfmt"],
     "dart": ["- uses: dart-lang/setup-dart@v1"],
     "flutter": ["- uses: subosito/flutter-action@v2", "  with:", "    channel: stable"],
@@ -1823,6 +1852,94 @@ else
 fi"""
 
 
+VERIFY_WORKFLOW = ".github/workflows/sdlc-verify.yml"
+INVARIANTS_WORKFLOW = ".github/workflows/sdlc-invariants.yml"
+DEFAULT_SKIP_PATHS = ["**/*.md"]
+NODE_LOCKFILES = {"pnpm-lock.yaml": "pnpm", "package-lock.json": "npm", "yarn.lock": "yarn"}
+# The check's body, in its own workflow or as the verify job's first step: a PR compares with its base branch
+INVARIANTS_RUN = [
+    'py=python3; command -v python3 >/dev/null 2>&1 || py=python',
+    'if [ -n "$BASE_REF" ]; then',
+    '  $py .sdlc/ci/invariants.py --base "origin/$BASE_REF" --require-ancestor',
+    'elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then',
+    '  $py .sdlc/ci/invariants.py --base "$BEFORE"',
+    "else",
+    "  $py .sdlc/ci/invariants.py",
+    "fi"]
+INVARIANTS_ENV = ["  env:  # branch names reach the shell only as variables",
+                  "    BASE_REF: ${{ github.base_ref }}", "    BEFORE: ${{ github.event.before }}"]
+
+
+def ci_settings(cfg):
+    """`ci.on_push` (bool) and `ci.skip_paths` (a list of globs; [] runs every change, for required checks)."""
+    ci = cfg.get("ci") if isinstance(cfg.get("ci"), dict) else {}
+    skip = ci.get("skip_paths", DEFAULT_SKIP_PATHS)
+    skip = [s for s in skip if isinstance(s, str) and s.strip()] if isinstance(skip, list) else DEFAULT_SKIP_PATHS
+    return ci.get("on_push") is True, skip
+
+
+def verify_awaited(p):
+    """Whether another workflow starts when verify's run ends (`workflow_run` naming sdlc verify): a pull request's
+    run never starts it for main, so verify keeps its push run (ADR 0035)."""
+    for path in sorted(glob.glob(p.path(".github/workflows/*.y*ml"))):
+        if os.path.basename(path).startswith("sdlc-") or os.path.islink(path):
+            continue
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        if "workflow_run" in text and "sdlc verify" in text:
+            return True
+    return False
+
+
+def record_paths(p, cfg):
+    """What the invariants check reads, re-included after a skipped glob: an edit to a record alone still runs it."""
+    out = [".sdlc/**"]
+    docs = sdlc_layout.docs_dir(p.root)
+    if docs:
+        out += [f"{docs}/changes/**", f"{docs}/intents/**"]
+    baseline = sdlc_scopes.configured_baseline(p.root, cfg)
+    if not baseline.startswith(".sdlc/") and inside_repo(p.root, baseline):
+        out.append(baseline)
+    return out
+
+
+def ci_triggers(paths, push):
+    """`on:` lines: pull requests, by hand, and pushes to main only when `push`; each filtered by `paths`."""
+    filt = ["    paths:", *(f"      - {json.dumps(x)}" for x in paths)] if paths else []
+    return (["  pull_request:", *filt] + (["  push:", "    branches: [main, master]", *filt] if push else [])
+            + ["  workflow_dispatch:"])
+
+
+def node_cache(p, dirs):
+    """setup-node's `cache` lines from the lockfiles in the node packages' folders (or the root): one package
+    manager, else none (setup-node caches one)."""
+    found = {}
+    for d in dict.fromkeys([*dirs, "."]):
+        for name, manager in NODE_LOCKFILES.items():
+            path = posixpath.normpath(posixpath.join(d.replace(os.sep, "/") or ".", name))
+            if os.path.isfile(p.path(path)):
+                found[path] = manager
+    if len(set(found.values())) != 1:
+        return None, []
+    manager = next(iter(found.values()))
+    paths = list(found)
+    dep = [f"    cache-dependency-path: {paths[0]}"] if len(paths) == 1 else \
+        ["    cache-dependency-path: |", *(f"      {x}" for x in paths)]
+    return manager, [f"    cache: {manager}", *dep]
+
+
+def java_cache(p, dirs):
+    for d in dirs:
+        if any(os.path.isfile(p.path(os.path.join(d, f))) for f in ("build.gradle", "build.gradle.kts", "gradlew")):
+            return ["    cache: gradle"]
+    if any(os.path.isfile(p.path(os.path.join(d, "pom.xml"))) for d in dirs):
+        return ["    cache: maven"]
+    return []
+
+
 def baselined_tests(p):
     """Whether the baseline (config's `baseline`, else .sdlc/baseline.md, as invariants.py reads it) lists a failing
     test: its Failing tests rows, not the template's 'none' row."""
@@ -1850,10 +1967,12 @@ def generate_ci(p, package=None):
     if not plan["verify"]:
         raise ValueError("no commands in .sdlc/config.json to put in CI (set `commands`, or `packages[].commands`)")
     go_scope = next((sc for sc in pkg_scopes if os.path.exists(p.path(os.path.join(sc["path"], "go.mod")))), None)
-    go_mod = os.path.normpath(os.path.join(go_scope["path"] if go_scope else ".", "go.mod")).replace(os.sep, "/")
+    go_dir = go_scope["path"] if go_scope else "."
+    go_mod, go_sum = (os.path.normpath(os.path.join(go_dir, f)).replace(os.sep, "/") for f in ("go.mod", "go.sum"))
     values = {"node_version": ci.get("node_version", "22"), "java_version": ci.get("java_version", "21"),
-              "dotnet_version": ci.get("dotnet_version", "8.0.x"), "go_mod": go_mod}
+              "dotnet_version": ci.get("dotnet_version", "8.0.x"), "go_mod": go_mod, "go_sum": go_sum}
     runners = ci.get("os", ["ubuntu-latest"])
+    on_push, skip = ci_settings(cfg)
 
     # no package names a stack: every package takes `project.stack`, as the whole-repo workflow always did
     shared = None if package or any(sc["stack"] for sc in pkg_scopes) else project_stacks(p.config)
@@ -1872,34 +1991,53 @@ def generate_ci(p, package=None):
             (("verify", runners, False), ("verify-macos", ["macos-latest"], True))]
     jobs = [j for j in jobs if any(s in plan["verify"] for s in j[3])]
     pad = " " * 6
-    name, group, trigger = "name: sdlc verify", "sdlc-verify", ["  pull_request:", "  push:", "    branches: [main, master]"]
+    push = on_push or verify_awaited(p)
+    skipped = [f"!{s}" for s in skip]
+    name, group = "name: sdlc verify", "sdlc-verify"
+    # the whole-repo job runs the invariants check too (ADR 0035): a record edited alone still runs it
+    paths = ["**", *skipped, *record_paths(p, cfg)] if skip else []
     if package:
         name, group = f"name: {json.dumps('sdlc verify ' + package)}", f"sdlc-verify-{package}"
         # "*" is root files only: workspace manifests and lockfiles every package depends on
-        paths = ["    paths:"] + [f"      - {json.dumps(x)}" for x in
-                                   (f"{pkg_scopes[0]['path']}/**", "packages/**", "*", f".github/workflows/{group}.yml")]
-        trigger = ["  pull_request:", *paths, "  push:", "    branches: [main, master]", *paths]
+        paths = [f"{pkg_scopes[0]['path']}/**", "packages/**", "*", f".github/workflows/{group}.yml", *skipped]
     lines = [
         f"# Managed by the sdlc plugin v{plugin_version()} (seeded: replaced on upgrade only while unedited).",
-        "# Generated from the commands in .sdlc/config.json: the same commands verify.py runs.",
-        name, "", "on:", *trigger, "",
+        "# Generated from the commands in .sdlc/config.json: the same commands verify.py runs. Runs on pull",
+        "# requests (and by hand); `ci.on_push` adds pushes to main, `ci.skip_paths` lists changes that run nothing.",
+        name, "", "on:", *ci_triggers(paths, push), "",
         "concurrency:", f"  group: {group}-${{{{ github.ref }}}}", "  cancel-in-progress: true", "",
         "permissions:", "  contents: read", "",
         "defaults:", "  run:", "    shell: bash  # Git Bash on Windows runners: same shell everywhere", "",
         "jobs:"]
     # A baseline waiver reads the baseline as it was at an active feature's Base: (invariants.py), so the job needs
     # the history; a shallow checkout would fail every waivable run closed (review r1 M2)
-    history = [pad + "  with:", pad + "    fetch-depth: 0"] if baselined_tests(p) else []
+    history = [pad + "  with:", pad + "    fetch-depth: 0"]
+    dirs = lambda stack: [sc["path"] for sc in pkg_scopes if stack in scope_stacks(sc["name"])]
+    manager, node_lines = node_cache(p, dirs("node"))
+    corepack = [pad + "- run: corepack enable"]
     for i, (job, runs, stacks, steps) in enumerate(jobs):
+        invariants = not package and i == 0  # once per run: the first job, on one runner
         lines += ([""] if i else []) + [
             f"  {job}:", "    strategy:", "      fail-fast: false", "      matrix:", f"        os: {json.dumps(runs)}",
             "    runs-on: ${{ matrix.os }}", "    timeout-minutes: 30", "    steps:", pad + "- uses: actions/checkout@v7",
-            *history]
+            *(history if invariants or baselined_tests(p) else [])]
+        if invariants:
+            linux = next((r for r in runs if "ubuntu" in r), runs[0])
+            lines += [pad + '- name: "sdlc invariants"',
+                      *([pad + "  if: matrix.os == '" + str(linux).replace("'", "''") + "'"] if len(runs) > 1 else []),
+                      *(pad + x for x in INVARIANTS_ENV), pad + "  run: |",
+                      pad + "    [ -f .sdlc/ci/invariants.py ] || exit 0  # the check was declined",
+                      *(pad + "    " + x for x in INVARIANTS_RUN)]
         for st in dict.fromkeys(stacks):
-            if st in CI_SETUP:
-                lines += [pad + x.format(**values) for x in CI_SETUP[st]]
-            else:
+            if st not in CI_SETUP:
                 lines.append(pad + f"# TODO: add the toolchain setup for '{st}'")
+                continue
+            if st == "node" and manager in ("pnpm", "yarn"):
+                lines += corepack  # setup-node's cache asks the package manager for its store: it must exist first
+            lines += [pad + x.format(**values) for x in CI_SETUP[st]]
+            lines += [pad + x for x in {"node": node_lines, "java": java_cache(p, dirs("java"))}.get(st, [])]
+            if st == "node":
+                lines += corepack  # for the node setup-node installed
         if not package:
             lines += [pad + x for x in workbench_checkout(p)]
         waive = baselined_tests(p)
@@ -1959,17 +2097,27 @@ def generate_contract_check(p):
     if not contract.get("path") or not contract.get("spec"):
         raise ValueError("no api_contract in .sdlc/config.json (set `api_contract.path` and `api_contract.spec`)")
     path = contract["path"].rstrip("/")
+    version = str(cfg.get("ci", {}).get("oasdiff_version", "1.33.0"))
     pad = " " * 6
+    _, skip = ci_settings(cfg)
+    filt = ["    paths:", *(f"      - {json.dumps(x)}" for x in
+                            (f"{path}/**", ".sdlc/ci/contract-check.sh", ".github/workflows/sdlc-contract.yml"))]
     lines = [
         f"# Managed by the sdlc plugin v{plugin_version()} (seeded: replaced on upgrade only while unedited).",
         "# Published contract versions take additions only: see .sdlc/ci/contract-check.sh.",
-        "# No path filter: it runs on every pull request, so it can be a required check.",
-        "name: sdlc contract", "", "on:", "  pull_request:", "",
+        "# Runs only when the contract changes; `ci.skip_paths: []` runs it on every pull request (a required check).",
+        "name: sdlc contract", "", "on:", "  pull_request:", *(filt if skip else []), "",
         "permissions:", "  contents: read", "",
         "jobs:", "  contract:", "    runs-on: ubuntu-latest", "    timeout-minutes: 15", "    steps:",
         pad + "- uses: actions/checkout@v7", pad + "  with:", pad + "    fetch-depth: 0",
-        pad + "- uses: actions/setup-go@v7", pad + "  with:", pad + "    go-version: stable",
-        pad + f"- run: go install github.com/oasdiff/oasdiff@v{cfg.get('ci', {}).get('oasdiff_version', '1.33.0')}",
+        # the release's binary, checked against its checksums: `go install` compiled it on every run
+        pad + '- name: "oasdiff"', pad + "  env:", pad + f"    V: {json.dumps(version)}", pad + "  run: |",
+        pad + '    cd "$RUNNER_TEMP"',
+        pad + '    url="https://github.com/oasdiff/oasdiff/releases/download/v$V"',
+        pad + '    curl -fsSLO "$url/oasdiff_${V}_linux_amd64.tar.gz" -O "$url/checksums.txt"',
+        pad + '    grep " oasdiff_${V}_linux_amd64.tar.gz$" checksums.txt | sha256sum -c -',
+        pad + '    tar -xzf "oasdiff_${V}_linux_amd64.tar.gz" oasdiff',
+        pad + '    echo "$RUNNER_TEMP" >> "$GITHUB_PATH"',
         pad + "- name: \"published versions only grow\"",
         pad + f'  run: bash .sdlc/ci/contract-check.sh "origin/${{{{ github.base_ref }}}}" {path} {contract["spec"]}']
     return "\n".join(lines) + "\n"
@@ -1982,24 +2130,17 @@ INVARIANTS = [("templates/project/ci/invariants.py", ".sdlc/ci/invariants.py"),
 def generate_invariants(p):
     """Workflow that checks the shared sdlc files (invariants.py): on Linux only, with the history the checks compare."""
     pad = " " * 6
+    on_push, _ = ci_settings(effective_config(p.config))
     lines = [
         f"# Managed by the sdlc plugin v{plugin_version()} (seeded: replaced on upgrade only while unedited).",
-        "# Checks the record and the baseline of active features: see .sdlc/ci/invariants.py.",
-        "name: sdlc invariants", "", "on:", "  pull_request:", "  push:", "    branches: [main, master]", "",
+        "# Checks the record and the baseline of active features: see .sdlc/ci/invariants.py. The generated",
+        "# sdlc-verify.yml runs the same check as its first step; this workflow is for a repo without it.",
+        "name: sdlc invariants", "", "on:", *ci_triggers([], on_push), "",
         "permissions:", "  contents: read", "",
         "jobs:", "  invariants:", "    runs-on: ubuntu-latest", "    timeout-minutes: 10", "    steps:",
         pad + "- uses: actions/checkout@v7", pad + "  with:", pad + "    fetch-depth: 0",
-        pad + '- name: "shared sdlc files"',
-        pad + "  env:  # branch names reach the shell only as variables",
-        pad + "    BASE_REF: ${{ github.base_ref }}", pad + "    BEFORE: ${{ github.event.before }}",
-        pad + "  run: |",
-        pad + '    if [ -n "$BASE_REF" ]; then',
-        pad + '      python3 .sdlc/ci/invariants.py --base "origin/$BASE_REF" --require-ancestor',
-        pad + '    elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then',
-        pad + '      python3 .sdlc/ci/invariants.py --base "$BEFORE"',
-        pad + "    else",
-        pad + "      python3 .sdlc/ci/invariants.py",
-        pad + "    fi"]
+        pad + '- name: "shared sdlc files"', *(pad + x for x in INVARIANTS_ENV), pad + "  run: |",
+        *(pad + "    " + x for x in INVARIANTS_RUN)]
     return "\n".join(lines) + "\n"
 
 
@@ -3406,8 +3547,13 @@ def cmd_upgrade_plan(p, a):
     lock = p.require_lock()
     plan = {"from": lock.get("scaffold_version"), "to": plugin_version(),
             "add": [], "regenerate": [], "replace": [], "review": [], "restore": [], "template_gone": [],
-            "outside": []}
+            "outside": [], "retire": []}
     tracked, declined = lock.get("files", {}), set(lock.get("declined", []))
+    # the whole-repo verify workflow runs the invariants check itself (ADR 0035): its own workflow goes, via `retire`
+    folded = (tracked.get(VERIFY_WORKFLOW) or {}).get("template") == "builtin:ci"
+    if folded and INVARIANTS_WORKFLOW in tracked:
+        plan["retire"].append({"path": INVARIANTS_WORKFLOW,
+                               "state": p.file_state(INVARIANTS_WORKFLOW, tracked[INVARIANTS_WORKFLOW])})
     # new in this plugin version; the rules and guardrails are Claude Code's, the other hosts get them in AGENTS.md
     for tpl, dest, cls in shipped_files(p) if "claude-code" in hosts(p) else []:
         if dest not in tracked and dest not in declined:
@@ -3421,7 +3567,7 @@ def cmd_upgrade_plan(p, a):
     # the invariants check sits next to the verify workflow, for every host: offered to repos that chose CI
     if any(re.fullmatch(r"\.github/workflows/sdlc-verify(-.+)?\.yml", path) for path in tracked):
         for tpl, dest in INVARIANTS:
-            if dest not in tracked and dest not in declined:
+            if dest not in tracked and dest not in declined and not (folded and dest == INVARIANTS_WORKFLOW):
                 if not inside_repo(p.root, dest) or git_internal(dest, p.root):
                     plan["outside"].append(dest)
                     continue
@@ -3431,7 +3577,7 @@ def cmd_upgrade_plan(p, a):
                 plan["add"].append(item)
     for path, e in sorted(lock.get("files", {}).items()):
         tpl = e.get("template")
-        if not tpl:
+        if not tpl or any(r["path"] == path for r in plan["retire"]):
             continue
         if not inside_repo(p.root, path) or git_internal(path, p.root):  # links out, or into .git: never rendered
             plan["outside"].append(path)
@@ -3674,6 +3820,11 @@ def build_parser():
     s = sub.add_parser("forget", help="drop files from the lock (they become user-owned)")
     s.add_argument("paths", nargs="+")
     s.set_defaults(fn=cmd_forget)
+
+    s = sub.add_parser("retire", help="delete the invariants workflow once sdlc-verify.yml runs the check, and untrack it")
+    s.add_argument("path")
+    s.add_argument("--edited-ok", action="store_true", help="delete it although the user edited it (their word)")
+    s.set_defaults(fn=cmd_retire)
 
     s = sub.add_parser("render", help="render a plugin template into the project and record it")
     s.add_argument("template", help="plugin-relative, e.g. templates/project/rules/sdlc.md, or builtin:ci[:<package>]")

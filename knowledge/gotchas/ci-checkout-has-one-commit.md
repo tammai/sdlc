@@ -16,7 +16,7 @@ A test that ran `git show <Base>:<file>` passed locally. On PR #160 it failed in
 
 ## Fix
 - A plugin test that needs an older commit checks `git cat-file -e <sha>^{commit}` first and skips with the reason when it's missing. The check still runs locally.
-- Generated CI that reads history asks for it: `fetch-depth: 0` on the checkout. `scaffold.py` adds it when the baseline lists a test. `sdlc-invariants` always has it.
+- Generated CI that reads history asks for it: `fetch-depth: 0` on the checkout. `scaffold.py` adds it when the baseline lists a test, and always to the verify job that runs the invariants check; `sdlc-invariants` always has it.
 - A CI check keeps failing closed when the commit is missing (`baseline_unchecked`): unread is not unchanged.
 
 ## How to detect early

@@ -4,6 +4,13 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Generated CI spends far fewer runner minutes** ([ADR 0035](docs/adr/0035-ci-on-pull-requests-only.md)). On two private repos it used about 1,030 of GitHub's 2,000 free minutes a month; the same work now takes about 300. `/sdlc:upgrade` rewrites an unedited `sdlc-verify.yml`, `sdlc-invariants.yml` and `sdlc-contract.yml`, and offers a merge for an edited one.
+  - `sdlc-verify.yml` runs on pull requests and by hand, no longer again on the push a merge makes. `"ci": {"on_push": true}` brings pushes back, and they stay on their own while another workflow starts on verify's run (`workflow_run`).
+  - The invariants check runs as the verify job's first step, so it no longer costs a billed minute of its own. Upgrade's new `retire` bucket deletes `sdlc-invariants.yml` (`scaffold.py retire`) once the verify workflow runs the check; it stays beside CI that sdlc didn't generate and in `large` monorepos.
+  - A change touching only `ci.skip_paths` (default `**/*.md`) runs no verify; the sdlc records always do. Set `"skip_paths": []` before making a filtered workflow a required check.
+  - Dependencies are cached: pnpm, npm or yarn by the lockfiles, uv, Gradle or Maven, and Go by its own `go.sum` (a module outside the root had no cache).
+  - `sdlc-contract.yml` runs only when the contract changes, and downloads oasdiff's checksummed release instead of compiling it each run.
+
 ## 3.21.0 — 2026-12-01
 
 No migration: `separated` and `branch_pattern` are new, optional config keys, and integrated repos and multi-app workbenches are unchanged.

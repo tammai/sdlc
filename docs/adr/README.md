@@ -38,5 +38,6 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0032](0032-opt-in-guards.md) | Opt-in `guards` in config: `s_tests` (S locks its tests at the red step), `dependencies` and `lint_config` (verify fails on a new dependency, a changed lint config or an added suppression until the user allows it, header `Allow change`), `ui_evidence` (Ship needs screenshots of a UI change); `checks solo|shared` sets them with `approval`; turning one off is a trust-anchor notice | Accepted |
 | [0033](0033-secrets-store.md) | Setup records where a project's secrets live (config `secrets.store`); store references give Define its checks, Bitwarden first | Accepted |
 | [0034](0034-separated-layout.md) | Setup can keep sdlc out of the codebase: a private workbench around one codebase (single repo, monorepo or polyglot) holds every sdlc file and record; the codebase's branches, commits and PRs read like a teammate's | Accepted |
+| [0035](0035-ci-on-pull-requests-only.md) | Generated CI runs on pull requests (and by hand), not pushes to main; verify runs the invariants check as its first step, skips markdown-only changes, caches dependencies | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.
