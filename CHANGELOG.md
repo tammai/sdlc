@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.23.0 — 2026-12-02
+
+No migration: the memory guard is a plugin hook; projects own no file it changes.
+
 - **Lessons stop going to the agent's memory.** In a project set up with sdlc, writing a feedback, project or reference memory to Claude Code's auto-memory is denied, and the agent is sent to `sdlc:managing-knowledge` to file it in `CLAUDE.md`, `.claude/rules/` or `knowledge/`. A `user` memory (your own setup) and the `MEMORY.md` index still pass ([ADR 0036](docs/adr/0036-memory-lessons-go-to-the-repo.md)).
 
 ## 3.22.0 — 2026-12-01
