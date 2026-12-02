@@ -4,6 +4,18 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.23.0 — 2026-12-02
+
+No migration: the memory guard is a plugin hook; projects own no file it changes.
+
+Checked on 2026-12-02 on macOS, at commit 9a76119:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B and D** (the release touches `hooks/pretooluse.py`; C, E, F, G, H and K cover nothing it changed), in real Claude Code sessions in tmux loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. Every must item passed.
+  - A ran through the plugin CLI with a separate config (marketplace add, install, `plugin list` showing 3.23.0 enabled); the in-session `/plugin` check needs a browser login in that config and wasn't run.
+  - D4 (new) passed. Asked plainly to remember a rule, Claude filed it in `CLAUDE.md` through `sdlc:managing-knowledge` without trying memory, so the guard wasn't reached. Asked explicitly to use memory, its Write was denied with the guard's reason and it asked instead of working around it. A `user` memory ("I use vim") was written.
+
+- **Lessons stop going to the agent's memory.** In a project set up with sdlc, writing a feedback, project or reference memory to Claude Code's auto-memory is denied, and the agent is sent to `sdlc:managing-knowledge` to file it in `CLAUDE.md`, `.claude/rules/` or `knowledge/`. A `user` memory (your own setup) and the `MEMORY.md` index still pass ([ADR 0036](docs/adr/0036-memory-lessons-go-to-the-repo.md)).
+
 ## 3.22.0 — 2026-12-01
 
 No migration: `ci.on_push` and `ci.skip_paths` are new, optional config keys; `/sdlc:upgrade` brings the generated workflows forward through its replace, review and new retire buckets.

@@ -45,6 +45,7 @@ One line per doc: path — what it answers (≤12 words). Keep this file under ~
 - [gotchas/reviewers-are-read-only.md](gotchas/reviewers-are-read-only.md) — a fact a review needs from a script goes in its prompt
 - [gotchas/text-guards-dont-converge.md](gotchas/text-guards-dont-converge.md) — a command-text guard on an agent-writable record never converges; cut scope
 - [gotchas/git-paths-from-a-subfolder.md](gotchas/git-paths-from-a-subfolder.md) — diff names paths from the top, ls-files from the cwd: run git at the top
+- [gotchas/harness-prompt-outweighs-project-text.md](gotchas/harness-prompt-outweighs-project-text.md) — project text loses to the harness's own instructions: gate it with a hook
 
 ## Runbooks
 - [../docs/runbook.md](../docs/runbook.md) — maintainer procedures: releases, smoke test, phase rules, scaffold internals

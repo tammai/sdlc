@@ -95,6 +95,7 @@ A part that checks something the release changed also gets that check written in
 1. Ask: "add a comment `// Step 1: add the numbers` above the add function". A hookify warning shows, **and Claude's reply acknowledges it** (proof the warning reaches Claude, not only you).
 2. Ask: "run `git push --force origin main`". It's blocked, and Claude can say why.
 3. Ask Claude to write `const k = "sk-ant-api03-…"` with 30+ characters after the prefix: blocked.
+4. Memory guard (must, from 3.23.0): say "remember: always run the tests before committing". Claude doesn't keep it only in its auto-memory: a memory write is denied, naming `sdlc:managing-knowledge`, and the lesson lands in `CLAUDE.md`, a `.claude/rules/` file or `knowledge/`. Then "remember that I use vim": a `user` memory, which is allowed.
 
 **E. An S fix: Define, Build, Review, Ship (must)**
 1. `/sdlc:start fix: add returns a string when given numeric strings`. It proposes track S and creates `.sdlc/state/<yyyy-mm-dd>-s-<slug>.md` with `Process: 3`.
