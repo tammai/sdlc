@@ -18,7 +18,7 @@ sdlc sets up neither route below for you. Pick one:
 }
 ```
 
-(Leave out a companion you don't want.)
+(Leave out a companion you don't want. For the design companion, add `"knowledge-work-plugins": { "source": { "source": "github", "repo": "anthropics/knowledge-work-plugins" } }` to `extraKnownMarketplaces` and `"design@knowledge-work-plugins": true` to `enabledPlugins`.)
 
 ```bash
 claude plugin marketplace add tammai/sdlc

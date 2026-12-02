@@ -80,6 +80,12 @@
       "default": true
     },
     {
+      "id": "design@knowledge-work-plugins",
+      "marketplace": "knowledge-work-plugins",
+      "source": {"source": "github", "repo": "anthropics/knowledge-work-plugins"},
+      "why": "Anthropic's design plugin, for projects with UI: UX copy, accessibility audits, design critique and handoff specs (it also brings Figma, Slack and other connectors, each signed in on first use)"
+    },
+    {
       "skill": "security-audit",
       "install": "npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit",
       "why": "Cloudflare's security audit: a full multi-agent audit when you ask for one (before a release, or an L change touching auth, payments or personal data); not part of each change's review"

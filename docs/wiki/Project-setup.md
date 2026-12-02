@@ -73,7 +73,7 @@ The codebase gets no sdlc file, hook, rule, CI or lint import. `scaffold.py sepa
 | Policy rules, hookify guardrails | `.claude/rules/sdlc*.md`, `.claude/hookify/sdlc-*.md` |
 | Lint snippets | Only for a linter the project already has |
 | Permission allowlist | For the project's commands |
-| Turn plugins on | Asks where: `.claude/settings.local.json` (this machine only) or `.claude/settings.json` (committed, teammates get it; [cloud sessions](Cloud-sessions.md) don't). Companions `sdlc-extras` and `sdlc-stepper` are on by default. It names the optional `security-audit` skill with its install command but never runs it. Conflicting plugins (such as superpowers) are turned off for this repo only, with a warning; spec-kit files are reported, and removal is asked |
+| Turn plugins on | Asks where: `.claude/settings.local.json` (this machine only) or `.claude/settings.json` (committed, teammates get it; [cloud sessions](Cloud-sessions.md) don't). Companions `sdlc-extras` and `sdlc-stepper` are on by default; Anthropic's `design@knowledge-work-plugins` is offered for projects with UI. It names the optional `security-audit` skill with its install command but never runs it. Conflicting plugins (such as superpowers) are turned off for this repo only, with a warning; spec-kit files are reported, and removal is asked |
 | Context diet | With your approval ([13](Rules-and-context.md#13-keep-always-loaded-context-small)) |
 | CI workflow | Generated from the recorded commands. Asks first if CI already exists |
 | `AGENTS.md` block | When Codex, Cursor or Antigravity uses the repo |
