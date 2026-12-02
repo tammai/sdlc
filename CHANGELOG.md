@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.26.0 — 2026-12-02
+
+Migration `3.26.0-review-rounds-top`: a repo whose `.sdlc/config.json` sets `review_rounds` to 4–9 has it set to 3, the new top (the hook already counts it as 3). The smoke test wasn't run for this release, at the maintainer's request.
+
 - **Review rounds converge** ([#179](https://github.com/tammai/sdlc/issues/179)). The 4–7 round reviews were M or S features whose every round ran the built-in `code-review`, on guards against the agent itself:
   - **From round 2 the code review is always `sdlc:code-reviewer`**, on M and S too, told round 1's report and the brief's Round 2 section. The built-in skill can't be told round 1's findings, so its "closing checks" were fresh full reviews. It still runs round 1; `review_report.py` refuses its second report.
   - **`Cut scope` at the `Review cap` question**, recommended when the last round's highs come from the previous round's fixes or are another variant of a class already open. The cut is recorded in `## Decisions` and as a `scope cut round <N>` deviation, and the round the answer grants checks the reduced change.
