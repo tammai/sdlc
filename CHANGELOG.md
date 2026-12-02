@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.25.0 — 2026-12-02
+
+No migration: the companion list and the part-plan template ship with the plugin; `scaffold.py enable-plugin --with design@knowledge-work-plugins` turns the new companion on in a repo. The smoke test wasn't run for this release, at the maintainer's request.
+
 - **Build follows the design mode for UI work.** Build (M, L and S) and each part plan now point UI work at `ui-work.md`'s Build line, so in impeccable mode the UI is built through impeccable even in a fresh session. Before, only Define and Review led there. A parallel subagent gets UI parts only in builtin mode, since it can't run a skill.
 
 - **Anthropic's design plugin as a companion.** `design@knowledge-work-plugins` is now in the companion list, off by default: setup offers it for projects with UI, and `scaffold.py enable-plugin --with design@knowledge-work-plugins` turns it on along with its marketplace. When it's on, Define drafts each state's copy with `design:ux-copy` and Review runs `design:accessibility-review` before the UI reviewer, which reports the failures the change caused (`skills/orchestrator/references/ui-work.md`).
