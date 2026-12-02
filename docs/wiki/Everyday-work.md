@@ -101,10 +101,10 @@ flowchart LR
     F["Finding"] --> H{"High, or a bug<br/>in touched code?"}
     H -->|yes| T["Back to Build:<br/>failing test for the whole class, then fix"] --> V["verify.py"] --> R2["Round 2 re-checks the fixes"]
     H -->|no| K["Ticket in the Review section"]
-    R2 -->|"still a high"| U{{"You: one more round,<br/>waive, or stop"}}
+    R2 -->|"still a high"| U{{"You: one more round,<br/>cut scope, waive, or stop"}}
 ```
 
-- **Round cap:** after round 2 (or the last round `/sdlc:setup review-rounds` allows, 2 to 9) still fails on a high, the agent asks you, and a hook holds every edit and command until you reply. Each reply allows one more round.
+- **Round cap:** after round 2 (or the last round `/sdlc:setup review-rounds` allows, 2 to 3) still fails on a high, the agent asks you: one more round, cut scope, a waiver or stop, and a hook holds every edit and command until you reply. Each reply allows one more round.
 - **You or the agent disagree with a high finding?** The agent brings you its case. Only you can waive one; the waiver is recorded as a deviation.
 - **A failure that existed before your change:** if only the test step fails and every failure is listed in the baseline (`.sdlc/baseline.md`, or the file config's `baseline` names), it's logged and passes. A new failure is reported to you; baselining it is your call ([R16](Troubleshooting.md#r16-verifypy-blames-the-feature-for-an-old-failure-or-the-baseline-looks-wrong)).
 - **`verify.py` keeps failing in Build:** the agent debugs it (`systematic-debugging`). A test that passes before its code exists is refused by `verify.py red`: make it assert the new behaviour. Don't ask the agent to rerun until green.

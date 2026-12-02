@@ -1,6 +1,6 @@
 # ADR 0023: Review aims for two rounds, one full review and one closing check
 
-- **Status:** Accepted, 2026-11-08. Amends the review depths and the round rules in [ADR 0020](0020-sdlc-2-slim-process-core.md).
+- **Status:** Accepted, 2026-11-08. Amends the review depths and the round rules in [ADR 0020](0020-sdlc-2-slim-process-core.md). Amended 2026-12-02 (decision 5, [#179](https://github.com/tammai/sdlc/issues/179)).
 - **Deciders:** Tâm Mai, after features in cuti-os and bug-hunter took 3 to 9 review rounds.
 
 ## Context
@@ -18,7 +18,8 @@ Round 1 missed some findings, but most rounds were added by the fixes.
 1. **One code depth, the full one.** The built-in `code-review` runs as `high --max-findings all`; the plugin's reviewer runs the brief's one checklist.
 2. **Round 1 reports everything:** no confidence-80 cut-off, no length limit, no limit to the diff's own files. A finding at 50–79 is `unconfirmed` and never fails the round. Each finding names its root cause, every instance, the structural fix when the class is open-ended, and what its fix must keep working.
 3. **The fix pass fixes the class**, with a test that covers its variants, written first. An `unconfirmed` finding gets a test, and the test decides whether it's fixed or dropped. A finding whose fix is a design choice is decided once in `## Decisions`.
-4. **Round 2 is the closing check:** full depth on the fixes and the code around them. It fails only on a high. Its medium and low bugs are fixed test first and closed by `verify.py`, with no round 3. `review_report.py` writes that verdict. The round-cap hook is unchanged: it stops for the user when round 2 fails, which now means a high. (A repo can allow up to 5 rounds since [0029](0029-configurable-review-round-cap.md), up to 9 since 2026-12-01.)
+4. **Round 2 is the closing check:** full depth on the fixes and the code around them. It fails only on a high. Its medium and low bugs are fixed test first and closed by `verify.py`, with no round 3. `review_report.py` writes that verdict. The round-cap hook is unchanged: it stops for the user when round 2 fails, which now means a high. (A repo can allow up to 5 rounds since [0029](0029-configurable-review-round-cap.md), up to 9 from 2026-12-01, and up to 3 since 2026-12-02.)
+5. **Round 2 and later run `sdlc:code-reviewer`, on every track** (2026-12-02). The built-in `code-review` runs round 1 only on S and M: it can't be told round 1's findings (text after its flags is the target), so each later round was a fresh full review. In the records, M and S features reviewed that way took 4 to 7 rounds and those reviewed by `sdlc:code-reviewer` mostly ended at round 2. The reviewer's prompt names round 1's report and the brief's Round 2 section; `review_report.py` refuses a second code review report. At the cap the user may also cut scope, recommended when the highs come from the last fixes.
 
 ## Consequences
 

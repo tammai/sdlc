@@ -56,9 +56,9 @@ class SettingsMenuTest(ProjectTestCase):
     # AC-002
     def test_an_override_shows_its_value_not_the_default(self):
         self.init()
-        self.write_config(review_rounds=4, approval="ml", guards={"dependencies": True}, team=True)
+        self.write_config(review_rounds=3, approval="ml", guards={"dependencies": True}, team=True)
         rows = self.rows()
-        for name, value in (("review_rounds", 4), ("approval", "ml"), ("guards", ["dependencies"]), ("team", True)):
+        for name, value in (("review_rounds", 3), ("approval", "ml"), ("guards", ["dependencies"]), ("team", True)):
             self.assertEqual(rows[name]["value"], value, name)
             self.assertFalse(rows[name]["default"], name)
         self.assertTrue(rows["mode"]["default"])
