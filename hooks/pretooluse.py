@@ -70,6 +70,62 @@ def role_guard_read_only(input_data):
         return None
 
 
+MEMORY_DENY = ("sdlc: this project keeps lessons in the repo, not in your memory, which stays on one machine and "
+               "account. File it with sdlc:managing-knowledge (CLAUDE.md, a .claude/rules/ file or a knowledge/ "
+               "doc) and commit it with the work. Only a note about this user's own setup (their editor, their "
+               "shell) belongs in memory, as a `user` memory.")
+
+
+def _memory_type(text):
+    """The `type:` a memory file's frontmatter names (top level or under metadata), or None."""
+    if not text.startswith("---"):
+        return None
+    for line in text.split("\n")[1:]:
+        if line.strip() == "---":
+            break
+        key, _, value = line.strip().partition(":")
+        if key == "type" and value.strip():
+            return value.strip().strip("'\"").lower()
+    return None
+
+
+def _memory_write(input_data):
+    """The deny reason when a set-up project's session writes a lesson into Claude Code's auto-memory
+    (<config>/projects/<slug>/memory/*.md): its own system prompt tells the agent to, and that outweighs the
+    project's written rule, so the rule needs a gate. `user` memories (personal setup) and the MEMORY.md index pass.
+    None outside a project with .sdlc/ and on its own error."""
+    try:
+        if input_data.get("tool_name") not in ("Write", "Edit", "MultiEdit"):
+            return None
+        tool_input = input_data.get("tool_input") or {}
+        path = os.path.abspath(str(tool_input.get("file_path") or ""))
+        parts = path.replace("\\", "/").split("/")
+        if (len(parts) < 4 or parts[-2] != "memory" or parts[-4] != "projects" or not path.endswith(".md")
+                or parts[-1] == "MEMORY.md"):
+            return None
+        import sdlc_scopes
+        d = os.path.abspath(sdlc_scopes.session_project(input_data.get('cwd')) or input_data.get('cwd')
+                            or os.getcwd())
+        while not os.path.isdir(os.path.join(d, ".sdlc")):
+            if os.path.dirname(d) == d:
+                return None
+            d = os.path.dirname(d)
+        if input_data["tool_name"] == "Write":
+            kind = _memory_type(str(tool_input.get("content") or ""))
+        else:
+            edits = tool_input.get("edits") if input_data["tool_name"] == "MultiEdit" else [tool_input]
+            new = [_memory_type("---\n" + str((e or {}).get("new_string") or "")) for e in edits or []]
+            try:
+                with open(path, encoding="utf-8") as f:
+                    kind = _memory_type(f.read())
+            except OSError:
+                kind = None
+            kind = next((k for k in new if k), None) or kind
+        return None if kind == "user" else MEMORY_DENY
+    except Exception:
+        return None
+
+
 def _monitor_commit(input_data):
     """The deny reason when a Monitor command commits or pushes: the commit and push security reviews run after a
     Bash or PowerShell call, and a Monitor call's end isn't its command's, so it would skip them. The review hook's
@@ -95,7 +151,8 @@ def main():
         # Read input from stdin
         input_data = json.load(sys.stdin)
         import sdlc_scopes  # noqa: PLC0415
-        reason = role_guard_read_only(input_data)  # first: the read-only guard holds in every mode
+        # first: the read-only guard holds in every mode, and so does the knowledge rule (advisory projects get it)
+        reason = role_guard_read_only(input_data) or _memory_write(input_data)
         # advisory: only a workbench's read-only guard still decides (it protects other teams' repos)
         advisory = not reason and sdlc_scopes.advisory_from(input_data.get("cwd"))
         reason = reason or (None if advisory else _unbranched_write(input_data)) or (

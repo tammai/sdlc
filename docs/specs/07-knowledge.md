@@ -2,7 +2,7 @@
 
 What the team learns is kept where the agent finds it at the right moment, without growing the context every session pays for.
 
-**Entry points:** `/sdlc:revise-claude-md`, `/sdlc:knowledge-audit`, Define (reads) and Learn, in Ship (writes), setup (seeds) · **Source:** `skills/managing-knowledge/SKILL.md`, `commands/knowledge-audit.md`, `commands/revise-claude-md.md`, `templates/knowledge/`, `skills/managing-knowledge/references/claude-md-improver.md` (and its folder)
+**Entry points:** `/sdlc:revise-claude-md`, `/sdlc:knowledge-audit`, Define (reads) and Learn, in Ship (writes), setup (seeds) · **Source:** `skills/managing-knowledge/SKILL.md`, `commands/knowledge-audit.md`, `commands/revise-claude-md.md`, `templates/knowledge/`, `skills/managing-knowledge/references/claude-md-improver.md` (and its folder), `hooks/pretooluse.py` (`_memory_write`)
 
 ## User scenarios
 
@@ -24,6 +24,7 @@ What the team learns is kept where the agent finds it at the right moment, witho
 | KNW-FR-008 | Brownfield setup drafts conventions, gotchas (from git history), decisions and area rules; written only with per-batch approval; `knowledge/` is user-owned from the start. | `[instructed]` brownfield.md |
 | KNW-FR-009 | The plugin never writes `CLAUDE.md` itself; changes there come from the user-approved audit or revise flows. | `[instructed]` setting-up-projects, revise-claude-md |
 | KNW-FR-010 | Learn runs at the end of every feature, on every track (work split into parts: once, at Feature close), after Ship's verified-tree check and before the final commit, so it lands in the change and the PR reviewer sees it. Nothing to learn → one line saying so, nothing written. Each high finding fixed after Review (the Fixed line of the change file's `## Review`) that a reviewer could check next time gets one line in `<docs>/recurring-defects.md` (Learn creates the file, with a heading and the shape line, when it's missing), unless already listed. Define reads that file (an entry that applies becomes an acceptance criterion), and so does every reviewer brief. | `[instructed]` orchestrator: ship, define, `review-brief.md` |
+| KNW-FR-011 | A lesson goes into the repo, not the agent's own memory. In a project with `.sdlc/` (advisory too), a Write, Edit or MultiEdit of a Claude Code memory file (`projects/<slug>/memory/*.md`) is denied with a pointer to managing-knowledge, unless the file is a `user` memory after the write, or the `MEMORY.md` index. ([ADR 0036](../adr/0036-memory-lessons-go-to-the-repo.md)) | `[enforced]` test_memory_guard |
 
 ## Non-goals
 
@@ -32,3 +33,4 @@ What the team learns is kept where the agent finds it at the right moment, witho
 ## Known gaps
 
 - Tier loading itself is Claude Code's behavior (`paths:` rules, `CLAUDE.md`); the plugin only shapes what goes where.
+- The memory guard reads the file tools' paths only: a memory written by a shell command, or another agent's own memory store, isn't stopped.
