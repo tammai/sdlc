@@ -55,3 +55,4 @@
 - 2026-12-01 add knowledge/gotchas/git-paths-from-a-subfolder.md — git diff and ls-files name paths from different folders in a subfolder (from 3.21.0 release distill)
 - 2026-12-02 add knowledge/gotchas/harness-prompt-outweighs-project-text.md — agents saved lessons to auto-memory despite the rule; a hook gates it (from 3.23.0 release distill)
 - 2026-12-02 update knowledge/gotchas/harness-prompt-outweighs-project-text.md — memory lessons are now copied into knowledge/ rather than denied (ADR 0037)
+- 2026-12-02 update .claude/rules/skills.md — a phase step names the reference it needs; Define's reading doesn't carry into Build (from 3.25.0 release distill)
