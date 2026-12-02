@@ -11,4 +11,4 @@ paths:
 - A dispatch template's `model:` placeholder stays required.
 - Frontmatter descriptions are plain sentences: no `: ` unless quoted, examples go in the body; run `claude plugin validate .` — why: [colon breaks YAML](../../knowledge/gotchas/frontmatter-colon-breaks-yaml.md)
 - A `SKILL.md` stays under 20,000 characters (Claude Code truncates a longer one after compaction): move detail to a `references/` file; `tests/test_plugin_files.py` fails at the limit. `setting-up-projects/SKILL.md` sits within a few dozen characters of it (3.20.0): a new setup step is a one-line row pointing at its own `references/<step>.md`.
-- A phase step that needs a reference names it in that step: a line read in Define isn't followed in Build, and a fresh session or a part never read it (3.25.0: impeccable and the design companion were skipped in Build)
+- A phase step that needs a reference names it in that step: a line read in Define isn't followed in Build, and a fresh session or a part never read it (3.25.0: Build never pointed at ui-work.md, so impeccable could be skipped there)
