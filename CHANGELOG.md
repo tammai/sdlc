@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Lessons in the agent's memory are copied into the repo instead of denied.** In a project set up with sdlc, a feedback, project or reference memory written to Claude Code's auto-memory is now copied to `knowledge/memory/` and listed under `## Memory` in `knowledge/index.md`, so it's committed with the work. The 3.23.0 deny is gone. A `user` memory and the `MEMORY.md` index still stay in memory only ([ADR 0037](docs/adr/0037-memory-lessons-sync-to-knowledge.md)).
+
 ## 3.23.0 — 2026-12-02
 
 No migration: the memory guard is a plugin hook; projects own no file it changes.

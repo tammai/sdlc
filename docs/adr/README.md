@@ -39,6 +39,7 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0033](0033-secrets-store.md) | Setup records where a project's secrets live (config `secrets.store`); store references give Define its checks, Bitwarden first | Accepted |
 | [0034](0034-separated-layout.md) | Setup can keep sdlc out of the codebase: a private workbench around one codebase (single repo, monorepo or polyglot) holds every sdlc file and record; the codebase's branches, commits and PRs read like a teammate's | Accepted |
 | [0035](0035-ci-on-pull-requests-only.md) | Generated CI runs on pull requests (and by hand), not pushes to main; verify runs the invariants check as its first step, skips markdown-only changes, caches dependencies | Accepted |
-| [0036](0036-memory-lessons-go-to-the-repo.md) | In a set-up project, a lesson written to Claude Code's auto-memory is denied and sent to managing-knowledge; `user` memories and the index pass | Accepted |
+| [0036](0036-memory-lessons-go-to-the-repo.md) | In a set-up project, a lesson written to Claude Code's auto-memory is denied and sent to managing-knowledge; `user` memories and the index pass | Superseded by 0037 |
+| [0037](0037-memory-lessons-sync-to-knowledge.md) | In a set-up project, a memory written to Claude Code's auto-memory is copied to `knowledge/memory/` and listed in `knowledge/index.md`; `user` memories and the index stay in memory only | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.

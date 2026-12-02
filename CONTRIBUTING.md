@@ -34,6 +34,7 @@ sdlc/
 │   ├── session_status.py    SessionStart: the sdlc setup, paths and active features in one line (original)
 │   ├── trust_anchor.py      shows the user changes to what verification trusts (original)
 │   ├── review_rounds.py     when the last review round (config's `review_rounds`, default 2) still fails on a high, holds every edit and command until the user replies (original)
+│   ├── memory_sync.py       a lesson written to Claude Code's auto-memory is copied into knowledge/memory/ and indexed (original)
 │   ├── stuck_turn.py        the same shell failure three times in one Build turn: one nudge to systematic-debugging (original, idea from TokenEconomizer)
 │   ├── user_answer.py       lets the user's AskUserQuestion answer lift those two gates; denies pre-filled answers (original)
 │   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored)
@@ -98,7 +99,7 @@ sdlc/
 ├── CHANGELOG.md  NOTICE.md  LICENSE  README.md
 ```
 
-Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `verify_freshness.py`, `sdlc_review_gate.py`, `stop_repos.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `user_answer.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
+Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `verify_freshness.py`, `sdlc_review_gate.py`, `stop_repos.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
 
 ## Dev loop
 

@@ -1,6 +1,6 @@
 # ADR 0036: A lesson written to Claude Code's auto-memory is denied in a set-up project
 
-- **Status:** Accepted, 2026-12-02.
+- **Status:** Superseded by [ADR 0037](0037-memory-lessons-sync-to-knowledge.md), 2026-12-02.
 - **Deciders:** Tâm Mai.
 
 ## Context

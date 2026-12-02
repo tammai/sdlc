@@ -17,7 +17,7 @@ Goal: the agent sees the right knowledge at the right moment, and nothing else. 
 | **2 · By area** | `.claude/rules/<area>.md` with `paths:` | Automatically, the first time the agent reads/edits a matching file | ≤ 30 lines each |
 | **3 · On demand** | `knowledge/**.md` (OKF) | Only when a tier-1/2 line or `knowledge/index.md` points there and the task needs it | No limit; one concept per file |
 
-**Not the agent's own memory.** Claude Code's auto-memory (and any agent's per-user memory) lives on one machine under one account: teammates, other agents and the same user on another machine never see it. Anything worth keeping goes into one of the tiers above, committed with the work. A note that only matters to one person's setup (their editor, their shell) is the one exception, saved as a `user` memory: in a project with `.sdlc/`, a hook denies any other memory write.
+**Not the agent's own memory.** Claude Code's auto-memory (and any agent's per-user memory) lives on one machine under one account: teammates, other agents and the same user on another machine never see it. Anything worth keeping goes into one of the tiers above, committed with the work. A note that only matters to one person's setup (their editor, their shell) is the one exception, saved as a `user` memory. In a project with `.sdlc/`, a hook copies any other memory to `knowledge/memory/` and lists it in the index. When one lands there, move it to the tier it fits.
 
 Enforcement sits beside the tiers: anything that was corrected twice and can be checked mechanically becomes a hook (`/sdlc:hookify`), not more text.
 
