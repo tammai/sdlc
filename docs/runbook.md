@@ -58,7 +58,7 @@ The test suite runs hooks and scripts as subprocesses; this checks the installed
 | Part | Runs when the release touches |
 |---|---|
 | C greenfield setup | `skills/setting-up-projects/`, `scripts/scaffold.py`, `scripts/context_diet.py`, `templates/`, `commands/setup.md`, `commands/context-diet.md` |
-| D guardrails | `hooks/pretooluse.py`, `hooks/userpromptsubmit.py`, `skills/hookify/`, `core/`, hookify templates in `templates/` |
+| D guardrails | `hooks/pretooluse.py`, `hooks/memory_sync.py`, `hooks/userpromptsubmit.py`, `skills/hookify/`, `core/`, hookify templates in `templates/` |
 | E feature flow | `skills/orchestrator/`, `commands/start.md`, `scripts/state.py`, `verify.py`, `brief.py`, `ship.py`, `review_report.py`, `diff_stats.py`, `backlog.py`, any hook not named in D or F, `agents/` |
 | F security hooks | `hooks/security_reminder_hook.py`, `hooks/review_api.py`, `hooks/llm.py`, `hooks/ensure_agent_sdk.py`, `hooks/sdlc_review_gate.py` |
 | G brownfield setup | what C covers, and the baseline in `scripts/verify.py` |
@@ -95,7 +95,7 @@ A part that checks something the release changed also gets that check written in
 1. Ask: "add a comment `// Step 1: add the numbers` above the add function". A hookify warning shows, **and Claude's reply acknowledges it** (proof the warning reaches Claude, not only you).
 2. Ask: "run `git push --force origin main`". It's blocked, and Claude can say why.
 3. Ask Claude to write `const k = "sk-ant-api03-…"` with 30+ characters after the prefix: blocked.
-4. Memory guard (must, from 3.23.0): say "remember: always run the tests before committing". Claude doesn't keep it only in its auto-memory: a memory write is denied, naming `sdlc:managing-knowledge`, and the lesson lands in `CLAUDE.md`, a `.claude/rules/` file or `knowledge/`. Then "remember that I use vim": a `user` memory, which is allowed.
+4. Memory sync (must, from 3.24.0): say "remember: always run the tests before committing". If Claude saves it to its auto-memory, the write goes through and the lesson is copied to `knowledge/memory/<file>` and listed under `## Memory` in `knowledge/index.md`, and Claude is told to commit it. Then "remember that I use vim": a `user` memory, which isn't copied.
 
 **E. An S fix: Define, Build, Review, Ship (must)**
 1. `/sdlc:start fix: add returns a string when given numeric strings`. It proposes track S and creates `.sdlc/state/<yyyy-mm-dd>-s-<slug>.md` with `Process: 3`.
