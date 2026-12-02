@@ -14,7 +14,7 @@ flowchart TD
     E -->|"FAIL: highs or bugs"| F["3. Build: failing test for the whole class, fix, verify.py"]
     F --> R2["Round 2: same review re-checks the fixes"]
     R2 -->|PASS| G
-    R2 -->|"still a high at the last round<br/>(2 by default, up to 9)"| CAP{{"You: one more round, waive, or stop<br/>(hook holds all edits until you answer)"}}
+    R2 -->|"still a high at the last round<br/>(2 by default, up to 3)"| CAP{{"You: one more round, cut scope, waive, or stop<br/>(hook holds all edits until you answer)"}}
 ```
 
 ## 1. Recommend
@@ -55,9 +55,9 @@ Round 1 reports **every** finding, with no length limit: its root cause, every p
 | Medium/low that breaks an AC, a must-never-break line, the linked spec or a constitution rule | Treated as **high**. The agent may raise a severity, never lower it |
 | Anything else (improvements, untouched code) | A ticket in the change file's `## Review` |
 
-**Round 2** is meant to be the last. The failed review runs again at full depth on the fixes and the code around them, to confirm each finding is gone everywhere and that no fix added a bug. From round 2 on, **only a high fails**. A medium or low bug it finds is fixed test-first and closed by `verify.py`, without another round.
+**Round 2** is meant to be the last. The failed review runs again at full depth on the fixes and the code around them (the code review as the plugin's `code-reviewer`, told round 1's report, even where round 1 used the built-in `code-review`), to confirm each finding is gone everywhere and that no fix added a bug. From round 2 on, **only a high fails**. A medium or low bug it finds is fixed test-first and closed by `verify.py`, without another round.
 
-**Round cap.** If round 2 (or the last round `review_rounds` allows, 2 to 9) still fails on a high, you decide: one more round, a waiver, or stop. The `review-rounds` hook holds every edit and command until you answer, and each answer allows one more round. To allow more rounds, type `/sdlc:setup review-rounds <n>` ([R20](Troubleshooting.md#r20-every-edit-and-command-is-denied-after-a-review)). If the agent thinks a high is wrong, it brings you its case. **Only you can waive.**
+**Round cap.** If round 2 (or the last round `review_rounds` allows, 2 to 3) still fails on a high, you decide: one more round, cut scope, a waiver, or stop. The agent recommends cutting scope when the highs came from the previous round's fixes or are another variant of a class already open: it names what would go, and records the cut in the change file's `## Decisions`. The `review-rounds` hook holds every edit and command until you answer, and each answer allows one more round. While the cap is below 3, the top, you can also type `/sdlc:setup review-rounds 3` to allow more rounds ([R20](Troubleshooting.md#r20-every-edit-and-command-is-denied-after-a-review)). If the agent thinks a high is wrong, it brings you its case. **Only you can waive.**
 
 ## 4. Record
 

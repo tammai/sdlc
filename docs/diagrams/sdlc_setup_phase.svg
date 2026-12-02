@@ -184,7 +184,7 @@ text{font-family:anthropic-sans,-apple-system,"system-ui","Segoe UI",sans-serif;
 </g>
 <g class="approval"><rect x="350" y="1392" width="285" height="44" rx="8"/>
 <text class="t" x="492.5" y="1405">16 · Review rounds</text>
-<text class="s" x="492.5" y="1425">2 to 9 before you are asked</text>
+<text class="s" x="492.5" y="1425">2 to 3 before you are asked</text>
 </g>
 <g class="action"><rect x="45" y="1446" width="285" height="44" rx="8"/>
 <text class="t" x="187.5" y="1459">17 · Finalize</text>

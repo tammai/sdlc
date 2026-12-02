@@ -86,37 +86,26 @@ class ReviewRoundsTest(ProjectTestCase):
         self.assertEqual(self.edit(), "deny")
         self.assertIn("login (round 3): the last review round allowed", self.reason())
 
-    def test_a_cap_of_nine_stops_at_round_nine(self):
-        self.prompt("/sdlc:setup review-rounds 9")
-        for n in range(1, 9):
-            self.report(n, "FAIL — 1 high: H1")
-            self.assertIsNone(self.edit(), n)  # rounds up to 9 run without asking
-        self.report(9, "FAIL — 1 high: H1")
-        self.assertEqual(self.edit(), "deny")
-        self.assertIn("login (round 9): the last review round allowed", self.reason())
-
     def test_a_raise_waits_for_the_users_prompt_a_lower_cap_applies_at_once(self):
         self.report(1, "FAIL — 1 high: H1")
         self.report(2, "FAIL — 1 high: H1")
-        self.config(4)  # written by the agent: no command from the user
+        self.config(3)  # written by the agent: no command from the user
         self.assertEqual(self.edit(), "deny")  # still capped at 2
+        self.prompt("/sdlc:setup review-rounds 3")  # while held: no config write needed, so no deadlock
+        self.assertIsNone(self.edit())  # cap 3
+        self.report(3, "FAIL — 1 high: H1")
+        self.assertEqual(self.edit(), "deny")  # the typed cap isn't also a grant
         self.prompt("/sdlc:setup review-rounds")  # no number: shows the value, blesses nothing
         self.assertIsNone(self.edit())  # it was a plain reply: one grant
-        self.report(3, "FAIL — 1 high: H1")
-        self.assertEqual(self.edit(), "deny")  # 2 + 1: the agent's 4 never counted
-        self.prompt("/sdlc:setup review-rounds 5")  # while held: no config write needed, so no deadlock
         self.report(4, "FAIL — 1 high: H1")
-        self.assertIsNone(self.edit())  # cap 5; grants alone (2 + 2) would stop here
-        self.report(5, "FAIL — 1 high: H1")
-        self.assertEqual(self.edit(), "deny")  # the grant never stacks on the new cap
         self.prompt("/sdlc:setup review-rounds 2")  # lowered, at once
         self.assertEqual(self.edit(), "deny")
 
     def test_a_typed_cap_is_written_to_config_and_a_later_lower_value_still_lowers_it(self):
-        self.prompt("/sdlc:setup review-rounds 5")
+        self.prompt("/sdlc:setup review-rounds 3")
         with open(self.path(".sdlc/config.json"), encoding="utf-8") as f:
             cfg = json.load(f)
-        self.assertEqual((cfg["review_rounds"], cfg["commands"]), (5, {"test": "npm test"}))  # the rest kept
+        self.assertEqual((cfg["review_rounds"], cfg["commands"]), (3, {"test": "npm test"}))  # the rest kept
         self.report(1, "FAIL — 1 high: H1")
         self.report(2, "FAIL — 1 high: H1")
         self.assertIsNone(self.edit())
@@ -124,40 +113,39 @@ class ReviewRoundsTest(ProjectTestCase):
         self.assertEqual(self.edit(), "deny")
 
     def test_grants_survive_a_cap_that_goes_down_and_back_up(self):
-        self.commit_config(4)
-        for n in (1, 2, 3, 4):
+        self.commit_config(3)
+        for n in (1, 2, 3):
             self.report(n, "FAIL — 1 high: H1")
         self.assertEqual(self.edit(), "deny")
-        self.prompt()  # round 5 allowed
+        self.prompt()  # round 4 allowed
         self.config(2)
         self.assertIsNone(self.edit())  # a grant is the user's: config doesn't take it back
-        self.config(4)
+        self.config(3)
         self.assertIsNone(self.edit())
         self.prompt("/sdlc:setup review-rounds " + "1" * 5000)  # not a cap: a plain reply, never a crash
         with open(self.path(".sdlc/.work/review-rounds.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["login"]["ceiling"], 2)
 
     def test_the_agent_cant_climb_back_above_a_lower_value(self):
-        self.commit_config(4)
-        self.prompt("/sdlc:setup review-rounds 2")  # the user's 2 under the team's 4
-        self.config(4)  # the agent puts 4 back
+        self.commit_config(3)
+        self.prompt("/sdlc:setup review-rounds 2")  # the user's 2 under the team's 3
+        self.config(3)  # the agent puts 3 back
         self.report(1, "FAIL — 1 high: H1")
         self.report(2, "FAIL — 1 high: H1")
         self.assertEqual(self.edit(), "deny")
-        self.prompt("/sdlc:setup review-rounds 5")
+        self.prompt("/sdlc:setup review-rounds 3")
         self.assertIsNone(self.edit())
-        self.config(3)  # lowered by hand
-        self.assertIsNone(self.edit())  # the next call sees it: the ceiling is 3, round 2 under it
-        self.config(5)  # and the agent raises it again
-        self.report(3, "FAIL — 1 high: H1")
-        self.assertEqual(self.edit(), "deny")  # the ceiling went down to 3 and stays
+        self.config(2)  # lowered by hand
+        self.assertEqual(self.edit(), "deny")  # the next call sees it: the ceiling is 2
+        self.config(3)  # and the agent raises it again
+        self.assertEqual(self.edit(), "deny")  # the ceiling went down to 2 and stays
 
     def test_a_lower_value_before_round_2_still_counts(self):
-        self.commit_config(4)
+        self.commit_config(3)
         self.report(1, "FAIL — 1 high: H1")
         self.config(2)  # lowered in round 1
         self.assertIsNone(self.edit())  # nothing holds in round 1, but the ceiling sees the 2
-        self.config(4)  # the agent puts 4 back
+        self.config(3)  # the agent puts 3 back
         self.report(2, "FAIL — 1 high: H1")
         self.assertEqual(self.edit(), "deny")
 
@@ -198,21 +186,22 @@ class ReviewRoundsTest(ProjectTestCase):
         self.report(2, "FAIL — 1 high: H1")
         self.assertEqual(self.edit(), "deny")  # ceiling 2 stored
         self.write(".sdlc/state/login.md", STATE.replace("Status: active", "Status: paused"))
-        self.prompt("/sdlc:setup review-rounds 4")
+        self.prompt("/sdlc:setup review-rounds 3")
         self.write(".sdlc/state/login.md", STATE)  # resumed
         self.assertIsNone(self.edit())
 
     def test_an_out_of_range_typed_cap_is_named_not_granted(self):
         self.report(1, "FAIL — 1 high: H1")
         self.report(2, "FAIL — 1 high: H1")
-        self.assertIn("2 to 9", self.said("/sdlc:setup review-rounds 10"))
+        for out_of_range in ("10", "4", "9"):  # 4 to 9 count as 3 in config, but the typed command takes 2 to 3
+            self.assertIn("2 to 3", self.said(f"/sdlc:setup review-rounds {out_of_range}"))
         self.assertEqual(self.edit(), "deny")  # not a grant either
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root writes through read-only modes")
     def test_a_typed_cap_that_cant_be_saved_says_so(self):
         os.chmod(self.path(".sdlc/config.json"), 0o444)
         try:
-            self.assertIn("couldn't write", self.said("/sdlc:setup review-rounds 4"))
+            self.assertIn("couldn't write", self.said("/sdlc:setup review-rounds 3"))
         finally:
             os.chmod(self.path(".sdlc/config.json"), 0o644)
 
@@ -244,7 +233,7 @@ class ReviewRoundsTest(ProjectTestCase):
         os.chmod(self.path(".sdlc/config.json"), 0o444)
         os.chmod(self.path(".sdlc"), 0o555)  # no temp file either
         try:
-            self.prompt("/sdlc:setup review-rounds 4")
+            self.prompt("/sdlc:setup review-rounds 3")
         finally:
             os.chmod(self.path(".sdlc"), 0o755)
             os.chmod(self.path(".sdlc/config.json"), 0o644)
@@ -271,11 +260,11 @@ class ReviewRoundsTest(ProjectTestCase):
         self.write(".sdlc/state/login.md", STATE + f"Base: {git('rev-parse', '--short', 'HEAD')}\n")
 
     def test_an_agent_lowered_config_applies_at_once(self):
-        self.commit_config(4)
-        for n in (1, 2, 3):
+        self.commit_config(3)
+        for n in (1, 2):
             self.report(n, "FAIL — 1 high: H1")
-        self.assertIsNone(self.edit())  # the committed 4
-        self.config(3)  # lowered mid-feature, no prompt
+        self.assertIsNone(self.edit())  # the committed 3
+        self.config(2)  # lowered mid-feature, no prompt
         self.assertEqual(self.edit(), "deny")
 
     def test_a_value_committed_before_the_feature_applies_without_a_prompt(self):

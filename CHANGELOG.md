@@ -4,6 +4,12 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Review rounds converge** ([#179](https://github.com/tammai/sdlc/issues/179)). The 4–7 round reviews were M or S features whose every round ran the built-in `code-review`, on guards against the agent itself:
+  - **From round 2 the code review is always `sdlc:code-reviewer`**, on M and S too, told round 1's report and the brief's Round 2 section. The built-in skill can't be told round 1's findings, so its "closing checks" were fresh full reviews. It still runs round 1; `review_report.py` refuses its second report.
+  - **`Cut scope` at the `Review cap` question**, recommended when the last round's highs come from the previous round's fixes or are another variant of a class already open. The cut is recorded in `## Decisions` and as a `scope cut round <N>` deviation, and the round the answer grants checks the reduced change.
+  - **Guards against the agent are best effort.** `review-brief.md` § Severity rates a bypass by a crafted command medium unless the spec names that guard a security boundary, and Define names a state or structural check for any new guard on command text or agent-writable state before Build.
+  - **`review_rounds` is 2 to 3** (was 2 to 9): past round 3, the records closed only after a scope cut. A repo already set to 4–9 counts as 3; `/sdlc:setup review-rounds` and `scaffold.py review-rounds` refuse 4 and up ([ADR 0029](docs/adr/0029-configurable-review-round-cap.md)).
+
 ## 3.25.0 — 2026-12-02
 
 No migration: the companion list and the part-plan template ship with the plugin; `scaffold.py enable-plugin --with design@knowledge-work-plugins` turns the new companion on in a repo. The smoke test wasn't run for this release, at the maintainer's request.

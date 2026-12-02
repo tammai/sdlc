@@ -11,6 +11,8 @@ Usage: review_report.py [--root DIR] FEATURE --agent code-reviewer|dependency-au
   the ratings give: `VERDICT: FAIL — <ids>` for every high and, on this review's first run, every `bug`, else
   `VERDICT: PASS` (on a later run a non-high bug is listed to fix before Ship, test first, with no new round).
   The caller doesn't type the verdict, so it can't disagree with the ratings above it. An empty list is a pass.
+  The code review goes through here once, for round 1: from round 2 it is sdlc:code-reviewer, told round 1's report,
+  which writes its own (the built-in skill can't be told round 1's findings, so its later rounds were fresh reviews).
 Exit 0 written (prints the path), 1 refused, 2 usage. Stdlib only, Python 3.9+.
 """
 import argparse
@@ -88,10 +90,14 @@ def write(root, feature, agent, n, findings_file, command=None, summary=None):
         earlier = [f for f in os.listdir(folder) if re.fullmatch(rf"{re.escape(agent)}-r(\d+)\.md", f)]
     except OSError:
         earlier = []
-    text = render(agent, n, load(findings_file), command, summary, first=not earlier)
     path = os.path.join(folder, f"{agent}-r{n}.md")
     if os.path.exists(path):
         raise Refused(f"{os.path.relpath(path, root)} exists: a round's report is never overwritten (next round: r{n + 1})")
+    if agent == "code-reviewer" and earlier:
+        raise Refused(f"{feature} already has a round's code review report: from round 2 the code review is "
+                      "sdlc:code-reviewer, given round 1's report and review-brief.md's Round 2 section, and it "
+                      "writes its own report")
+    text = render(agent, n, load(findings_file), command, summary, first=not earlier)
     hooks = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
     if hooks not in sys.path:
         sys.path.insert(0, hooks)

@@ -4,11 +4,11 @@
 A round is one set of review reports, `.sdlc/.work/findings/<feature>/<reviewer>-r<N>.md`: round 1 reviews the change
 and its bugs are fixed test first, round 2 checks the fixes and fails only on a high. When an active feature's last round
 (round 2 by default) still ends `VERDICT: FAIL` and the user hasn't waived it (`waived round <N>`), PreToolUse denies every edit, shell command,
-subagent and skill, so the agent can only read and ask the user: one more round, waive, or stop. Writes to
+subagent and skill, so the agent can only read and ask the user: one more round, cut scope, waive, or stop. Writes to
 `.sdlc/.work/findings/` stay open, so a round-3 reviewer still finishing its report isn't cut off, and so do the
 project's test command and the plugin's verify.py, which change no code (the freshness hook asks for a run before
 Review's turn ends).
-The last round is config's `review_rounds` (2 to 9, default 2). It is a safety stop, so the agent's own edit to config
+The last round is config's `review_rounds` (2 to 3, default 2; a value of 4 to 9, valid before 3.26, counts as 3). It is a safety stop, so the agent's own edit to config
 can only lower it. Each feature keeps a ceiling (`ceiling` in the store): it starts at the value committed at the
 feature's Base, follows config down whenever config is lower, and goes up only when the user types
 `/sdlc:setup review-rounds <n>`. The hook reads that number from the prompt itself and writes it into config, so it
@@ -32,7 +32,8 @@ import user_answer  # sibling hook: an AskUserQuestion answer the user gave in t
 import verify_freshness as vf  # sibling hook: project root
 
 CAP = 2  # default: the review, then the check of its fixes
-MOST = 9  # beyond this the cap is no longer a stop
+MOST = 3  # past round 3 the records closed only after a scope cut, never after more fixes (issue #179)
+OLD_MOST = 9  # the top before 3.26: a repo set to 4..9 meant "more than 2", so it counts as MOST, not as 2
 STATE = os.path.join(".sdlc", ".work", "review-rounds.json")
 # The user's own command, as typed: /sdlc:setup, /setup, or a Codex skill's $sdlc-setup
 SET = re.compile(r"\s*[/$](?:sdlc[:-])?setup\s+review-rounds\s+([0-9]{1,3})\s*$", re.I)
@@ -62,13 +63,19 @@ def configured(value):
     return value if type(value) is int and CAP <= value <= MOST else None
 
 
+def from_config(value):
+    """A stored `review_rounds` value (config, or a feature's ceiling) as a cap: valid values as they are, 4 to 9 as
+    MOST, anything else None. The typed command and scaffold.py still take CAP to MOST only (configured())."""
+    return configured(value) or (MOST if type(value) is int and MOST < value <= OLD_MOST else None)
+
+
 def cap_in(text):
     """The cap a config.json text sets: CAP unless it is a JSON object whose `review_rounds` is valid."""
     try:
         data = json.loads(text) if text else {}
     except ValueError:
         return CAP
-    return (configured(data.get("review_rounds")) if isinstance(data, dict) else None) or CAP
+    return (from_config(data.get("review_rounds")) if isinstance(data, dict) else None) or CAP
 
 
 def user_set(prompt):
@@ -112,7 +119,7 @@ def cap_for(root, name, rec, now):
     """The feature's cap: its ceiling, first the value at Base, lowered to config's value whenever that is lower.
     Only the user's typed number raises it (capped()). `now` None: config couldn't be read as an object this time, so
     this call holds at CAP without lowering the ceiling for good."""
-    ceiling = configured(rec.get("ceiling"))
+    ceiling = from_config(rec.get("ceiling"))
     if now is None:  # nothing stored from an unreadable config: Base is read once config reads again
         return CAP
     if ceiling is None:
@@ -226,8 +233,9 @@ def main():
     rounds = ", ".join(f"{n} (round {r})" for n, r in over.items())
     reason = (f"sdlc: {rounds}: the last review round allowed before the user decides still fails, so the "
               "fixing stops here. Tell the user which findings are left (the latest reports in .sdlc/.work/findings/), then ask with AskUserQuestion, "
-              f"header `{HEADER}`, without `answers`: one more fix round, waive them (`waived round <N>` deviation), or "
-              "stop. Their answer, or their next message, lifts this for one round (their `/sdlc:setup review-rounds <n>` "
+              f"header `{HEADER}`, without `answers`: one more fix round, cut scope (recommended when these highs came "
+              "from the previous round's fixes or are another variant of a class already open; name what would go), "
+              "waive them (`waived round <N>` deviation), or stop. Their answer, or their next message, lifts this for one round (their `/sdlc:setup review-rounds <n>` "
               "sets the cap instead). In an --autopilot session no one can "
               "answer: block the part (`state.py slice <f> block`) and end instead.")
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

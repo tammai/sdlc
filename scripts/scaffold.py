@@ -928,7 +928,7 @@ def cmd_review_rounds(p, a):
         p.config = p.config or {}
         p.config["review_rounds"] = n
         p.save()
-    rounds = review_rounds.configured((p.config or {}).get("review_rounds")) or review_rounds.CAP
+    rounds = review_rounds.from_config((p.config or {}).get("review_rounds")) or review_rounds.CAP
     return {"review_rounds": rounds, "applies": ("a lower cap at once; a higher one from the next feature on once committed, or at once when "
                         "the user typed /sdlc:setup review-rounds <n> themselves")}
 
@@ -1288,7 +1288,7 @@ BY_HAND = ("commands", "packages", "areas", "ci", "rules")
 def cmd_settings(p, a):
     """What each setting /sdlc:setup changes is now, for the settings menu, each row from the reader that enforces it:
     `value` (what it honours), `asked` when config asks otherwise (`pending`: a relaxation the user hasn't accepted;
-    `enforced: false`: advisory mode runs no flow), `invalid` for a value in config that reader ignores, `default`,
+    `enforced: false`: advisory mode runs no flow), `invalid` for a value in config that reader ignores (or, for review_rounds 4 to 9, counts as 3), `default`,
     `at` for a row set in the workbench rather than here, and the command that changes it. Writes nothing: every change
     goes through its own setter."""
     import review_rounds
@@ -1301,7 +1301,7 @@ def cmd_settings(p, a):
     advisory = gating["effective"]["mode"] == "advisory"
     at = gate if os.path.realpath(gate) != os.path.realpath(p.root) else None
     show = lambda keys: [sdlc_scopes.guard_name(k) for k in keys]  # noqa: E731
-    rounds = review_rounds.configured(gate_cfg.get("review_rounds"))
+    rounds = review_rounds.from_config(gate_cfg.get("review_rounds"))
     team = gate_cfg.get("team") is True
     done, done_problem = sdlc_scopes.done_config(gate)
     deploy, deploy_bad = stored_deploy(p)
@@ -3927,7 +3927,7 @@ def build_parser():
     s.add_argument("--enable", action="store_true",
                    help="turn an installed but disabled impeccable plugin on for this repo, on this machine")
     s.set_defaults(fn=cmd_design)
-    s = sub.add_parser("review-rounds", help="the last review round before the user decides (2 to 9); with a number, "
+    s = sub.add_parser("review-rounds", help="the last review round before the user decides (2 to 3); with a number, "
                                              "record it")
     s.add_argument("rounds", nargs="?")
     s.set_defaults(fn=cmd_review_rounds)
