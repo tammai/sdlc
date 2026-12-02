@@ -348,6 +348,14 @@ class ScaffoldTest(ProjectTestCase):
         self.sc("enable-plugin")
         self.assertEqual(self.read_json(".claude/settings.local.json")["enabledPlugins"],
                          {"sdlc@sdlc": True, "sdlc-extras@sdlc": True, "sdlc-stepper@sdlc": True})
+        # Anthropic's design plugin is offered, off by default, and named with --with it brings its marketplace
+        out = self.sc("enable-plugin", "--with", "design@knowledge-work-plugins")
+        self.assertIn({"id": "design@knowledge-work-plugins", "on": True},
+                      [{"id": c["id"], "on": c["on"]} for c in out["companions"]])
+        local = self.read_json(".claude/settings.local.json")
+        self.assertTrue(local["enabledPlugins"]["design@knowledge-work-plugins"])
+        self.assertEqual(local["extraKnownMarketplaces"]["knowledge-work-plugins"],
+                         {"source": {"source": "github", "repo": "anthropics/knowledge-work-plugins"}})
 
     def test_enable_plugin_team_commits_the_on_keys_and_keeps_turn_offs_local(self):
         self.template("templates/project/config.defaults.json", json.dumps({

@@ -15,6 +15,13 @@ The stories are the design system's component catalog; `<docs>/design-system.md`
 - **Build:** write the stories with the component, not after; use the system's tokens in them too. With `commands.storybook` set, verify runs it right after `build`.
 - **Review:** `sdlc:ui-reviewer` reads the stories as the system (its Storybook section).
 
+## design companion (`design@knowledge-work-plugins`: its `design:` skills are listed in this session)
+
+Optional, in either design mode. It writes copy and audits; sdlc keeps the record, the gates and the review verdict. Not listed: say nothing and never install it (`/sdlc:setup` offers it: `scaffold.py enable-plugin --with design@knowledge-work-plugins`).
+
+- **Define:** `design:ux-copy` drafts the real copy for each state the spec names (empty, error, confirmation, the calls to action); the copy the user confirms goes into `<change>`'s ACs.
+- **Review:** when the UI review runs, first run `design:accessibility-review` yourself, in this session, on the changed screens (the running app's URL, else the changed files). `sdlc:ui-reviewer` is a subagent and can't run another plugin's skills ([subagents can't run skill commands](../../../knowledge/gotchas/subagents-cant-run-skill-commands.md)), so put the audit's WCAG AA failures in its prompt, each one marked as caused by the diff or already there before it. The reviewer reports a failure the diff caused as an accessibility blocker (High), and it goes back to Build like any other high finding. A failure that was already there goes under `<change>`'s `## Out of scope`, so it isn't lost. If the audit can't run, the prompt says `accessibility audit: not run (<why>)`. Don't run `design:design-critique` in Review: it gives feedback on a design, not a verdict. In impeccable mode the system stays `DESIGN.md`; `design:design-system` doesn't edit it.
+
 ## impeccable mode (`scaffold.py design` says `impeccable`)
 
 UI design work goes to the impeccable skill; sdlc keeps the record, the gates and the review verdict. `<docs>/design-system.md` points at `DESIGN.md`, which is the system the lines above mean.

@@ -7,6 +7,9 @@
 
 ## Tasks
 
+<!-- A task that changes UI (`areas.ui`): build it as `ui-work.md` (the orchestrator's references) says for the
+     repo's design mode (`scaffold.py design`); in impeccable mode, through impeccable, in this session. -->
+
 1. **[Task]** — AC-[n]
    - Files: [paths to create or change, backticked]
    - Test first: [the failing test]

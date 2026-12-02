@@ -36,6 +36,8 @@ Optional companions from the same marketplace (`/sdlc:setup` offers them):
 - `sdlc-extras@sdlc`: the Ralph loop, hookify commands and extra review agents.
 - `sdlc-stepper@sdlc`: a bar above the prompt showing which phase the active feature is in ([README](plugins/sdlc-stepper/README.md)).
 
+For projects with UI, setup also offers Anthropic's `design@knowledge-work-plugins` (off by default): Define uses it for UX copy and Review for an accessibility audit when it's on.
+
 **Requirements:** `git`, `gh`, Python 3.9+. Node is needed only for the brainstorm visual companion. Your project needs nothing extra.
 
 **Shared contracts and spec-backed mode:** sdlc reads major version 1 of the contracts it shares with rspec, bug-hunter and product-rebuild (criteria lock, acceptance bundle, findings), vendored byte-identical in `scripts/contracts/v1/`. They apply only in a repo that holds an rspec `criteria.lock.json` or an `acceptance/manifest.json` (spec-backed mode, for product-rebuild); any other repo works as in 3.4.0.
