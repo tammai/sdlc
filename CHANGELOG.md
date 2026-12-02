@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.24.0 — 2026-12-02
+
+No migration: memory sync is a plugin hook. It writes `knowledge/memory/` and `knowledge/index.md` in a project only when the agent saves a memory there. The smoke test wasn't run for this release, at the maintainer's request.
+
 - **Lessons in the agent's memory are copied into the repo instead of denied.** In a project set up with sdlc, a feedback, project or reference memory written to Claude Code's auto-memory is now copied to `knowledge/memory/` and listed under `## Memory` in `knowledge/index.md`, so it's committed with the work. The 3.23.0 deny is gone. A `user` memory and the `MEMORY.md` index still stay in memory only ([ADR 0037](docs/adr/0037-memory-lessons-sync-to-knowledge.md)).
 
 ## 3.23.0 — 2026-12-02
