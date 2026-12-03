@@ -17,5 +17,13 @@ class DiffPathspecTest(ProjectTestCase):
         self.assertEqual(gitutil._diff_pathspec(self.root, [outside]), [])  # only outside: never an unrestricted diff
 
 
+class SecretShapedTest(unittest.TestCase):
+    def test_wrangler_dev_vars_is_never_sent_for_review_like_dot_env(self):
+        for path in (".dev.vars", "worker/.dev.vars", "worker\\.dev.vars.staging", "dot_dev.vars", ".env"):
+            self.assertTrue(gitutil._is_secret_shaped(path), path)
+        for path in ("src/dev.vars.ts", "docs/dev-vars.md"):
+            self.assertFalse(gitutil._is_secret_shaped(path), path)
+
+
 if __name__ == "__main__":
     unittest.main()

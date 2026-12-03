@@ -43,7 +43,8 @@
     "sensitive": [
       "**/{auth,authn,authz,session,sessions,payments,payment,billing,checkout}/**",
       "**/*{secret,credential,token,crypto}*",
-      "**/.env*"
+      "**/.env*",
+      "**/.dev.vars*"
     ],
     "ci": [
       ".github/**",
