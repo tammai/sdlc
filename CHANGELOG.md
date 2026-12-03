@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Wrangler's `.dev.vars` is guarded like `.env`.** The security review never sends `.dev.vars` or `.dev.vars.<env>` off the machine, `sdlc-sensitive-files` warns on writing one, and `**/.dev.vars*` joins the default `areas.sensitive`. A repo picks up the rule change with `/sdlc:upgrade`.
+
 ## 3.26.0 — 2026-12-02
 
 Migration `3.26.0-review-rounds-top`: a repo whose `.sdlc/config.json` sets `review_rounds` to 4–9 has it set to 3, the new top (the hook already counts it as 3). The smoke test wasn't run for this release, at the maintainer's request.

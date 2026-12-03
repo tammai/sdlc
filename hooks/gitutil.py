@@ -1474,6 +1474,9 @@ def _is_secret_shaped(file_path):
     for name in {base, target}:
         if name.startswith('.env'):
             return True
+        # sdlc patch: Wrangler's local secrets (`.dev.vars`, `.dev.vars.<env>`)
+        if name == '.dev.vars' or name.startswith('.dev.vars.'):
+            return True
         if name in _SSH_PRIVATE_KEY_BASENAMES or name in _CREDENTIAL_BASENAMES:
             return True
         if '.' not in name and name.endswith(_PRIVATE_KEY_NAME_SUFFIXES):
