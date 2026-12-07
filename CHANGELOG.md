@@ -4,6 +4,17 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.27.0 — 2026-12-07
+
+No migration: a repo picks up the new conventions when a feature first touches an area, and `/sdlc:upgrade` offers the changed `nuxt-ui.md` as a diff.
+
+Checked on 2026-12-07 on macOS, at commit 6f1066b:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, E and H**, in two parallel groups (A+B; C then E and H in C's repo), in real Claude Code sessions in tmux on Sonnet, loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. C, E and H run because the release changes `scripts/scaffold.py`, `templates/` and `skills/orchestrator/`; D, F, G and K weren't run, as the release touches none of their files. Every must item passed. Of the should items, only the new E16 ran; the others were skipped to keep the run short. The `/sdlc:doctor` fix below was checked afterwards in its own Sonnet session: the reply now starts with the whole table.
+- **Known issue (should, E16):** in a full-stack Nuxt app, Define named the stack `nuxt-fullstack` but rendered only its `errors` and `tests` conventions for a new `server/` route, not `layers`, though `layers`' paths cover `server/**`, and it rendered them during Define instead of in the plan's first task. Rendering `layers` by hand gives the right rule.
+- **Known issue (should, H4):** the upgrade's dry run said "one commit per bucket", but the run made one commit.
+
+- **`/sdlc:doctor` shows its table.** The command now says the user doesn't see a command's output, so the reply starts with the whole table copied unchanged; on Sonnet it had summarised the results instead (the known issue in 3.26.1).
 - **Full-stack Nuxt conventions** (#184). Define now tells a Nuxt app that renders on the server and serves its own API from `server/api/` (no `ssr: false`, no `hono` or `openapi-fetch`) apart from the SPA, and names its stack `nuxt-fullstack`. That stack's `layers` rule replaces the SPA's: the Nuxt 4 `app/`/`server/`/`shared/` layout, one read path per endpoint owned by a composable, Zod-validated routes calling one service, and platform bindings taken from the request. Three new areas, `data-access` (Pinia Colada's module order, cookies lost in server prefetch, refetch loops on 401, `isPending` against `isLoading`), `errors` (where ofetch puts your message, Nitro's error handlers dropping security headers, h3's buffered bodies) and `tests` (`vi.mock` for auto-imports, `@nuxt/test-utils` for the Nuxt path). Its `ui` renders from `nuxt`'s template, which gains Nuxt UI v4 lines: per-component `defaultVariants`, `icon.serverBundle: 'local'` on edge presets, self-hosted fonts, the low-contrast warning alert, and `UFileUpload`'s `@reject`. The Cloudflare platform reference adds Nitro's dev bindings, `account_id`, R2 enablement, tests against a real D1 through `getPlatformProxy` and their two traps, Drizzle's mixed `batch` results, and guarding a follow-on write in a batch. A repo with a rendered `nuxt-ui.md` is offered the new lines as a diff by `/sdlc:upgrade`.
 
 ## 3.26.1 — 2026-12-03
