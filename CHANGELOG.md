@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.27.0 — 2026-12-07
+
+No migration: a repo picks up the new conventions when a feature first touches an area, and `/sdlc:upgrade` offers the changed `nuxt-ui.md` as a diff.
+
 - **Full-stack Nuxt conventions** (#184). Define now tells a Nuxt app that renders on the server and serves its own API from `server/api/` (no `ssr: false`, no `hono` or `openapi-fetch`) apart from the SPA, and names its stack `nuxt-fullstack`. That stack's `layers` rule replaces the SPA's: the Nuxt 4 `app/`/`server/`/`shared/` layout, one read path per endpoint owned by a composable, Zod-validated routes calling one service, and platform bindings taken from the request. Three new areas, `data-access` (Pinia Colada's module order, cookies lost in server prefetch, refetch loops on 401, `isPending` against `isLoading`), `errors` (where ofetch puts your message, Nitro's error handlers dropping security headers, h3's buffered bodies) and `tests` (`vi.mock` for auto-imports, `@nuxt/test-utils` for the Nuxt path). Its `ui` renders from `nuxt`'s template, which gains Nuxt UI v4 lines: per-component `defaultVariants`, `icon.serverBundle: 'local'` on edge presets, self-hosted fonts, the low-contrast warning alert, and `UFileUpload`'s `@reject`. The Cloudflare platform reference adds Nitro's dev bindings, `account_id`, R2 enablement, tests against a real D1 through `getPlatformProxy` and their two traps, Drizzle's mixed `batch` results, and guarding a follow-on write in a batch. A repo with a rendered `nuxt-ui.md` is offered the new lines as a diff by `/sdlc:upgrade`.
 
 ## 3.26.1 — 2026-12-03
