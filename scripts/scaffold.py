@@ -1426,21 +1426,32 @@ def cmd_render(p, a):
 # as a diff. Stack and area come from these allowlists only; config supplies nothing but the package's path, and
 # that only for the `paths:` frontmatter.
 
-CONVENTION_STACKS = ("nuxt", "vue", "react", "nextjs", "flutter", "ios", "android", "node", "go", "fastapi")
-CONVENTION_AREAS = ("layers", "schema", "contract", "auth", "data-access", "ui")
+CONVENTION_STACKS = ("nuxt", "nuxt-fullstack", "vue", "react", "nextjs", "flutter", "ios", "android", "node", "go",
+                     "fastapi")
+CONVENTION_AREAS = ("layers", "schema", "contract", "auth", "data-access", "errors", "tests", "ui")
+CONVENTION_BASE = {"nuxt-fullstack": "nuxt"}  # an area the variant has no file for comes from its base (ui)
 CONVENTIONS_DIR = "templates/project/conventions"
+
+
+def convention_template_path(stack, area):
+    """The template `stack`'s `area` renders from (its own, else its base stack's), or None. Allowlisted names only."""
+    if stack not in CONVENTION_STACKS or area not in CONVENTION_AREAS:
+        return None
+    for s in (stack, CONVENTION_BASE.get(stack)):
+        if s and os.path.isfile(os.path.join(PLUGIN_ROOT, CONVENTIONS_DIR, s, area + ".md")):
+            return f"{CONVENTIONS_DIR}/{s}/{area}.md"
+    return None
 
 
 def convention_areas(stack):
     """The areas `stack` has a template for, in allowlist order."""
-    return [a for a in CONVENTION_AREAS
-            if os.path.isfile(os.path.join(PLUGIN_ROOT, CONVENTIONS_DIR, stack, a + ".md"))]
+    return [a for a in CONVENTION_AREAS if convention_template_path(stack, a)]
 
 
 def convention_template(template):
     """A lock entry's template, only when it is one of ours (the lock is repo data, read like input)."""
-    m = re.fullmatch(CONVENTIONS_DIR + r"/([a-z]+)/([a-z-]+)\.md", template if isinstance(template, str) else "")
-    return bool(m) and m.group(1) in CONVENTION_STACKS and m.group(2) in convention_areas(m.group(1))
+    m = re.fullmatch(CONVENTIONS_DIR + r"/([a-z-]+)/([a-z-]+)\.md", template if isinstance(template, str) else "")
+    return bool(m) and convention_template_path(m.group(1), m.group(2)) == template
 
 
 def convention_entry(dest, e):
@@ -1452,7 +1463,7 @@ def convention_entry(dest, e):
     if root is None or relative_root(root) != root:
         return False
     return (dest == f".claude/rules/{e.get('stack')}-{e.get('area')}.md"
-            and e["template"] == f"{CONVENTIONS_DIR}/{e.get('stack')}/{e.get('area')}.md")
+            and e["template"] == convention_template_path(e.get("stack"), e.get("area")))
 
 
 def convention_root(p, package):
@@ -1551,7 +1562,7 @@ def cmd_conventions(p, a):
         os.remove(target)  # an interrupted render's empty placeholder (the lock says we made it): nothing to lose
     if os.path.lexists(target):  # a lock entry alone isn't a file: one the user deleted renders again
         raise Refused(f"{dest} exists; it is never overwritten: widen its paths: by hand for another package")
-    template = f"{CONVENTIONS_DIR}/{a.stack}/{a.area}.md"
+    template = convention_template_path(a.stack, a.area)
     text = convention_text(template, root, a.one_deployable)
     entry = {"stack": a.stack, "area": a.area, "package": package, "root": root, "template": template,
              "version": plugin_version(), "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}

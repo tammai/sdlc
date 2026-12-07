@@ -199,6 +199,46 @@ class Conventions(ProjectTestCase):
         refused("go", "auth", "--package", "api")
         self.assertEqual(self.read(".claude/rules/go-auth.md"), "mine\n")
 
+    def test_nuxt_fullstack_variant(self):
+        import json
+        import shutil
+        from unittest import mock
+
+        import scaffold  # noqa: E402
+        self.sc("init", "--kind", "greenfield")
+        stacks = self.sc("conventions")["stacks"]
+        self.assertEqual(stacks["nuxt-fullstack"], ["layers", "data-access", "errors", "tests", "ui"])
+        self.assertEqual(stacks["nuxt"], ["layers", "ui"])  # the SPA keeps its own two
+        for area in stacks["nuxt-fullstack"]:
+            self.assertEqual(self.sc("conventions", "nuxt-fullstack", area)["rendered"],
+                             f".claude/rules/nuxt-fullstack-{area}.md")
+        layers = self.read(".claude/rules/nuxt-fullstack-layers.md")
+        self.assertIn("readValidatedBody", layers)
+        self.assertNotIn("ssr: false", layers)  # not the SPA's rule
+        entries = self.lock()["conventions"]
+        self.assertEqual(entries[".claude/rules/nuxt-fullstack-ui.md"]["template"],
+                         "templates/project/conventions/nuxt/ui.md")  # borrowed from the base stack
+        self.assertEqual(entries[".claude/rules/nuxt-fullstack-layers.md"]["template"],
+                         "templates/project/conventions/nuxt-fullstack/layers.md")
+        # a changed base template is offered to the variant's rule too
+        plugin = os.path.join(self.root, "plugin-copy")
+        shutil.copytree(os.path.join(PLUGIN_ROOT, "templates", "project", "conventions"),
+                        os.path.join(plugin, "templates", "project", "conventions"))
+        with open(os.path.join(plugin, "templates/project/conventions/nuxt/ui.md"), "a", encoding="utf-8") as f:
+            f.write("- A new line.\n")
+        with mock.patch.object(scaffold, "PLUGIN_ROOT", plugin):
+            items = scaffold.convention_updates(scaffold.Project(self.root))
+        self.assertEqual([i["path"] for i in items], [".claude/rules/nuxt-fullstack-ui.md"])
+        # a lock entry naming the base's template for an area the variant has its own of is never read
+        lock = self.lock()
+        lock["conventions"][".claude/rules/nuxt-fullstack-layers.md"].update(
+            template="templates/project/conventions/nuxt/layers.md", sha256="stale")
+        with open(self.path(".sdlc/scaffold.lock.json"), "w", encoding="utf-8") as f:
+            json.dump(lock, f)
+        items = {i["path"]: i for i in scaffold.convention_updates(scaffold.Project(self.root))}
+        self.assertIn("error", items[".claude/rules/nuxt-fullstack-layers.md"])
+        self.assertIn("its areas: layers, ui", self.sc("conventions", "nuxt", "tests", expect=2)["refused"])
+
     def test_deleted_convention_renders_again(self):
         self.sc("init", "--kind", "greenfield")
         self.sc("conventions", "go", "auth")
@@ -287,6 +327,8 @@ class Conventions(ProjectTestCase):
         for text in (flow, s_track):
             self.assertIn("scaffold.py\" conventions", text)
             self.assertIn("first touch", text.lower())
+            self.assertIn("`nuxt-fullstack`", text)  # Define tells the full-stack Nuxt shape from the SPA
+        self.assertIn("server/api/", flow)
 
 
 class Hardening(ProjectTestCase):
@@ -1068,6 +1110,12 @@ class Platforms(ProjectTestCase):
             checks = p.stdout.split(f"===== platform: {target}", 1)[1].split(chr(10) + "===== ", 1)[0]
             for word in words:
                 self.assertIn(word, checks, f"{target}: {word}")
+
+    def test_cloudflare_reference_covers_nuxt_and_d1(self):
+        ref = read_doc("skills", "orchestrator", "references", "platforms", "cloudflare.md")
+        for word in ("nitro-cloudflare-dev", "account_id", "10042", "getPlatformProxy", "ssr.resolve.conditions",
+                     "test-only Wrangler config", ".returning()", "changes() > 0"):
+            self.assertIn(word, ref, word)
 
 
 class Constitution(unittest.TestCase):

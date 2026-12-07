@@ -21,4 +21,13 @@ paths:
   around every input, which gives it its label.
 - Mutations confirm through `useToast()` and disable their trigger while pending. A destructive action confirms in
   a `<UModal>` with the button colored `error`.
-- Icons through the `icon` prop or `<UIcon>` (Iconify); no other icon package.
+- Icons through the `icon` prop or `<UIcon>` (Iconify); no other icon package. With server rendering on an edge
+  preset (`cloudflare-module`), `@nuxt/icon`'s `serverBundle: 'auto'` becomes `remote` and calls the Iconify API
+  on every render: set `icon: { serverBundle: 'local' }`.
+- There's no global variant default: each component's defaults come from `ui.<component>.defaultVariants` in
+  `app.config.ts`.
+- Fonts declared in `@theme` are self-hosted through the bundled `@nuxt/fonts`; no Google Fonts link.
+- A subtle `warning` `<UAlert>` measures about 1.6:1 in light mode: use a subtle `neutral` alert with a warning
+  icon, or measure the contrast.
+- `<UFileUpload>`'s `accept` drops a file that doesn't match before the model or your validation sees it: handle
+  `@reject` so the user hears why.

@@ -31,6 +31,20 @@ Each one that applies to the change becomes a failure mode in `<change>`, with a
 
 Smart Placement (`[placement] mode = "smart"` in the Wrangler file) runs the Worker near its database when most of its time is database round trips.
 
+## Nuxt, accounts and R2
+
+- Nitro's `cloudflare-module` preset with `nitro-cloudflare-dev` gives `pnpm dev` the bindings; `.dev.vars` holds local secrets (never committed).
+- `account_id` in `wrangler.jsonc` overrides `CLOUDFLARE_ACCOUNT_ID`. With several accounts logged in, set it before `wrangler d1 create` or `wrangler r2 bucket create`, or the resource lands in the wrong account.
+- R2 must be enabled in the dashboard first (`code 10042` until it is), and the API can take a minute to see it.
+
+## D1
+
+- **Tests against a real D1.** `@cloudflare/vitest-pool-workers` supports vitest up to 4 (verify). On a newer vitest, wrangler's `getPlatformProxy({ configPath })` runs the workerd D1 simulator in memory, with D1's real batch transaction, result envelope and 100-parameter limit. Two traps:
+  - Nitro's Workers resolve conditions reach the vitest worker, and `browser` among them makes miniflare's `require('ws')` load ws's browser stub (`WebSocketServer is not a constructor`): drop `browser` from `ssr.resolve.conditions` in `vitest.config.ts`.
+  - `configPath` names a test-only Wrangler config holding only the D1 binding, never the deploy `wrangler.jsonc`, so no test can reach a remote resource.
+- **Drizzle's `batch`** maps each statement: one with `.returning()` gives the row array, one without the raw D1 envelope. Never cast batch results to one shape.
+- **A follow-on write in the same batch** (an activity or audit row after an update) is guarded on this request's own write (its timestamp, its row id, or `changes() > 0` right after the update), not on state any request can see; otherwise a request that answers 409 still writes the row.
+
 ## Deploy and rollback
 
 CI runs, in order: install from the lockfile, typecheck and lint, tests against a disposable Postgres, migrations from empty on it, build; on `main` only, migrations on production, `wrangler deploy`, smoke test on the deployed URL. Rollback (`wrangler rollback`) moves traffic to a previous version but doesn't undo migrations: every migration must work with the previous version.
