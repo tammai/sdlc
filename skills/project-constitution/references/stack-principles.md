@@ -3,7 +3,8 @@
 Proposals for the constitution's architecture principles, one section per stack (the names `scaffold.py
 conventions` uses). Propose **Every stack** and the section of each stack the project uses; the user keeps, rewords
 or drops each line. Name the stack from the package's manifest, as Define does (`flow.md`, Conventions on first
-touch): in `package.json`, `nuxt` → `nuxt`, else `next` → `nextjs`, else `react` → `react`, else `vue` → `vue`
+touch): in `package.json`, `nuxt` → `nuxt` (`nuxt-fullstack` when it renders on the server and serves its own API
+from `server/api/`), else `next` → `nextjs`, else `react` → `react`, else `vue` → `vue`
 (the first match wins); `hono` → `node`; `pubspec.yaml` → `flutter`;
 `Package.swift` or an `.xcodeproj` → `ios`; `build.gradle.kts` → `android`; `go.mod` → `go`; `fastapi` in
 `pyproject.toml`. Config `stack` is the CI toolchain (`typescript` covers four web stacks), so it doesn't say which.
@@ -58,6 +59,15 @@ Rationale: one blocking call stalls every request; the contract is only as good 
 - Components MUST NOT call the API client; calls live in query composables.
 
 Rationale: one place per query keeps caching, errors and the contract in step.
+
+## nuxt-fullstack (web and API in one Nuxt app)
+
+- Server routes MUST validate their input and MUST hold no business rules: those live in `server/services/`.
+- Server code MUST take database, storage and secrets from the request, never from a module-level client or
+  `process.env`.
+- Pages and components MUST NOT call `$fetch` or `useQuery` directly; one composable owns each endpoint.
+
+Rationale: thin routes and per-request bindings keep the API testable and portable between hosts.
 
 ## vue (web, without Nuxt)
 
