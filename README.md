@@ -8,21 +8,27 @@
 
 ![sdlc, a Claude Code harness for your SDLC: install commands, then the four phases Define (spec first), Build (tests red, then green), Review (reviewers picked from the diff) and Ship + Learn (PR open, CI green, knowledge base updated)](docs/assets/cover.svg)
 
-https://github.com/user-attachments/assets/c82013f0-b7f1-44a0-85d2-9407dfa36334
+**sdlc is a Claude Code plugin that gives your AI coding agent a software development lifecycle.** On its own, a coding agent writes code fast but plans, tests and reviews only when you ask. sdlc makes that the default on every change: spec-driven development, test-first (TDD) proof, code and security reviews picked from the diff, and an open pull request at the end.
 
-A Claude Code harness for your SDLC: work sized to fit, Define → Build → Review → Ship, test-first proof, diff-based reviews, and a record of every change.
-
-You describe the work. sdlc decides how big it is, then takes it from intent to an open pull request. It asks you only at the decisions that matter. Everything it needs comes in one plugin.
+You describe the work; sdlc sizes it and asks you only at the decisions that matter. Merging stays your call.
 
 ## What you get
 
 - **Work sized to fit.** A small fix runs straight through. A feature or a project gets a written plan first, and you approve it when the work is high-risk.
-- **Four phases.** Define → Build → Review → Ship, the same on every change (a repo can skip named review or PR steps, or run sdlc in advisory mode: [ADR 0030](docs/adr/0030-modes-and-skips.md)).
+- **Four phases.** Define → Build → Review → Ship + Learn, the same on every change (a repo can skip named review or PR steps, or run sdlc in advisory mode: [ADR 0030](docs/adr/0030-modes-and-skips.md)).
+- **Spec-driven Define.** It analyzes the request and the code, writes the spec with acceptance criteria and what is out of scope, writes a test case for every criterion, then plans the implementation tasks.
 - **Test-first proof.** Each acceptance criterion has a test that fails before the code is written and passes after.
 - **Reviews picked from the diff.** Security, code, UI or none, depending on what the change touched.
 - **A record of every change.** Each change commits one file that says why it was made and how it was checked.
+- **A knowledge base that keeps up.** Before each ship, Learn distills what the change taught into the project's knowledge, so the next change starts from it.
 - **Guardrails.** Hooks warn or block in real time on secrets, focused tests and force-pushes to main.
 - **Any stack, any repo shape.** Setup uses the commands your repo already runs, per package in a monorepo or per app repo in a workbench (one repo per app, an option beside the monorepo for new multi-app projects), and generates CI from them. Or keep sdlc out of the codebase entirely: a private workbench around it holds every sdlc file (separated setup).
+
+## See it run
+
+One request, from `/sdlc:start` to an open pull request (22 seconds):
+
+https://github.com/user-attachments/assets/c82013f0-b7f1-44a0-85d2-9407dfa36334
 
 ## Install
 
