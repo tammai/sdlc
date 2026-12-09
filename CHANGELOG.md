@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Define renders every convention a change touches.** `scaffold.py conventions <stack> --files <paths>` lists the areas whose rule `paths:` match a change's files, and which of them still need rendering (`to_render`); it writes nothing. Define and the S track run it on the files their tasks name and render each listed area in the plan's first task, instead of judging the areas themselves. In the 3.27.0 smoke test (E16), a new `server/` route in a full-stack Nuxt app got its `errors` and `tests` rules but not `layers`.
+
 ## 3.27.0 — 2026-12-07
 
 No migration: a repo picks up the new conventions when a feature first touches an area, and `/sdlc:upgrade` offers the changed `nuxt-ui.md` as a diff.

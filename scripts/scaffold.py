@@ -1496,20 +1496,25 @@ def relative_root(path):
     return "/".join(parts) or "."
 
 
-def convention_text(template, root, backend_only=False):
-    """The rule file: the template's globs under `root` (`backend_only`, for the API in a one-deployable app: without
-    its `src/` ones, which there are the web app's), a provenance line, then the template's body."""
+def convention_globs(template, root, backend_only=False):
+    """(the template's text, its `paths:` globs under `root`); `backend_only`, for the API in a one-deployable app:
+    without its `src/` ones, which there are the web app's."""
     with open(os.path.join(PLUGIN_ROOT, template), encoding="utf-8") as f:
         source = f.read().replace("\r\n", "\n")
-    m = re.match(r"^---\n.*?\n---\n", source, re.S)
     globs = rule_scope(source)
-    if not m or not globs:
+    if not re.match(r"^---\n.*?\n---\n", source, re.S) or not globs:
         raise ValueError(f"{template} has no paths: frontmatter")
     if backend_only:
         if not any(g.startswith("backend/") for g in globs):
             raise Refused(f"{template} has no backend/ paths: --one-deployable is for the API's conventions (node)")
         globs = [g for g in globs if not g.startswith("src/")]
-    globs = globs if root == "." else [f"{root}/{g}" for g in globs]
+    return source, (globs if root == "." else [f"{root}/{g}" for g in globs])
+
+
+def convention_text(template, root, backend_only=False):
+    """The rule file: the template's globs under `root`, a provenance line, then the template's body."""
+    source, globs = convention_globs(template, root, backend_only)
+    m = re.match(r"^---\n.*?\n---\n", source, re.S)
     return (f"---\npaths:\n{format_value(globs, 'yaml_list')}\n---\n"
             f"<!-- Written by the sdlc plugin from {template}. Yours to edit: an upgrade offers template changes as a "
             f"diff and never overwrites this file. -->\n" + source[m.end():].lstrip("\n"))  # no version: a release
@@ -1544,6 +1549,10 @@ def cmd_conventions(p, a):
         return {"stacks": {s: convention_areas(s) for s in CONVENTION_STACKS}, "rendered": rendered}
     if a.stack not in CONVENTION_STACKS:
         raise Refused(f"unknown stack {a.stack!r}; allowed: {', '.join(CONVENTION_STACKS)}")
+    if getattr(a, "files", None) is not None:
+        if a.area:
+            raise Refused("--files lists the areas the files touch: leave the area out")
+        return convention_touched(p, a, rendered)
     if not a.area:
         raise Refused(f"name an area; {a.stack} has: {', '.join(convention_areas(a.stack)) or '(none)'}")
     if a.area not in CONVENTION_AREAS:
@@ -1594,6 +1603,25 @@ def cmd_conventions(p, a):
     except ValueError:
         pass
     return out
+
+
+def convention_touched(p, a, rendered):
+    """The areas of `a.stack` whose rule's `paths:` match any of `a.files` (repo-relative), each with its rule file
+    and whether it still needs rendering. Reads only: Define renders each `to_render` one in its first task."""
+    import globmatch  # noqa: PLC0415  (hooks/: committed globs matched in bounded time)
+    _, root = convention_root(p, a.package)
+    files = [x for x in (relative_root(f) for f in a.files) if x and x != "."]
+    areas = []
+    for area in convention_areas(a.stack):
+        try:
+            _, globs = convention_globs(convention_template_path(a.stack, area), root, a.one_deployable)
+        except Refused:  # --one-deployable: an area with no backend/ paths isn't the API's
+            continue
+        hits = [f for f in files if any(globmatch.glob_match(g, f) for g in globs)]
+        if hits:
+            dest = f".claude/rules/{a.stack}-{area}.md"
+            areas.append({"area": area, "rule": dest, "files": hits, "rendered": os.path.lexists(p.path(dest))})
+    return {"stack": a.stack, "areas": areas, "to_render": [x["area"] for x in areas if not x["rendered"]]}
 
 
 def convention_updates(p):
@@ -3853,6 +3881,8 @@ def build_parser():
                    help="the API mounted in a Nuxt or Next.js app: keep only the template's backend/ paths")
     s.add_argument("--seen", metavar="PATH", help="after an upgrade showed a convention's diff: take the current "
                    "template as its baseline")
+    s.add_argument("--files", nargs="*", metavar="PATH", help="with a stack and no area: the areas whose paths match "
+                   "these repo-relative files, and which still need rendering (writes nothing)")
     s.set_defaults(fn=cmd_conventions)
 
     s = sub.add_parser("workbench", help="list, add (clone + gitignore + record), remove, or clone listed repos")

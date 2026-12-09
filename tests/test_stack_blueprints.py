@@ -239,6 +239,31 @@ class Conventions(ProjectTestCase):
         self.assertIn("error", items[".claude/rules/nuxt-fullstack-layers.md"])
         self.assertIn("its areas: layers, ui", self.sc("conventions", "nuxt", "tests", expect=2)["refused"])
 
+    def test_files_name_the_areas_to_render(self):
+        import json
+        self.sc("init", "--kind", "greenfield")
+        files = ("server/api/sum.post.ts", "./server/utils/sum.ts", "test/sum.test.ts", "README.md")
+        out = self.sc("conventions", "nuxt-fullstack", "--files", *files)
+        areas = {x["area"]: x for x in out["areas"]}
+        self.assertEqual(out["to_render"], ["layers", "errors", "tests"])  # a new route touches layers too
+        self.assertEqual(areas["layers"]["files"], ["server/api/sum.post.ts", "server/utils/sum.ts"])
+        self.assertEqual(areas["tests"]["rule"], ".claude/rules/nuxt-fullstack-tests.md")
+        self.assertFalse(os.path.exists(self.path(".claude/rules")))  # writes nothing
+        self.sc("conventions", "nuxt-fullstack", "layers")
+        out = self.sc("conventions", "nuxt-fullstack", "--files", *files)
+        self.assertEqual(out["to_render"], ["errors", "tests"])
+        self.assertIn("area", self.sc("conventions", "nuxt-fullstack", "ui", "--files", "x", expect=2)["refused"])
+        self.assertEqual(self.sc("conventions", "go", "--files", "../escape.go", "/etc/x")["areas"], [])
+        # scoped to a package's path, and to the API's paths with --one-deployable
+        self.write(".sdlc/config.json", json.dumps({"packages": [{"name": "web", "path": "apps/web"}]}))
+        out = self.sc("conventions", "nuxt-fullstack", "--files", "apps/web/server/x.ts", "server/y.ts",
+                      "--package", "web")
+        self.assertEqual(out["areas"][0]["files"], ["apps/web/server/x.ts"])
+        self.write(".sdlc/config.json", "{}")
+        out = self.sc("conventions", "node", "--files", "src/app.ts", "backend/routes/x.ts", "--one-deployable")
+        self.assertTrue(out["areas"])
+        self.assertTrue(all(x["files"] == ["backend/routes/x.ts"] for x in out["areas"]), out["areas"])
+
     def test_deleted_convention_renders_again(self):
         self.sc("init", "--kind", "greenfield")
         self.sc("conventions", "go", "auth")
@@ -328,6 +353,8 @@ class Conventions(ProjectTestCase):
             self.assertIn("scaffold.py\" conventions", text)
             self.assertIn("first touch", text.lower())
             self.assertIn("`nuxt-fullstack`", text)  # Define tells the full-stack Nuxt shape from the SPA
+            self.assertIn("--files <every file the tasks name>", text)  # the script names the areas, not a guess
+            self.assertIn("to_render", text)
         self.assertIn("server/api/", flow)
 
 
