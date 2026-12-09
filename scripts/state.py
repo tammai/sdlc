@@ -747,6 +747,38 @@ def task_lines(specs):
     return out
 
 
+def task_files(specs):
+    """The files the `--task` specs name, without their `(notes)`."""
+    out = []
+    for spec in specs:
+        parts = spec.split("|")
+        note = False
+        for f in re.split(r"[,\s]+", parts[-1].strip()) if len(parts) == 3 else []:
+            if f.startswith("(") and out:
+                note = True
+            if not note and f:
+                out.append(f)
+            if note and f.endswith(")"):
+                note = False
+    return out
+
+
+def owed_conventions(root, specs):
+    """The conventions the tasks' files touch with no rule yet and no task rendering it: Define names a package's
+    stack from its manifest, but on its own it skipped the step (3.27.0 smoke test, E16), so `new` checks it.
+    A workbench's tasks name app repos' files, rendered there with --root: not checked here. Any error: none."""
+    try:
+        import sdlc_scopes  # noqa: PLC0415
+        if sdlc_scopes.is_workbench(root):
+            return []
+        import scaffold  # noqa: PLC0415  (sibling script: the convention templates and their paths)
+        files = task_files(specs)
+        named = set(files)
+        return [o for o in scaffold.conventions_owed(root, files) if o["rule"] not in named]
+    except Exception:
+        return []
+
+
 # `--surface "<kind> <name> — <AC>"`: what diff_stats' drift check reads (SURFACE_LINE), the name backticked
 SURFACE = re.compile(r"^(export|endpoint|command|config|env|dependency)\s+`?([^`]+?)`?(?:\s+[\u2014\u2013-]\s+(\S.*))?$", re.I)
 
@@ -820,6 +852,16 @@ def create(a):
     if a.feature in sdlc_layout.features(a.root):
         raise Refused(f"{a.feature} already has a state file: pick another name (add -2) or resume it")
     rel, text = new_state(a)
+    owed = owed_conventions(a.root, a.task)
+    if owed:
+        rules = " ".join(o["rule"] for o in owed)
+        raise Refused("the tasks' files touch conventions with no rule yet: "
+                      + "; ".join(f"{o['rule']} ({', '.join(o['files'][:3])})" for o in owed)
+                      + ". Add a first task that renders them, e.g. --task \"Render conventions | | " + rules
+                      + "\", whose step runs: " + " && ".join(
+                          f'python3 "{os.path.join(HERE, "scaffold.py")}"{o["command"][len("scaffold.py"):]}'
+                          for o in owed)
+                      + ". Then run new again. Nothing was written.")
     import plan_approval  # noqa: PLC0415  (ADR 0031: no approval from a namesake, under any policy)
     store, policy = approval_store(a.root), approval_policy(a.root)
     named = plan_approval.key(store, a.root, a.feature)  # `<nested path>/<name>` for a nested repo's feature

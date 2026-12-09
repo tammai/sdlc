@@ -41,5 +41,6 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0035](0035-ci-on-pull-requests-only.md) | Generated CI runs on pull requests (and by hand), not pushes to main; verify runs the invariants check as its first step, skips markdown-only changes, caches dependencies | Accepted |
 | [0036](0036-memory-lessons-go-to-the-repo.md) | In a set-up project, a lesson written to Claude Code's auto-memory is denied and sent to managing-knowledge; `user` memories and the index pass | Superseded by 0037 |
 | [0037](0037-memory-lessons-sync-to-knowledge.md) | In a set-up project, a memory written to Claude Code's auto-memory is copied to `knowledge/memory/` and listed in `knowledge/index.md`; `user` memories and the index stay in memory only | Accepted |
+| [0038](0038-state-new-checks-conventions.md) | `state.py new` names each package's stacks from its manifest and refuses a plan whose tasks' files touch a convention with no rule and no task rendering it | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.

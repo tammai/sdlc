@@ -112,6 +112,37 @@ class ReviewGateTest(ProjectTestCase):
         self.commit("src/auth/later.ts", "x\n")  # a later commit of the finished feature: no longer gated
         self.assertTrue(sdlc_review_gate.decide(self.root, [self.head()[:7]], set()).get("off"))
 
+    def test_an_s_ship_commit_that_adds_the_state_file_is_the_features(self):
+        # Track S commits nothing before Ship: its one commit adds the state file already done
+        done = STATE.format(base=self.base, stage=4, risk="high").replace("Status: active", "Status: done")
+        self.write("src/auth/login.ts", "token\n")
+        self.write(".sdlc/state/login.md", done)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "ship")
+        plan = sdlc_review_gate.decide(self.root, [self.head()[:7]], set())
+        self.assertFalse(plan.get("off") or plan["defer"], plan)  # security-touched: reviewed
+        self.assertTrue(plan["active"])
+        self.commit("src/auth/later.ts", "x\n")  # a later commit doesn't add it: not the feature's
+        self.assertTrue(sdlc_review_gate.decide(self.root, [self.head()[:7]], set()).get("off"))
+
+    def test_the_commit_review_records_an_s_ship_commit_as_reviewed(self):
+        # Through the hook: a low-risk S Ship commit is the feature's, so it's marked reviewed with no model call
+        from helpers import run_hook
+        done = STATE.format(base=self.base, stage=4, risk="low").replace("Status: active", "Status: done")
+        self.write("src/list.ts", "sort\n")
+        self.write(".sdlc/state/login.md", done)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "ship")
+        sha = self.head()
+        payload = {"hook_event_name": "PostToolUse", "session_id": "s-ship", "cwd": self.root, "tool_name": "Bash",
+                   "tool_input": {"command": "git commit -m ship"},
+                   "tool_response": {"stdout": f"[feature {sha[:7]}] ship\n 2 files changed", "stderr": "",
+                                     "exit_code": 0}}
+        run_hook([sys.executable, os.path.join(HOOKS, "security_reminder_hook.py")], payload, self.root,
+                 {"ANTHROPIC_API_KEY": "sk-ant-test-not-used", "SECURITY_WARNINGS_STATE_DIR": self.path("warn")})
+        with open(os.path.join(self.root, ".git", "sg-reviewed-shas"), encoding="utf-8") as f:
+            self.assertIn(sha, f.read())
+
     def test_without_an_active_feature_a_commit_gets_no_model_review_unless_asked(self):
         # ADR 0019: no review and nothing recorded as reviewed, so the push review still covers it
         self.commit("src/auth/b.ts", "2")

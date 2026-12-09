@@ -17,7 +17,8 @@ branch left the default branch (a point `Base:` can't move; on the default branc
 review then widens. The widened diff starts at
 `Base:` only when every commit it covers descends from it, else at that branch point. MAX_WIDEN or more unreviewed
 commits: no widening (the push review still sees them).
-The commit that takes a feature from active to done (Ship's, which carries `Status: done`) counts as that feature's.
+The commit that takes a feature from active to done (Ship's, which carries `Status: done`) counts as that feature's,
+as does one that adds the state file already done (track S commits nothing before Ship).
 With no active feature the commit gets no model review and isn't recorded as reviewed (`off`), so the push review
 still covers it; review_wanted() tells the Stop review the same (ADR 0019); SDLC_SECURITY_REVIEW=always restores the review outside the flow.
 Anything else, or any error: the commits are reviewed exactly as given. The push review is untouched.
@@ -44,12 +45,14 @@ def _git(root, *args):
 
 
 def _finished_by(root, state, shas):
-    """One of these commits is the one that took the feature from active to done (Ship's own commit)."""
+    """One of these commits is the one that took the feature from active to done (Ship's own commit), or, on track S,
+    which commits nothing before Ship, the one that adds the state file already done."""
     for s in shas:
         out = _git(root, "show", "--format=", "--unified=0", s, "--", state) or ""
         removed = "\n".join(line[1:] for line in out.splitlines() if line.startswith("-"))
         added = "\n".join(line[1:] for line in out.splitlines() if line.startswith("+"))
-        if sdlc_layout.is_active(removed) and sdlc_layout.is_done(added):
+        new = re.search(r"^new file mode", out, re.M) is not None
+        if (new or sdlc_layout.is_active(removed)) and sdlc_layout.is_done(added):
             return True
     return False
 

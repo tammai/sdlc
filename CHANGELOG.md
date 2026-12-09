@@ -4,6 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **An S change's Ship commit gets its commit review.** Track S commits nothing before Ship, so Ship's commit adds the state file already `done`; the review gate looked only for a commit that changes the file from active to done, found no feature, and switched the commit review off. A high-risk S change then had no commit review, and only the push review (none without a remote) could catch it. The gate now counts a commit that adds the state file already done as that feature's: a security-touched change is reviewed, any other is recorded as reviewed with no model call.
+- **A plan can't leave out a convention its files touch** (ADR 0038). `state.py new` names each package's stacks from its manifest, matches the files the tasks name against each convention's `paths:`, and refuses a plan when a rule that doesn't exist yet isn't named by a task, giving each rule and the `scaffold.py conventions` command that renders it. `scaffold.py conventions --files <paths>` shows the same list beforehand, and `conventions <stack> --files <paths>` the areas one stack's rules cover. In the 3.27.0 smoke test (E16), Define in a full-stack Nuxt app rendered the `errors` and `tests` rules for a new `server/` route but not `layers`; with only clearer instructions, Sonnet on track S skipped the step entirely.
+
 ## 3.27.0 — 2026-12-07
 
 No migration: a repo picks up the new conventions when a feature first touches an area, and `/sdlc:upgrade` offers the changed `nuxt-ui.md` as a diff.
