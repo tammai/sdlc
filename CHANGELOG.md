@@ -4,6 +4,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **An S change's Ship commit gets its commit review.** Track S commits nothing before Ship, so Ship's commit adds the state file already `done`; the review gate looked only for a commit that changes the file from active to done, found no feature, and switched the commit review off. A high-risk S change then had no commit review, and only the push review (none without a remote) could catch it. The gate now counts a commit that adds the state file already done as that feature's: a security-touched change is reviewed, any other is recorded as reviewed with no model call.
 - **Define renders every convention a change touches.** `scaffold.py conventions <stack> --files <paths>` lists the areas whose rule `paths:` match a change's files, and which of them still need rendering (`to_render`); it writes nothing. Define and the S track run it on the files their tasks name and render each listed area in the plan's first task, instead of judging the areas themselves. In the 3.27.0 smoke test (E16), a new `server/` route in a full-stack Nuxt app got its `errors` and `tests` rules but not `layers`.
 
 ## 3.27.0 — 2026-12-07
