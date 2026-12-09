@@ -6,7 +6,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757)](#install)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)](#install)
 
-![sdlc, a Claude Code harness for your SDLC: requests converge into Define, then Build, Review and Ship to a merged branch with a green check](docs/assets/cover.svg)
+![sdlc, a Claude Code harness for your SDLC: install commands, then the four phases Define (spec first), Build (tests red, then green), Review (reviewers picked from the diff) and Ship + Learn (PR open, CI green, knowledge base updated)](docs/assets/cover.svg)
 
 A Claude Code harness for your SDLC: work sized to fit, Define → Build → Review → Ship, test-first proof, diff-based reviews, and a record of every change.
 

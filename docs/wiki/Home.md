@@ -1,4 +1,4 @@
-![sdlc, a Claude Code harness for your SDLC: requests converge into Define, then Build, Review and Ship to a merged branch with a green check](../assets/cover.svg)
+![sdlc, a Claude Code harness for your SDLC: install commands, then the four phases Define (spec first), Build (tests red, then green), Review (reviewers picked from the diff) and Ship + Learn (PR open, CI green, knowledge base updated)](../assets/cover.svg)
 
 **sdlc** is a Claude Code plugin that takes your work from request to an open pull request: sized to fit, proven test-first, reviewed from the diff, and recorded.
 
