@@ -1,5 +1,7 @@
 ![sdlc, a Claude Code harness for your SDLC: install commands, then the four phases Define (spec first), Build (tests red, then green), Review (reviewers picked from the diff) and Ship + Learn (PR open, CI green, knowledge base updated)](../assets/cover.svg)
 
+https://github.com/user-attachments/assets/c82013f0-b7f1-44a0-85d2-9407dfa36334
+
 **sdlc** is a Claude Code plugin that takes your work from request to an open pull request: sized to fit, proven test-first, reviewed from the diff, and recorded.
 
 ```mermaid
