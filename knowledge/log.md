@@ -56,3 +56,5 @@
 - 2026-12-02 add knowledge/gotchas/harness-prompt-outweighs-project-text.md — agents saved lessons to auto-memory despite the rule; a hook gates it (from 3.23.0 release distill)
 - 2026-12-02 update knowledge/gotchas/harness-prompt-outweighs-project-text.md — memory lessons are now copied into knowledge/ rather than denied (ADR 0037)
 - 2026-12-02 update .claude/rules/skills.md — a phase step names the reference it needs; Define's reading doesn't carry into Build (from 3.25.0 release distill)
+- 2026-12-09 update knowledge/gotchas/harness-prompt-outweighs-project-text.md — a skipped Define step held only once state.py new checked it (from 3.27.1 release distill)
+- 2026-12-09 update .claude/rules/skills.md — a step that mustn't be skipped is checked by a script the phase calls (from 3.27.1 release distill)
