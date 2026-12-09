@@ -1545,6 +1545,8 @@ def cmd_conventions(p, a):
         e.update(version=plugin_version(), sha256=hashlib.sha256(text.encode("utf-8")).hexdigest())
         p.save()
         return {"seen": dest, "version": e["version"]}
+    if not a.stack and getattr(a, "files", None) is not None:  # each file's package, its stacks from the manifest
+        return {"owed": conventions_owed(p.root, a.files)}
     if not a.stack:
         return {"stacks": {s: convention_areas(s) for s in CONVENTION_STACKS}, "rendered": rendered}
     if a.stack not in CONVENTION_STACKS:
@@ -1605,23 +1607,128 @@ def cmd_conventions(p, a):
     return out
 
 
-def convention_touched(p, a, rendered):
-    """The areas of `a.stack` whose rule's `paths:` match any of `a.files` (repo-relative), each with its rule file
-    and whether it still needs rendering. Reads only: Define renders each `to_render` one in its first task."""
+def touched_areas(p, stack, root, files, one_deployable=False):
+    """The areas of `stack` whose rule's `paths:` (under `root`) match any of `files` (repo-relative), each with its
+    rule file and whether that file exists yet."""
     import globmatch  # noqa: PLC0415  (hooks/: committed globs matched in bounded time)
-    _, root = convention_root(p, a.package)
-    files = [x for x in (relative_root(f) for f in a.files) if x and x != "."]
+    files = [x for x in (relative_root(f) for f in files) if x and x != "."]
     areas = []
-    for area in convention_areas(a.stack):
+    for area in convention_areas(stack):
         try:
-            _, globs = convention_globs(convention_template_path(a.stack, area), root, a.one_deployable)
+            _, globs = convention_globs(convention_template_path(stack, area), root, one_deployable)
         except Refused:  # --one-deployable: an area with no backend/ paths isn't the API's
             continue
         hits = [f for f in files if any(globmatch.glob_match(g, f) for g in globs)]
         if hits:
-            dest = f".claude/rules/{a.stack}-{area}.md"
+            dest = f".claude/rules/{stack}-{area}.md"
             areas.append({"area": area, "rule": dest, "files": hits, "rendered": os.path.lexists(p.path(dest))})
+    return areas
+
+
+def convention_touched(p, a, rendered):
+    """`conventions <stack> --files`: the areas those files touch, and `to_render`, the ones with no rule yet. Reads
+    only: Define renders each `to_render` one in its first task."""
+    _, root = convention_root(p, a.package)
+    areas = touched_areas(p, a.stack, root, a.files, a.one_deployable)
     return {"stack": a.stack, "areas": areas, "to_render": [x["area"] for x in areas if not x["rendered"]]}
+
+
+def _manifest_deps(folder):
+    """The names in a package.json's dependencies and devDependencies, or None without a readable one."""
+    try:
+        with open(os.path.join(folder, "package.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {k for key in ("dependencies", "devDependencies") if isinstance(data.get(key), dict) for k in data[key]}
+
+
+def _nuxt_ssr_off(folder):
+    for name in ("nuxt.config.ts", "nuxt.config.js", "nuxt.config.mjs", "nuxt.config.mts"):
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as fh:
+                if re.search(r"\bssr\s*:\s*false\b", fh.read(200_000)):
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def detect_stacks(folder):
+    """[(stack, one_deployable)] for the package in `folder`, named from its manifest as Define names it (flow.md,
+    Conventions on first touch). Only allowlisted names come out: the manifest picks among them, it names nothing."""
+    out = []
+    deps = _manifest_deps(folder)
+    if deps is not None:
+        web = None
+        if "nuxt" in deps:
+            fullstack = (not _nuxt_ssr_off(folder) and os.path.isdir(os.path.join(folder, "server", "api"))
+                         and not deps & {"hono", "openapi-fetch"})
+            web = "nuxt-fullstack" if fullstack else "nuxt"
+        elif "next" in deps:
+            web = "nextjs"
+        elif "react" in deps:
+            web = "react"
+        elif "vue" in deps:
+            web = "vue"
+        if web:
+            out.append((web, False))
+        if "hono" in deps:  # with a web stack, the one-deployable shape: the API's rules cover backend/ only
+            out.append(("node", bool(web)))
+    if os.path.isfile(os.path.join(folder, "pubspec.yaml")):
+        out.append(("flutter", False))
+    if os.path.isfile(os.path.join(folder, "Package.swift")) or glob.glob(os.path.join(glob.escape(folder),
+                                                                                       "*.xcodeproj")):
+        out.append(("ios", False))
+    if os.path.isfile(os.path.join(folder, "build.gradle.kts")):
+        out.append(("android", False))
+    if os.path.isfile(os.path.join(folder, "go.mod")):
+        out.append(("go", False))
+    try:
+        with open(os.path.join(folder, "pyproject.toml"), encoding="utf-8", errors="replace") as fh:
+            if re.search(r"(?im)^\s*[\"']?fastapi\b", fh.read(200_000)):
+                out.append(("fastapi", False))
+    except OSError:
+        pass
+    return out
+
+
+def conventions_owed(root, files):
+    """The convention rules `files` (repo-relative) touch that don't exist yet, for the package each file is in:
+    [{stack, area, rule, package, files, command}]. For `state.py new`: a plan must render each one first."""
+    p = Project(root)
+    packages = (p.config or {}).get("packages")
+    packages = [x for x in packages if isinstance(x, dict)] if isinstance(packages, list) else []
+    roots = []  # (package name or None, its path), longest path first so a nested package wins
+    for x in packages:
+        r = relative_root(x.get("path"))
+        if r is not None and isinstance(x.get("name"), str):
+            roots.append((x["name"], r))
+    roots.sort(key=lambda t: -len(t[1]))
+    if not roots:
+        roots = [(None, ".")]
+    by_package = {}
+    for f in files:
+        f = relative_root(f)
+        if not f or f == ".":
+            continue
+        for name, r in roots:
+            if r == "." or f == r or f.startswith(r + "/"):
+                by_package.setdefault((name, r), []).append(f)
+                break
+    owed = []
+    for (name, r), group in by_package.items():
+        for stack, one in detect_stacks(p.path(r)):
+            for x in touched_areas(p, stack, r, group, one):
+                if x["rendered"] or any(o["rule"] == x["rule"] for o in owed):
+                    continue
+                cmd = f"scaffold.py conventions {stack} {x['area']}" + (f" --package {name}" if name else "") \
+                    + (" --one-deployable" if one else "")
+                owed.append({"stack": stack, "area": x["area"], "rule": x["rule"], "package": name,
+                             "files": x["files"], "command": cmd})
+    return owed
 
 
 def convention_updates(p):
@@ -3882,7 +3989,8 @@ def build_parser():
     s.add_argument("--seen", metavar="PATH", help="after an upgrade showed a convention's diff: take the current "
                    "template as its baseline")
     s.add_argument("--files", nargs="*", metavar="PATH", help="with a stack and no area: the areas whose paths match "
-                   "these repo-relative files, and which still need rendering (writes nothing)")
+                   "these repo-relative files, and which still need rendering; with no stack: the rules still owed "
+                   "for them, each package's stacks named from its manifest (writes nothing)")
     s.set_defaults(fn=cmd_conventions)
 
     s = sub.add_parser("workbench", help="list, add (clone + gitignore + record), remove, or clone listed repos")

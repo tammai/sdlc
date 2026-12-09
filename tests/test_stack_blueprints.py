@@ -264,6 +264,69 @@ class Conventions(ProjectTestCase):
         self.assertTrue(out["areas"])
         self.assertTrue(all(x["files"] == ["backend/routes/x.ts"] for x in out["areas"]), out["areas"])
 
+    def test_stacks_come_from_the_manifest(self):
+        import scaffold  # noqa: E402
+
+        def stacks(files):
+            d = os.path.join(self.root, "pkg-" + str(len(os.listdir(self.root))))
+            for rel, text in files.items():
+                os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+                with open(os.path.join(d, rel), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            return scaffold.detect_stacks(d)
+
+        nuxt = '{"dependencies": {"nuxt": "^4", "vue": "^3"}}'
+        self.assertEqual(stacks({"package.json": nuxt, "server/api/x.ts": ""}), [("nuxt-fullstack", False)])
+        self.assertEqual(stacks({"package.json": nuxt, "server/api/x.ts": "",
+                                 "nuxt.config.ts": "export default defineNuxtConfig({ ssr: false })"}),
+                         [("nuxt", False)])
+        self.assertEqual(stacks({"package.json": nuxt}), [("nuxt", False)])  # no server routes: the SPA
+        self.assertEqual(stacks({"package.json": '{"dependencies": {"nuxt": "4", "hono": "4"}}', "server/api/x.ts": ""}),
+                         [("nuxt", False), ("node", True)])  # the one-deployable shape: the API is node
+        self.assertEqual(stacks({"package.json": '{"devDependencies": {"next": "15", "react": "19"}}'}),
+                         [("nextjs", False)])
+        self.assertEqual(stacks({"package.json": '{"dependencies": {"hono": "4"}}'}), [("node", False)])
+        self.assertEqual(stacks({"go.mod": "module x\n"}), [("go", False)])
+        self.assertEqual(stacks({"pyproject.toml": '[project]\ndependencies = [\n  "fastapi>=0.110",\n]\n'}),
+                         [("fastapi", False)])
+        self.assertEqual(stacks({"package.json": "not json"}), [])
+
+    def test_state_new_refuses_a_plan_without_its_conventions(self):
+        import json
+        import subprocess
+        self.git("init", "-q", "-b", "main")
+        self.write("package.json", '{"dependencies": {"nuxt": "^4"}}')
+        self.write("server/api/hello.get.ts", "x\n")
+        self.sc("init", "--kind", "greenfield")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "init")
+        owed = self.sc("conventions", "--files", "server/api/sum.get.ts", "src/sum.test.ts")["owed"]
+        self.assertEqual([o["rule"] for o in owed], [".claude/rules/nuxt-fullstack-layers.md",
+                                                     ".claude/rules/nuxt-fullstack-errors.md",
+                                                     ".claude/rules/nuxt-fullstack-tests.md"])
+        self.assertEqual(owed[0]["command"], "scaffold.py conventions nuxt-fullstack layers")
+
+        def new(*tasks):
+            args = ["new", "api-sum", "--track", "S", "--risk", "low", "--footprint", "3"]
+            for t in tasks:
+                args += ["--task", t]
+            p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "state.py"), "--root", self.root,
+                                *args], capture_output=True, encoding="utf-8", errors="replace")
+            return json.loads(p.stdout)
+
+        work = ("sum | AC-001 | src/sum.ts src/sum.test.ts (test)", "route | AC-002 | server/api/sum.get.ts")
+        out = new(*work)
+        self.assertFalse(out["ok"])
+        for word in ("nuxt-fullstack-layers.md", "nuxt-fullstack-errors.md", "nuxt-fullstack-tests.md",
+                     "scaffold.py\" conventions nuxt-fullstack layers", "Nothing was written"):
+            self.assertIn(word, out["error"], word)
+        self.assertFalse(os.path.exists(self.path(".sdlc/state/api-sum.md")))
+        rules = " ".join(o["rule"] for o in owed)
+        self.assertTrue(new(f"Render conventions | | {rules}", *work)["ok"])
+        # a rule already rendered is owed no more
+        self.sc("conventions", "nuxt-fullstack", "layers")
+        self.assertEqual(len(self.sc("conventions", "--files", "server/api/sum.get.ts")["owed"]), 1)
+
     def test_deleted_convention_renders_again(self):
         self.sc("init", "--kind", "greenfield")
         self.sc("conventions", "go", "auth")
@@ -352,9 +415,9 @@ class Conventions(ProjectTestCase):
         for text in (flow, s_track):
             self.assertIn("scaffold.py\" conventions", text)
             self.assertIn("first touch", text.lower())
-            self.assertIn("`nuxt-fullstack`", text)  # Define tells the full-stack Nuxt shape from the SPA
-            self.assertIn("--files <every file the tasks name>", text)  # the script names the areas, not a guess
-            self.assertIn("to_render", text)
+            self.assertIn("refuses a plan that leaves one out", text)  # state.py new enforces it, not the text
+            self.assertIn("conventions --files <paths>", text)
+        self.assertIn("`nuxt-fullstack`", flow)  # the stacks state.py new names, said where Define reads them
         self.assertIn("server/api/", flow)
 
 
