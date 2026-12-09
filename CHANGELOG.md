@@ -4,6 +4,18 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.27.1 — 2026-12-09
+
+No migration: both fixes ship with the plugin.
+
+Checked on 2026-12-09 on macOS, at commit 6301c9f:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, E, F, H and K**, in four parallel groups (A+B; C then E and H in C's repo; F; K), in real Claude Code sessions in tmux on Sonnet, loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. C and H run because the release changes `scripts/scaffold.py`, E for `scripts/state.py` and `skills/orchestrator/`, F and K for `hooks/sdlc_review_gate.py`; D and G weren't run, as it touches none of their files. Every must item passed, and E16 (should) passed: `state.py new` refused a plan without the `nuxt-fullstack` rules, and the next plan rendered them first. The review gate gave a low-risk S Ship commit `skip` (it was `off` before) and reviewed a high-risk one. Other should items were skipped to keep the run short. B checked the `/sdlc:doctor` table from 3.27.0: the reply starts with it.
+- **Known issue (should, H4):** Claude Code's auto mode denied `scaffold.py allow --from-commands` during the upgrade, which stopped halfway until told to continue; the allowlist step didn't run (its entries were already there). The upgrade also marked three no-op migrations applied without asking, though its dry run said each needed approval.
+- **Known issue (should, C5):** with no commit on `main`, setup's last step renamed `sdlc/setup` to `main` instead of merging; the result is the same, but the skill doesn't cover that case.
+- **Known issue (should, E16):** with the `nuxt-fullstack` layers rule rendered, the build checked a route's query by hand rather than with Zod and didn't list the new route under Public Surface.
+- **Runbook:** K1 now gives the app repo its own `.sdlc/config.json`, and H1 re-renders older generated files so H6 and H8 have something to replace.
+
 - **An S change's Ship commit gets its commit review.** Track S commits nothing before Ship, so Ship's commit adds the state file already `done`; the review gate looked only for a commit that changes the file from active to done, found no feature, and switched the commit review off. A high-risk S change then had no commit review, and only the push review (none without a remote) could catch it. The gate now counts a commit that adds the state file already done as that feature's: a security-touched change is reviewed, any other is recorded as reviewed with no model call.
 - **A plan can't leave out a convention its files touch** (ADR 0038). `state.py new` names each package's stacks from its manifest, matches the files the tasks name against each convention's `paths:`, and refuses a plan when a rule that doesn't exist yet isn't named by a task, giving each rule and the `scaffold.py conventions` command that renders it. `scaffold.py conventions --files <paths>` shows the same list beforehand, and `conventions <stack> --files <paths>` the areas one stack's rules cover. In the 3.27.0 smoke test (E16), Define in a full-stack Nuxt app rendered the `errors` and `tests` rules for a new `server/` route but not `layers`; with only clearer instructions, Sonnet on track S skipped the step entirely.
 
