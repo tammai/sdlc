@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Setup's secrets dialog always offers `bitwarden`.** The four options came from the agent, and in the 3.28.1 smoke test (C10) Sonnet offered three and left `bitwarden` out. `scaffold.py secrets --propose <store>` now prints them (the proposal first, then `env-file`, `bitwarden`, `platform`, `none`, four in all), and the step gives the question tool exactly that list.
+
 ## 3.28.1 — 2026-12-10
 
 No migration: the sensitive-path defaults ship with the plugin; `/sdlc:upgrade` re-renders `.claude/rules/sdlc-sensitive.md`.
