@@ -31,6 +31,7 @@ Security feedback runs continuously while code is written. A model security revi
 
 ## Known gaps
 
+- The default `token` globs leave design-token stylesheets and DTCG files out (`tokens.css`, `tokens.dtcg.json`; test_project_templates › test_sensitive_defaults_flag_auth_tokens_not_design_tokens), but a design token kept in code (`tokens.ts`) still reads as sensitive and fires the security review.
 - SEC-FR-009's limits come from the repo, which the reviewed agent can write: it could move a branch ref, or edit the reviewed-commits record in `.git`, to defer more. As with the trust anchor (spec 02), this makes skipping visible work rather than impossible; the push review and Review's security review, when chosen, still run.
 - Whether a change is security-touched comes from `Risk:` in the state file, which the agent being reviewed can write (the trust anchor reports a lowered `Risk:`), and from the areas. The plugin's default areas always apply and the config can only add to them, so they can't be narrowed, but a project-specific sensitive path the defaults miss gets no model review unless it is added to `.sdlc/config.json`.
 - On M and L the security review is the user's choice: a security-touched change whose review the user declines rests on the hooks and the commit review.

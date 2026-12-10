@@ -45,6 +45,23 @@ class ProjectTemplatesTest(ProjectTestCase):
             with self.subTest(template=os.path.relpath(path, TEMPLATES)):
                 self.assertIsNone(re.search(r"\{\{\s*(config|plugin_version)\b", self.render(path)))
 
+    def test_sensitive_defaults_flag_auth_tokens_not_design_tokens(self):
+        """A design-token stylesheet or DTCG file isn't security-sensitive (3.28.0 smoke C11); auth tokens are.
+        Matched as the commit review does: globmatch, case-folded."""
+        import sys
+        sys.path.insert(0, os.path.join(PLUGIN_ROOT, "hooks"))
+        import globmatch
+        with open(os.path.join(TEMPLATES, "config.defaults.json"), encoding="utf-8") as f:
+            globs = [globmatch.Glob(g.lower()) for g in json.load(f)["areas"]["sensitive"]]
+        hit = lambda path: any(g.match(path.lower()) for g in globs)
+        for path in ("src/auth/token.ts", "lib/refresh_token.py", "api/tokenService.java", "token.json",
+                     "config/oauth_token.json", ".github_token", "deploy/tokens.yaml", "src/secrets.ts",
+                     "app/credentials.py", "src/cryptoUtils.ts", ".env.local", "src/payments/charge.ts"):
+            self.assertTrue(hit(path), path)
+        for path in ("design-referent/tokens.css", "src/styles/tokens.css", "tokens.dtcg.json",
+                     "src/theme/tokens.scss", "design-referent/tailwind.theme.css", "src/tokens.json"):
+            self.assertFalse(hit(path), path)
+
     def test_generated_ci_with_plugin_defaults(self):
         self.write(".sdlc/config.json", json.dumps({
             "min_plugin_version": "1.3.0", "project": {"kind": "greenfield", "stack": ["python"]},

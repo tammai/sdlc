@@ -42,7 +42,10 @@
     ],
     "sensitive": [
       "**/{auth,authn,authz,session,sessions,payments,payment,billing,checkout}/**",
-      "**/*{secret,credential,token,crypto}*",
+      "**/*{secret,credential,crypto}*",
+      "**/*token",
+      "**/*token.json",
+      "**/*token*.{ts,tsx,js,jsx,mjs,cjs,py,go,rb,java,kt,cs,php,rs,swift,dart,ex,exs,scala,sh,yml,yaml,toml,ini,conf,cfg,txt,pem,key}",
       "**/.env*",
       "**/.dev.vars*"
     ],
