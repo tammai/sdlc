@@ -4,6 +4,15 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.28.2 — 2026-12-10
+
+No migration: the change ships with the plugin.
+
+Checked on 2026-12-10 on macOS, at commit 0b94dbc:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C and H**, in two parallel groups (A+B; C then H in C's repo), in real Claude Code sessions in tmux on Sonnet, loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. C and H run because the release changes `scripts/scaffold.py` and `skills/setting-up-projects/`; D, E, F, G and K weren't run, as it touches none of their files. Every must item passed, with C12 and H7 (should). C10, the item this release fixes: setup ran `scaffold.py secrets --propose none` and offered exactly its four options (`none`, `env-file`, `bitwarden`, `platform`); `/sdlc:setup secrets` ran `--propose bitwarden` and offered them in the script's order.
+- **Observed (should, not a listed item):** in full setup the secrets step didn't say its one line on what changes (`secrets.md` step 3); `/sdlc:setup secrets` did.
+
 - **Setup's secrets dialog always offers `bitwarden`.** The four options came from the agent, and in the 3.28.1 smoke test (C10) Sonnet offered three and left `bitwarden` out. `scaffold.py secrets --propose <store>` now prints them (the proposal first, then `env-file`, `bitwarden`, `platform`, `none`, four in all), and the step gives the question tool exactly that list.
 
 ## 3.28.1 — 2026-12-10
