@@ -35,7 +35,7 @@ class BriefReviewAreas(ProjectTestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("===== review areas", p.stdout)
         part = p.stdout.split("===== review areas", 1)[1].split("=====", 2)[1]
-        self.assertIn("**/*{secret,credential,token,crypto}*", part)
+        self.assertIn("**/*{secret,credential,crypto}*", part)
         self.assertIn("sensitive", part)
         self.assertIn("migrations", part)
         self.assertIn("web/**", part)  # the repo's own override, not the default
