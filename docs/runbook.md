@@ -71,6 +71,7 @@ A part that checks something the release changed also gets that check written in
 
 **A. Install from the checkout (must)**
 1. In a new terminal: `claude`, then `/plugin marketplace add <path to this checkout>` and `/plugin install sdlc@sdlc`. Restart the session.
+   On a machine that already has the GitHub `sdlc` marketplace, skip the add: at any scope it repoints that marketplace to the checkout, so the installed plugin then updates from it. Load the checkout with `--plugin-dir` instead (the installed sdlc off with `--settings`), or work in a throwaway `CLAUDE_CONFIG_DIR` (3.28.0 smoke).
 2. `/plugin` lists `sdlc` as enabled, version matching `plugin.json`. The first start may pause about a minute while the security reviewer's environment builds.
 
 **B. Doctor in an empty repo (must)**
