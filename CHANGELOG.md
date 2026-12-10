@@ -4,6 +4,15 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.28.1 — 2026-12-10
+
+No migration: the sensitive-path defaults ship with the plugin; `/sdlc:upgrade` re-renders `.claude/rules/sdlc-sensitive.md`.
+
+Checked on 2026-12-10 on macOS, at commit 52c6c99:
+- **Tests:** the full suite (Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C and H**, in two parallel groups (A+B; C then H in C's repo), in real Claude Code sessions in tmux on Sonnet, loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off. C and H run because the release changes `templates/`; D, E, F, G and K weren't run, as it touches none of their files. Every must item passed except C10 (below), accepted by the maintainer: the release doesn't touch the secrets step, and C10 passed in the 3.28.0 run. The new C12 passed: the rendered `sdlc-sensitive.md` and `brief.py` list the narrowed `token` globs and never the old one; H7 passed.
+- **Known issue (must, C10, accepted):** setup's secrets question offered three options (`none`, `env-file`, `platform`) and left out `bitwarden`, which `references/secrets.md` puts among four. Typing `bitwarden` records it, and `/sdlc:setup secrets` lists it. To be fixed by having `scaffold.py` give the options rather than the prose.
+
 - **A design-token file is no longer security-sensitive.** The default `areas.sensitive` glob `**/*{secret,credential,token,crypto}*` matched any name holding "token", so editing `tokens.css`, `tokens.scss` or a DTCG `tokens.dtcg.json` fired the security review on track S and the model review on commit (3.28.0 smoke, C11). "token" now matches only an extensionless name ending in it (`.github_token`), `*token.json` (`token.json`, `oauth_token.json`), and code, config and key files (`token.ts`, `refresh_token.py`, `tokens.yaml`, …); `secret`, `credential` and `crypto` are unchanged. The defaults ship with the plugin, so no migration: `/sdlc:upgrade` re-renders `.claude/rules/sdlc-sensitive.md`. A design token kept in code (`tokens.ts`) is still flagged.
 
 ## 3.28.0 — 2026-12-10
