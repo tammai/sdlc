@@ -869,6 +869,31 @@ def impeccable_installed(root):
     return skill_installed(root, "impeccable")
 
 
+# What a live-referent extractor (Refract, or another DTCG / Stitch DESIGN.md one) writes; the first two mark its folder
+REFERENT_MARKS = ("ui-ontology.json", "tokens.dtcg.json")
+REFERENT_FILES = REFERENT_MARKS + ("ui-ontology.yaml", "tokens.css", "tailwind.theme.css", "tailwind.config.mjs",
+                                   "DESIGN.md", ".impeccable/design.json", "design-system.md", "raw/desktop-light.png")
+REFERENT_DEPTH = 3
+REFERENT_SKIP = {"node_modules", "vendor", "dist", "build", "target", "out", "coverage", "Pods"}
+
+
+def design_referents(root):
+    """Folders holding a measured referent (ui-ontology.json or tokens.dtcg.json) within REFERENT_DEPTH of the root,
+    each with the extractor files it has, so setup seeds the design system from them instead of inventing one.
+    Dot-folders, dependency and build folders and links are never entered: a walk bounded so setup never stalls."""
+    found = []
+    real = os.path.realpath(root)
+    for here, dirs, files in os.walk(real):
+        rel = os.path.relpath(here, real)
+        depth = 0 if rel == "." else rel.count(os.sep) + 1
+        dirs[:] = sorted(d for d in dirs if depth < REFERENT_DEPTH and not d.startswith(".") and d not in REFERENT_SKIP
+                         and not os.path.islink(os.path.join(here, d)))
+        if any(m in files for m in REFERENT_MARKS):
+            has = [f for f in REFERENT_FILES if os.path.isfile(os.path.join(here, *f.split("/")))]
+            found.append({"dir": "." if rel == "." else rel.replace(os.sep, "/"), "files": has})
+    return found
+
+
 def cmd_design(p, a):
     """Who does UI design work; with a mode, records it in config (`design`). sdlc never installs impeccable; with
     --enable it turns an installed impeccable plugin on for this repo, on this machine (a keyed merge into
@@ -907,7 +932,7 @@ def cmd_design(p, a):
             out["storybook"] = "turned off: impeccable mode keeps its own system (scaffold.py storybook on again after a switch back to builtin)"
         p.save()
     out.update(design=design_mode(p), impeccable_installed=impeccable_installed(p.root),
-               impeccable=impeccable_status(p.root))
+               impeccable=impeccable_status(p.root), referents=design_referents(p.root))
     if a.mode:
         out["guardrail"] = swap_ui_guardrail(p, loads_later="enabled" in out)
     return out

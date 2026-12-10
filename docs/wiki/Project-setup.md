@@ -138,4 +138,6 @@ The recommendation also notes impeccable.style's network call and the telemetry 
 | Build | Built through impeccable; its detector hook reports after UI edits |
 | Review | `ui-reviewer` (opus) runs impeccable's `detect`, applies its `audit` checks as evidence, and writes the verdict. A missing `DESIGN.md` is Medium, not High |
 
+**Starting from a live site.** If the repo holds a design measured from a live site, setup offers it as the system in either mode. That can be a [Refract](https://github.com/tammai/refract) output folder, or another extractor's output with `ui-ontology.json` or `tokens.dtcg.json`. Its token file is wired in as the project's tokens, instead of a stock set. In impeccable mode its `DESIGN.md` and `.impeccable/design.json` become the system without `/impeccable document`, and a different `DESIGN.md` already at the root is never overwritten. `design-system.md` names the folder on a `Referent:` line, and the UI review cites its measured contrast, touch targets and hover/focus states as evidence ([ADR 0039](../adr/0039-referent-seeded-design-system.md)).
+
 If impeccable is missing or turned off when a step runs, the step says so and runs builtin, and `/sdlc:doctor` warns. To switch modes later, run `/sdlc:setup design`. Switching adds or removes the UI guardrail.

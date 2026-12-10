@@ -35,6 +35,14 @@ No `<docs>/design-system.md`? Say so as the first finding (High: "no design syst
 - impeccable's audit, every time: it's a skill command, not a launcher call, so read `<skill dir>/reference/audit.md` (`audit.native.md` for native apps) and run its checks yourself on the changed UI files. It is report-only; skip its fix suggestions. Cite the P0 and P1 issues the diff caused, or say `audit: none`.
 Never run `critique`, `live` or any impeccable command that edits files. No launcher, or it fails: say `impeccable evidence not run: <reason>` and review as builtin. No `DESIGN.md` yet: review against the `shape` brief in `<state>`'s `## UI mapping` and the existing screens. The missing system is one Medium finding ("no DESIGN.md yet: impeccable writes it when a change builds a new surface, or run `/impeccable document`"), never High in this mode.
 
+## Referent invariants
+
+`<docs>/design-system.md`'s `Referent:` line, or the brief, names a folder measured from a live site: read its `ui-ontology.json`. It is evidence, never the system: `<docs>/design-system.md` (`DESIGN.md` in impeccable mode) still decides what is on-system, and each finding is rated by Severity below as it would be without the file. Check the changed UI against:
+- `invariants.contrastChecks`: a changed text and background pair below the ratio the referent measured for the same roles, or below WCAG AA (4.5:1, 3:1 for large text). Cite the measured ratio.
+- `invariants.mobileTouchTargets`: a changed control under 44×44 px at mobile width.
+- each `components` archetype the diff touches (button, link, input, …): its measured `hover` and `focusVisible` states. A changed one with no visible focus, or hover and focus that change other properties than the referent's (a scale or glow where it shifts a color token), is a finding under states, a11y or slop.
+Add `(referent: <key> <measured value>)` to the finding's rule. Missing or unreadable file: `Referent: not read (<reason>)` in the header, and review without it.
+
 ## Check every changed UI file
 
 1. **Tokens.** Raw hex/rgb/hsl colors, arbitrary Tailwind values (`p-[13px]`, `bg-[#…]`), inline `style=`, px values off the spacing scale, font families, sizes or weights the system doesn't define, one-off shadows, radii or z-indexes. Name the token that should be used.
@@ -54,7 +62,7 @@ Never run `critique`, `live` or any impeccable command that edits files. No laun
 
 ## Visual check (only when the brief says the user asked)
 
-If a browser tool is available (for example Playwright MCP) and the brief or `.sdlc/config.json`/README gives the dev server command: start it, open each changed screen at desktop (1280 px) and mobile (375 px) width, and in dark mode if the system has one; screenshot; review the screenshots with the same checklist. Stop the server when done. If any piece is missing, write `Visual check not run: <reason>` and continue with the code review. Never install tools for it.
+If a browser tool is available (for example Playwright MCP) and the brief or `.sdlc/config.json`/README gives the dev server command: start it, open each changed screen at desktop (1280 px) and mobile (375 px) width, and in dark mode if the system has one; screenshot; review the screenshots with the same checklist, and against the referent's `raw/desktop-light.png` when there is one. Stop the server when done. If any piece is missing, write `Visual check not run: <reason>` and continue with the code review. Never install tools for it.
 
 ## Severity
 
@@ -66,7 +74,7 @@ If a browser tool is available (for example Playwright MCP) and the brief or `.s
 
 ```
 ## UI review — <feature or diff range>
-Design system: <path, or "none">   Visual check: <done (n screenshots) | not requested | not run: reason>
+Design system: <path, or "none">   Referent: <ui-ontology.json path | none | not read: reason>   Visual check: <done (n screenshots) | not requested | not run: reason>
 
 ### High
 - path:line — <what> → <token/component/pattern to use instead> (rule: <tokens | components | slop: name | states | a11y>)

@@ -978,6 +978,24 @@ class ScaffoldTest(ProjectTestCase):
         self.assertIn("builtin", self.sc("design", "figma", expect=2)["refused"])
         self.assertEqual(self.sc("design")["design"], "impeccable")  # the refused value changed nothing
 
+    def test_design_lists_referent_folders_with_their_files(self):
+        self.init()
+        self.assertEqual(self.sc("design")["referents"], [])
+        self.write("design-referent/ui-ontology.json", "{}")
+        self.write("design-referent/tokens.css", ":root{}")
+        self.write("design-referent/.impeccable/design.json", "{}")
+        self.write("design-referent/raw/desktop-light.png", "png")
+        self.write("brand/tokens.dtcg.json", "{}")
+        self.write("other/tokens.css", ":root{}")  # tokens alone don't mark a referent
+        self.write("node_modules/pkg/ui-ontology.json", "{}")  # dependencies are never entered
+        self.write("a/b/c/d/ui-ontology.json", "{}")  # past the depth limit
+        out = self.sc("design")["referents"]
+        self.assertEqual(out, [
+            {"dir": "brand", "files": ["tokens.dtcg.json"]},
+            {"dir": "design-referent", "files": ["ui-ontology.json", "tokens.css", ".impeccable/design.json",
+                                                 "raw/desktop-light.png"]},
+        ])
+
     def test_review_rounds_records_and_refuses_out_of_range(self):
         self.init()
         self.assertEqual(self.sc("review-rounds")["review_rounds"], 2)  # no key: today's cap

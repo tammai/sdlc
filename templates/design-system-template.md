@@ -10,6 +10,7 @@
 - Icons: <set, e.g. lucide-react>; never emoji as icons
 - Fonts: <families, where they're loaded>
 - Themes: <light only | light + dark>
+- Referent: <folder, measured from <url>: its `ui-ontology.json` invariants are checked in UI review, `raw/desktop-light.png` is the look to match — or delete this line when the system wasn't seeded from a live site>
 
 ## Tokens
 Use these by name; the values live in the tokens file.
@@ -44,4 +45,5 @@ A new token, component or variant is proposed in the feature's design (Complexit
 impeccable mode: the design system is [`DESIGN.md`](<path from here>/DESIGN.md) and `.impeccable/design.json`, written
 and kept by the impeccable skill (`/impeccable document`, or after the first build). Product context: `PRODUCT.md`,
 which follows the PRD (<prd path>). sdlc reads them; it never edits them.
+Referent: <folder with ui-ontology.json, measured from <url> — or delete this line>
 -->

@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Setup seeds the design system from a live-site referent** (ADR 0039, #192). `scaffold.py design` lists `referents`: folders holding a [Refract](https://github.com/tammai/refract) or other DTCG / Stitch `DESIGN.md` extractor's output (`ui-ontology.json` or `tokens.dtcg.json`). When the user confirms one, setup's `design-system` step wires its token file instead of proposing a stock token set. In builtin mode `design-system.md` points at that file. In impeccable mode the imported `DESIGN.md` and `.impeccable/design.json` become the system, with no `/impeccable document` and no interview, and they are never overwritten. `design-system.md` gets an optional `Referent:` line, and `sdlc:ui-reviewer` then cites the referent's measured contrast, touch-target and hover/focus values as evidence; its verdict and severity rules are unchanged.
+
 ## 3.27.1 — 2026-12-09
 
 No migration: both fixes ship with the plugin.
