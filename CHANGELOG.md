@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.28.1 — 2026-12-10
+
+No migration: the sensitive-path defaults ship with the plugin; `/sdlc:upgrade` re-renders `.claude/rules/sdlc-sensitive.md`.
+
 - **A design-token file is no longer security-sensitive.** The default `areas.sensitive` glob `**/*{secret,credential,token,crypto}*` matched any name holding "token", so editing `tokens.css`, `tokens.scss` or a DTCG `tokens.dtcg.json` fired the security review on track S and the model review on commit (3.28.0 smoke, C11). "token" now matches only an extensionless name ending in it (`.github_token`), `*token.json` (`token.json`, `oauth_token.json`), and code, config and key files (`token.ts`, `refresh_token.py`, `tokens.yaml`, …); `secret`, `credential` and `crypto` are unchanged. The defaults ship with the plugin, so no migration: `/sdlc:upgrade` re-renders `.claude/rules/sdlc-sensitive.md`. A design token kept in code (`tokens.ts`) is still flagged.
 
 ## 3.28.0 — 2026-12-10
