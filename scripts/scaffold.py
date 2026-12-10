@@ -3569,8 +3569,14 @@ def stored_secrets(p):
     return {"store": store}, []
 
 
+SECRET_OPTIONS = ("env-file", "bitwarden", "platform", "none")  # after the proposal, in this order: bitwarden always one click
+
+
 def cmd_secrets(p, a):
-    """Where the project's secrets live (config `secrets.store`). With --store, records it."""
+    """Where the project's secrets live (config `secrets.store`). With --store, records it. With --propose, also the
+    setup dialog's four options, the proposal first: left to the agent, a run offered three and dropped bitwarden."""
+    if a.propose is not None and a.propose not in SECRET_STORES:
+        raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.propose!r}")
     if a.store is not None:
         if a.store not in SECRET_STORES:
             raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.store!r}")
@@ -3581,6 +3587,8 @@ def cmd_secrets(p, a):
     out = {"secrets": secrets}
     if invalid:
         out["invalid"] = invalid
+    if a.propose is not None:
+        out["options"] = ([a.propose] + [o for o in SECRET_OPTIONS if o != a.propose])[:4]
     return out
 
 
@@ -4091,6 +4099,7 @@ def build_parser():
     s.set_defaults(fn=cmd_deploy)
     s = sub.add_parser("secrets", help="where the project's secrets live; with --store, record it")
     s.add_argument("--store", help=", ".join(SECRET_STORES))
+    s.add_argument("--propose", help="the store setup proposes: prints the dialog's four options, the proposal first")
     s.set_defaults(fn=cmd_secrets)
     s = sub.add_parser("objects", help="the domain model's file, switch and drafting inputs; --enable turns it on")
     s.add_argument("--enable", action="store_true",

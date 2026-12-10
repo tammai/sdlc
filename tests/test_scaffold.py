@@ -1034,6 +1034,17 @@ class ScaffoldTest(ProjectTestCase):
         self.write(".sdlc/config.json", json.dumps(config))
         self.assertEqual(self.sc("secrets"), {"secrets": {"store": None}, "invalid": ["store"]})
 
+    def test_secrets_propose_gives_the_dialog_four_options_bitwarden_always_among_them(self):
+        """The secrets dialog's options come from the script: Sonnet built three and left bitwarden out (3.28.1 C10)."""
+        self.init()
+        opts = lambda store: self.sc("secrets", "--propose", store)["options"]
+        self.assertEqual(opts("none"), ["none", "env-file", "bitwarden", "platform"])
+        self.assertEqual(opts("env-file"), ["env-file", "bitwarden", "platform", "none"])
+        self.assertEqual(opts("bitwarden"), ["bitwarden", "env-file", "platform", "none"])
+        self.assertEqual(opts("doppler"), ["doppler", "env-file", "bitwarden", "platform"])
+        self.assertIn("bitwarden", self.sc("secrets", "--propose", "keepass", expect=2)["refused"])
+        self.assertNotIn("secrets", self.read_json(".sdlc/config.json"))  # proposing records nothing
+
     def test_deploy_never_marks_production_routine(self):
         # a committed config is untrusted: it must never let /sdlc:deploy skip production's go-ahead (review r1 S-001)
         self.init()
