@@ -1,0 +1,62 @@
+{
+ "#01": {
+  "arm": "vanilla",
+  "run": "van-sum-r4"
+ },
+ "#02": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r4"
+ },
+ "#03": {
+  "arm": "vanilla",
+  "run": "van-sum-r5"
+ },
+ "#04": {
+  "arm": "team",
+  "run": "team-sum-r3"
+ },
+ "#05": {
+  "arm": "team",
+  "run": "team-sum-r5"
+ },
+ "#06": {
+  "arm": "vanilla",
+  "run": "van-sum-r1"
+ },
+ "#07": {
+  "arm": "vanilla",
+  "run": "van-sum-r2"
+ },
+ "#08": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r2"
+ },
+ "#09": {
+  "arm": "team",
+  "run": "team-sum-r1"
+ },
+ "#10": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r5"
+ },
+ "#11": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1"
+ },
+ "#12": {
+  "arm": "vanilla",
+  "run": "van-sum-r3"
+ },
+ "#13": {
+  "arm": "team",
+  "run": "team-sum-r4"
+ },
+ "#14": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r3"
+ },
+ "#15": {
+  "arm": "team",
+  "run": "team-sum-r2"
+ }
+}
