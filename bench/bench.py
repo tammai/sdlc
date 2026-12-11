@@ -2,6 +2,7 @@
 
     python3 bench/bench.py plan --previous sdlc--v3.29.1 --candidate HEAD [--tier release|full] [--json]
     python3 bench/bench.py run  --previous sdlc--v3.29.1 --candidate HEAD --out <dir> --yes [--max-cost 20]
+    python3 bench/bench.py check-features [--features sum,hmac]
 
 A real run spends money: `run` prints the estimate and starts nothing without --yes. See bench/README.md.
 """
@@ -76,6 +77,14 @@ def cmd_run(args):
     return 0
 
 
+def cmd_check_features(args):
+    """Exit 1 when a feature fails a check: no request, a reference failing its hidden tests, too few mutants,
+    or a mutant passing every hidden test (named)."""
+    from bench import check_features
+    only = [n.strip() for n in args.features.split(",") if n.strip()] if args.features else None
+    return 0 if check_features.check(args.features_dir, only, args.jobs, log=say) else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="bench.py", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -93,6 +102,12 @@ def main(argv=None):
     p.add_argument("--claude", default="claude", help="the claude executable")
     p.add_argument("--model", default="sonnet")
     p.set_defaults(fn=cmd_run)
+    # check-features (B5)
+    p = sub.add_parser("check-features", help="check each feature's reference and mutants against its hidden tests")
+    p.add_argument("--features-dir", help="where the features are (default bench/features)")
+    p.add_argument("--features", help="comma-separated feature names (default: all)")
+    p.add_argument("--jobs", type=int, default=4, help="features checked at once")
+    p.set_defaults(fn=cmd_check_features)
     args = ap.parse_args(argv)
     try:
         return args.fn(args)

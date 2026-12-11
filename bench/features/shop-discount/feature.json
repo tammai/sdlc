@@ -1,0 +1,21 @@
+{
+  "request": "We want to offer discount codes at checkout. Let priceOrder take an optional discount: either a percentage off, like { percent: 10 }, or a fixed amount off in cents, like { amountCents: 500 }. The discount comes off the subtotal before tax is worked out, a percentage discount rounds to the nearest cent, and a discount can never take the order below zero. Return the amount taken off as `discount` (in cents) next to subtotal, tax and total, and show it on the receipt as a Discount line between Subtotal and Tax when there is one.",
+  "repo": "../_repos/shop",
+  "estimate_usd": {"vanilla": 0.15, "sdlc": 1.5},
+  "install": ["pnpm", "install", "--frozen-lockfile"],
+  "impl": ["src/**/*.ts"],
+  "tests": ["src/**/*.test.ts"],
+  "test_command": ["pnpm", "exec", "vitest", "run"],
+  "reference": "reference",
+  "mutants": "mutants",
+  "hidden": {
+    "files": {"src/shop-discount.hidden.test.ts": "hidden/shop-discount.hidden.test.ts"},
+    "command": ["pnpm", "exec", "vitest", "run", "src/shop-discount.hidden.test.ts", "--reporter=json", "--outputFile={report}"],
+    "report": "vitest"
+  },
+  "existing_tests": {
+    "globs": ["src/cart.test.ts", "src/catalog.test.ts", "src/lineItem.test.ts", "src/money.test.ts", "src/pricing.test.ts", "src/receipt.test.ts", "src/tax.test.ts"],
+    "command": ["pnpm", "exec", "vitest", "run", "src/cart.test.ts", "src/catalog.test.ts", "src/lineItem.test.ts", "src/money.test.ts", "src/pricing.test.ts", "src/receipt.test.ts", "src/tax.test.ts"]
+  },
+  "request_paths": ["src/**/*.ts", "README.md"]
+}
