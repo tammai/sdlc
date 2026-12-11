@@ -2,6 +2,18 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## 3.29.1 — 2026-12-11
+
+No migration: an unedited `sdlc-contract.yml` is replaced on `/sdlc:upgrade`; an edited one is left alone.
+
+Checked on 2026-12-11 on macOS:
+- **Tests:** the full suite (1145 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test not run,** at the maintainer's word: the release changes only the generated contract workflow, which the smoke repos don't render, and doctor's reading of the security log. Instead, doctor was run against the three local repos whose warning this fixes (rustkey, guildboard, security-awareness-program: ⚠️ before, ✅ after), and the `dist` workflow was run on `sdlc--v3.29.0` (passed; `dist` holds 318 files).
+
+- **`sdlc contract` can be a required check again.** The generated `sdlc-contract.yml` runs on every pull request, with no `paths:` filter, and passes at its first step when the contract, its check script and the workflow are unchanged, before oasdiff is fetched. Since 3.22.0 it ran only when the contract changed unless `ci.skip_paths` was `[]`, so a required check waited forever on any other PR. The base branch now reaches the shell through `env`, not as `${{ github.base_ref }}` pasted into `run:` (a branch name could inject commands), and a newer push cancels the run before it. A test checks that no generated workflow pastes an expression into `run:`. An unedited `sdlc-contract.yml` is replaced on upgrade; an edited one is left alone.
+- **A `dist` branch with only the files the plugins need to run.** Each `sdlc--v*` tag rebuilds it from that tag with `.github/dist-allowlist.txt`: sdlc, sdlc-extras and sdlc-stepper as `marketplace.json` lists them, without the records, docs, tests and other agents' manifests (about 320 of 870 files). A pull request fails when a kept file names one the allowlist leaves out.
+- **`/sdlc:doctor` no longer reads an older sdlc's security log lines as security-guidance's.** A repo whose sdlc is pinned at project scope before 3.29.0 still runs sdlc's vendored security hook, which writes the same `security/log.txt` and logs `no API credentials` after each commit; doctor in every repo on 3.29.0 then warned that security-guidance's model reviews were skipped. It now counts a line only when the hook that logged it is security-guidance's.
+
 ## 3.29.0 — 2026-12-11
 
 Migration: `3.29.0-security-guidance-companion` (the upgrade turns the companion on). The new settings need none: they default to today's behaviour, and the phase files ship with the plugin.

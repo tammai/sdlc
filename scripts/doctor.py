@@ -138,9 +138,16 @@ def check_security_guidance(r, g, root):
     except OSError:
         tail = []
     # The turn-end review is off (ENABLE_STOP_REVIEW=0), and a Stop skip in the log is another session's or an
-    # older vendored copy's (3.29.0 smoke C5): only the commit and push reviews' word counts
-    last = next((line for line in reversed(tail) if "Stop hook" not in line
-                 and ("no API credentials" in line or "Review usage:" in line)), "")
+    # older vendored copy's (3.29.0 smoke C5): only the commit and push reviews' word counts. A repo whose plugin is
+    # pinned before 3.29.0 still runs sdlc's vendored copy, which writes the same log: its lines follow a
+    # `Hook called with args` naming sdlc's hooks folder, not security-guidance's, and are not this plugin's word.
+    last, source = "", ""
+    for line in tail:
+        if "Hook called with args:" in line:
+            source = line
+        elif ("Stop hook" not in line and ("no API credentials" in line or "Review usage:" in line)
+              and (not source or "security-guidance" in source)):
+            last = line
     if "no API credentials" in last:
         r.add(g, "security-guidance", "warn", "on, but its model reviews are skipped: no credentials reach it "
               "(its log says `no API credentials`); pattern warnings still run",
