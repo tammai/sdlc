@@ -499,6 +499,16 @@ class DoctorTest(ProjectTestCase):
         stop = "x Stop hook: no API credentials\n"
         self.assertEqual(self.security_guidance(log=ran + stop, user=True)["status"], "ok")
 
+    def test_security_guidance_skips_a_vendored_copys_lines(self):
+        # 2026-12-11: rustkey's plugin was pinned to 3.26.1, whose vendored hook logged `no API credentials` after
+        # every commit; doctor in the three repos on 3.29.0 read it as security-guidance's word
+        plugin = "x Hook called with args: ['/c/plugins/cache/claude-plugins-official/security-guidance/2.0.24/hooks/security_reminder_hook.py']\n"
+        vendored = "x Hook called with args: ['/c/plugins/cache/sdlc/sdlc/3.26.1/hooks/security_reminder_hook.py']\n"
+        skip, ran = "x Commit review: no API credentials\n", "x Review usage: review=commit model=claude-opus-5-5\n"
+        self.assertEqual(self.security_guidance(log=plugin + ran + vendored + skip, user=True)["status"], "ok")
+        self.assertEqual(self.security_guidance(log=vendored + skip, user=True)["status"], "ok")
+        self.assertEqual(self.security_guidance(log=vendored + skip + plugin + skip, user=True)["status"], "warn")
+
     def test_agents_md_out_of_date_warns(self):
         self.setup_repo()
         for args in (["add-host", "codex"], ["agents"]):
