@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
 import gitq  # noqa: E402  (hooks/: the one way to run git)
 
-DUPLICATES = {"security-guidance", "code-review"}  # bundled in sdlc (code-simplifier moved to sdlc-extras)
+DUPLICATES = {"code-review"}  # bundled in sdlc (code-simplifier moved to sdlc-extras; security-guidance is a companion, ADR 0041)
 LSP_LANGUAGES = {
     "typescript-lsp": {"typescript", "javascript"}, "pyright-lsp": {"python"}, "rust-analyzer-lsp": {"rust"},
     "gopls-lsp": {"go"}, "clangd-lsp": {"c", "cpp"}, "jdtls-lsp": {"java"}, "kotlin-lsp": {"kotlin"},

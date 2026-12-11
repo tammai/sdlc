@@ -1,6 +1,6 @@
-"""Which shell commands are a git commit or push (or Graphite's equivalents): the patterns the commit and push
-security reviews use to decide that a Bash call gets a review, and pretooluse uses to keep those commands off the
-Monitor tool. A leaf module, no environment or other imports, so importing it can't fail and costs nothing."""
+"""Which shell commands are a git commit or push (or Graphite's equivalents): the patterns the security-guidance
+plugin's commit and push reviews use to decide that a Bash call gets a review (ADR 0041: that plugin, not sdlc, runs
+them), which pretooluse uses to keep those commands off the Monitor tool. A leaf module, no environment or other imports, so importing it can't fail and costs nothing."""
 import re
 
 _GIT_OPT_VALUE = r'''(?:[^\s"']|"[^"]*"|'[^']*')+'''

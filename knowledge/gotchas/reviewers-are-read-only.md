@@ -18,7 +18,7 @@ own test command, nothing else. `review-brief.md` and the agent prompts are read
 
 ## Fix
 The orchestrator, which may run commands in Review, works the fact out once and puts it in each review's prompt
-(`flow.md` Review step 2: "the objects file is `<path>` … or `none`"). The reviewer reads what the prompt names, and
+(`flow-review.md` step 2: "the objects file is `<path>` … or `none`"). The reviewer reads what the prompt names, and
 never re-derives it from repo config, which would also skip the path rules the script applies.
 
 ## How to detect early

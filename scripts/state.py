@@ -71,6 +71,29 @@ class Parser(argparse.ArgumentParser):
 
 # --- state.md ------------------------------------------------------------------------------------------------
 
+# Each M and L phase's steps, read when the phase starts (ADR 0040): flow.md itself holds Turns and Rules
+PHASE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills", "orchestrator",
+                         "references")
+PHASE_FILES = {1: "flow-define.md", 2: "flow-build.md", 3: "flow-review.md", 4: "flow-ship.md"}
+
+
+def phase_steps(stage, came_from):
+    """{file: text} of the phase files the move into `stage` needs, printed so the agent has them whole, not a Read it
+    could cut short or put off: Review's end writes Learn (Ship's step 1), so the move into Review prints Ship's file
+    too, and the move from Review into Ship prints nothing new."""
+    names = [PHASE_FILES[stage]] + (["flow-ship.md"] if stage == 3 else [])
+    if stage == 4 and came_from == 3:
+        names = []
+    out = {}
+    for name in names:
+        try:
+            with open(os.path.join(PHASE_DIR, name), encoding="utf-8") as f:
+                out[name] = f.read()
+        except OSError:
+            pass  # the path in `read` still names it
+    return out
+
+
 def field(text, name):
     m = re.search(rf"^{re.escape(name)}:[ \t]*(\S+)", text, re.M)
     return m.group(1) if m else None
@@ -304,6 +327,29 @@ def git_head(root):
     return git_line(root, "rev-parse", "--short", "HEAD") or "-"
 
 
+def review_owed(root, text):
+    """The reviews a move from Build straight to Ship would skip on an M or L feature: the rows of the Review table
+    (flow-build.md's Gate) the state file alone settles, minus the effective skips. [] in advisory mode, on S, or
+    when nothing fires. The rows that need the diff (size, paths) stay the agent's to read."""
+    import sdlc_scopes  # noqa: PLC0415
+    if (field(text, "Track") or "").upper() not in ("M", "L"):
+        return []
+    gate = sdlc_scopes.gate_root(root) or root
+    mode, skips = sdlc_scopes.effective(gate)
+    if mode == "advisory":
+        return []
+    high = (field(text, "Risk") or "").lower() == "high"
+    surface = [i for i in section_items(text, "Public Surface") if i.strip("`").lower() != "none"]
+    code = [why for why, hit in (("Track: L", (field(text, "Track") or "").upper() == "L"), ("Risk: high", high),
+                                 ("a Public Surface", bool(surface))) if hit]
+    owed = []
+    if code and "code-review" not in skips:
+        owed.append(f"Code ({', '.join(code)})")
+    if high and "security-review" not in skips:
+        owed.append("Security (Risk: high)")
+    return owed
+
+
 def approval_policy(root):
     """The approval policy the gates honour here (ADR 0031); none in advisory mode, where no flow runs."""
     import sdlc_scopes  # noqa: PLC0415
@@ -375,6 +421,11 @@ def apply(a, text, backlog_raw):
         if a.stage == stage:  # a repeated advance would tick the stage before its gate ran
             raise Refused(f"already at Stage {stage}")
         spent = None
+        if stage == 2 and a.stage == 4:  # a review that fires is never skipped by leaving Build for Ship
+            owed = review_owed(a.root, text)
+            if owed:
+                raise Refused(f"a review fires: {'; '.join(owed)}. Go to Review: advance {a.feature} 3 "
+                              "(flow-build.md's Gate; the review table is there)")
         if stage == 1 and a.stage > 1:  # ADR 0031: no way out of Define skips the plan approval config asks for
             by = plan_approval_by(a.root, a.feature, text)
             if by:
@@ -964,6 +1015,10 @@ def run(a):
     except OSError as e:
         raise Refused(f"state written, but an answered question's file wasn't filed away ({type(e).__name__}: {e});"
                       " the next `questions` run files it")
+    if a.cmd == "advance" and event and (field(new, "Track") or "").upper() in ("M", "L"):
+        # flow.md holds Turns and Rules; each phase's steps are in its own file, printed whole as the phase starts
+        event = dict(event, read=os.path.join(PHASE_DIR, PHASE_FILES[a.stage]),
+                     steps=phase_steps(a.stage, event.get("from")))
     return event
 
 
