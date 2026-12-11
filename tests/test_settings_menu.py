@@ -9,7 +9,7 @@ import unittest
 
 from helpers import PLUGIN_ROOT, ProjectTestCase, rmtree, scaffold
 
-NAMES = ["mode", "skip", "approval", "guards", "review_rounds", "team", "done", "design", "storybook", "deploy",
+NAMES = ["mode", "skip", "approval", "guards", "review_rounds", "team", "models", "review_budget", "done", "design", "storybook", "deploy",
          "secrets", "objects"]
 
 

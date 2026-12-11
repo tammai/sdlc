@@ -293,17 +293,25 @@ def config_notice(root, saved, replied):
         entry["approval"] = sdlc_scopes.approval_committed(gate)
     if "guards" not in entry:  # likewise the committed guards
         entry["guards"] = sdlc_scopes.guards_committed(gate)
+    if "review_budget" not in entry:  # a record from before 3.29: the committed budget is the accepted one
+        entry["review_budget"] = sdlc_scopes.budget_committed(gate)
+    if "models_top" not in entry:  # likewise the committed top tier
+        entry["models_top"] = sdlc_scopes.top_committed(gate)
     known = [g for g in entry["guards"] if g in sdlc_scopes.GUARDS]  # compared here; the rest kept for the version
     foreign = [g for g in entry["guards"] if g not in sdlc_scopes.GUARDS]  # that knows them (a mixed-version repo)
     want_guards = sdlc_scopes.guards_configured(gate)
     want_mode, want_skip = sdlc_scopes.configured(gate)
     want_approval = sdlc_scopes.approval_configured(gate)
+    want_budget = sdlc_scopes.budget_configured(gate)
+    want_top = sdlc_scopes.models_configured(gate)["top"]
     order = sdlc_scopes.APPROVALS
     if replied:
         shown = entry.pop("shown", None)
         if sdlc_scopes.valid_record(shown):
             entry.update(mode=shown["mode"], skip=list(shown["skip"]), approval=shown.get("approval", entry["approval"]),
-                         guards=list(shown.get("guards", known)) + foreign)
+                         guards=list(shown.get("guards", known)) + foreign,
+                         review_budget=shown.get("review_budget", entry["review_budget"]),
+                         models_top=shown.get("models_top", entry["models_top"]))
             ACCEPTED.append(shown)  # said to the agent now: the session status line was built at its start
         entry["notices"] = []
         notice = None
@@ -319,16 +327,24 @@ def config_notice(root, saved, replied):
         dropped = sorted(set(known) - set(want_guards))
         if dropped:
             relaxed.append(f"guards: turns off {', '.join(sdlc_scopes.guard_name(g) for g in dropped)}")
+        if want_budget > entry["review_budget"]:  # longer than the one in force, even below the default
+            relaxed.append(f"review_budget: {entry['review_budget']} s → {want_budget} s (commands in Review run longer)")
+        if want_top == "session" and entry["models_top"] != "session":
+            relaxed.append(f"models: top tier {entry['models_top']} → session (reviews run on the session's model, "
+                           "which may be below it)")
         if not relaxed:
-            if (want_mode, want_skip, want_approval, want_guards) != (entry["mode"], sorted(entry["skip"]),
-                                                                      entry["approval"], sorted(known)):
-                entry.update(mode=want_mode, skip=want_skip, approval=want_approval, guards=want_guards + foreign)
+            if (want_mode, want_skip, want_approval, want_guards, want_budget, want_top) != (
+                    entry["mode"], sorted(entry["skip"]), entry["approval"], sorted(known), entry["review_budget"],
+                    entry["models_top"]):
+                entry.update(mode=want_mode, skip=want_skip, approval=want_approval, guards=want_guards + foreign,
+                             review_budget=want_budget, models_top=want_top)
             entry.pop("shown", None)
             entry["notices"] = []
             notice = None
         else:
             notice = "; ".join(relaxed) + " (.sdlc/config.json)"
-            entry["shown"] = {"mode": want_mode, "skip": want_skip, "approval": want_approval, "guards": want_guards}
+            entry["shown"] = {"mode": want_mode, "skip": want_skip, "approval": want_approval, "guards": want_guards,
+                              "review_budget": want_budget, "models_top": want_top}
             fresh = notice not in entry.get("notices", [])
             entry["notices"] = [notice]
             notice = notice if fresh else None
@@ -436,7 +452,8 @@ def main():
         print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext":
                           f"sdlc: the user accepted the repo's mode, skips, approval policy and guards; they are now {said}; plan "
                           f"approval {sdlc_scopes.approval(sdlc_scopes.gate_root(root) or root)}; guards "
-                          f"{', '.join(sdlc_scopes.guard_name(g) for g in sdlc_scopes.guards(sdlc_scopes.gate_root(root) or root)) or 'none'}."}}))
+                          f"{', '.join(sdlc_scopes.guard_name(g) for g in sdlc_scopes.guards(sdlc_scopes.gate_root(root) or root)) or 'none'}; "
+                          f"Review's command budget {sdlc_scopes.review_budget(sdlc_scopes.gate_root(root) or root)} s."}}))
 
 
 if __name__ == "__main__":

@@ -73,7 +73,7 @@ class DeployTargetsTest(unittest.TestCase):
 
     def test_templates_carry_deploy_and_rollback(self):
         self.assertIn("deploy and rollback", section(read("templates/change-template.md"), "Failure modes"))
-        self.assertIn("deploy and rollback", read("skills/orchestrator/references/flow.md"))
+        self.assertIn("deploy and rollback", read("skills/orchestrator/references/flow-define.md"))
         rule = read("templates/project/rules/migrations.md")
         self.assertIn("migrates before it moves traffic", rule)
         self.assertIn("new schema under the old code", rule)

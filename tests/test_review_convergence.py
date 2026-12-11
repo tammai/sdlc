@@ -70,11 +70,11 @@ class ReviewConvergenceTest(ProjectTestCase):
 
     # AC-002
     def test_round_two_is_sdlc_code_reviewer_in_the_flow(self):
-        for name in ("flow.md", "s-track.md", "review-brief.md"):
+        for name in ("flow-review.md", "s-track.md", "review-brief.md"):
             body = text(name)
             self.assertIn("from round 2 the code review is always `sdlc:code-reviewer`", body.lower(), name)
             self.assertIn("round 1's report", body, name)
-        self.assertNotIn("(the built-in `code-review`: `high --max-findings all`) on the fixes", text("flow.md"))
+        self.assertNotIn("(the built-in `code-review`: `high --max-findings all`) on the fixes", text("flow-review.md"))
 
     # AC-003
     def test_the_cap_offers_cut_scope(self):
@@ -83,7 +83,7 @@ class ReviewConvergenceTest(ProjectTestCase):
         verdict, reason = self.edit(reason=True)
         self.assertEqual(verdict, "deny")
         self.assertIn("cut scope", reason.lower())
-        for name in ("flow.md", "s-track.md"):
+        for name in ("flow-review.md", "s-track.md"):
             body = text(name)
             self.assertIn("`Cut scope`", body, name)
             self.assertIn("previous round's fixes", body, name)
@@ -96,7 +96,7 @@ class ReviewConvergenceTest(ProjectTestCase):
 
     # AC-005
     def test_define_checks_guard_design(self):
-        define = between(text("flow.md"), "## Define (Stage 1)", "## Build (Stage 2)")
+        define = text("flow-define.md")  # Define's steps, a file of their own since ADR 0040
         self.assertIn("state or structural check", define)
         self.assertIn("state or structural check", text("s-track.md"))
 

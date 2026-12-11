@@ -2,7 +2,7 @@
 
 Security runs in two places. While code is written, Anthropic's `security-guidance` plugin, which setup turns on beside sdlc, warns on dangerous patterns and reviews every commit and push with a model ([ADR 0041](../adr/0041-security-guidance-from-upstream.md)); its turn-end review is off. In Review, a model security review of the feature runs when the change is **security-touched**: `Risk: high`, or the diff since `Base:` touches `areas.sensitive` or `areas.migrations`, recommended then and chosen by the user on M and L ([ADR 0020](../adr/0020-sdlc-2-slim-process-core.md)). sdlc's own hookify rules block secret values throughout.
 
-**Entry points:** the security-guidance companion; hookify; Review (Stage 3) of the orchestrator · **Source:** `templates/project/config.defaults.json` (the companion and the default `areas`), `scripts/scaffold.py` (`enable-plugin`, `companion_env`), `scripts/doctor.py` (`check_security_guidance`), `hooks/pretooluse.py` and `hooks/git_commands.py` (Monitor), `skills/orchestrator/references/flow.md` (Review), `review-brief.md`, `templates/project/rules/sensitive.md`, `templates/project/hookify/sdlc-secret-values.md`
+**Entry points:** the security-guidance companion; hookify; Review (Stage 3) of the orchestrator · **Source:** `templates/project/config.defaults.json` (the companion and the default `areas`), `scripts/scaffold.py` (`enable-plugin`, `companion_env`), `scripts/doctor.py` (`check_security_guidance`), `hooks/pretooluse.py` and `hooks/git_commands.py` (Monitor), `skills/orchestrator/references/flow-review.md`, `review-brief.md`, `templates/project/rules/sensitive.md`, `templates/project/hookify/sdlc-secret-values.md`
 
 ## User scenarios
 

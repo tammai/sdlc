@@ -108,7 +108,7 @@ The freshness hook acts only while an active feature (`Process: 3`) is at `Curre
 
 <details><summary>Rebuilding a lost state file</summary>
 
-1. Write a new one from the template in `skills/orchestrator/references/flow.md` (S: `s-track.md`).
+1. Write a new one from the template in `skills/orchestrator/references/flow-define.md` (S: `s-track.md`).
 2. Rewrite its plan sections (how the build runs, handoff, tasks, Public Surface, deviations) from the change file and the diff. Otherwise `verify.py`'s drift check fails.
 3. Tick the phases the change file shows as done (`## Acceptance tests` filled → Define; `## Review` written → Review) and set `Current:` to the next stage.
 4. Run `state.py sync <feature>`, then `state.py deviation <feature> "state file reconstructed"`.
@@ -191,10 +191,10 @@ The router checks dispatches only while a feature (`Process: 3`) is `Status: act
 
 | Denied because | Fix |
 |---|---|
-| No model named | Name `sonnet` or `opus`. Exempt: forks, and impeccable's own `impeccable-*` agents |
-| Fable | Only on request: `state.py set <feature> "Top model" fable` on **every** active feature (raises a notice, [R19](#r19-a-trust-anchor-notice-stops-the-turn)) |
+| No model named | Name the tier's model (`sonnet` or `opus` by default). Exempt: forks, impeccable's own `impeccable-*` agents, read-only agents (Explore, Plan, code-explorer), and any agent whose tier is `session` in config `models` |
+| Fable | Only on request: `/sdlc:setup models top=fable` for the repo, or `state.py set <feature> "Top model" fable` on **every** active feature (raises a notice, [R19](#r19-a-trust-anchor-notice-stops-the-turn)) |
 | Haiku | Denied everywhere. Use `sonnet` with `effort: high` |
-| Reviewer below Opus | Every review agent (code-reviewer, feature-reviewer, ui-reviewer, qa-tester, pr-test-analyzer, silent-failure-hunter) needs `opus` (or `fable`), at every size; so does team mode's `analyst` |
+| Below the tier | Every review agent (code-reviewer, feature-reviewer, ui-reviewer, qa-tester, pr-test-analyzer, silent-failure-hunter), and team mode's `analyst`, needs the top tier's model (`opus` by default, `fable` when config `models` sets it), at every size; other dispatches need the standard tier's (`sonnet` by default) or above |
 
 Forks are never checked; they run on the session model. To keep Fable out of forks, don't run the session on Fable.
 

@@ -1872,7 +1872,7 @@ class PluginReviewGuards(WorkbenchGuardsCase):
         s_track = read_doc("skills", "orchestrator", "references", "s-track.md")
         for needed in ("workbench", "$S repo <name>", "$S pr <name>", "git switch -c <name>"):
             self.assertIn(needed, s_track, needed)
-        self.assertIn("git switch -c <f>", read_doc("skills", "orchestrator", "references", "flow.md"))
+        self.assertIn("git switch -c <f>", read_doc("skills", "orchestrator", "references", "flow-build.md"))
 
 
 if __name__ == "__main__":

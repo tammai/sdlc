@@ -59,7 +59,7 @@ class StateTest(ProjectTestCase):
 
 class DocsTest(ProjectTestCase):
     def test_stages_are_numbered_one_to_four(self):
-        flow = read("skills/orchestrator/references/flow.md")
+        flow = read("skills/orchestrator/references/flow-define.md")  # the state template is in Define's file
         for line in ("- [ ] 2 Build", "- [ ] 3 Review", "- [ ] 4 Ship"):
             self.assertIn(line, flow)
         for old in ("- [ ] 4 Build", "- [ ] 5 Review", "- [ ] 8 Ship"):

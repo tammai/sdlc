@@ -7,7 +7,7 @@ Most gates are instructions plus your approval. These are enforced by code:
 | Checked by machine | By |
 |---|---|
 | Each acceptance test recorded failing before its code; plan drift | `verify.py` |
-| Test freshness in Review; Review's 120 s command limit | Hooks |
+| Test freshness in Review; Review's command limit (120 s, or config `review_budget`) | Hooks |
 | Undeclared public surface | `diff_stats.py --plan` |
 | Subagent model rules | Model router |
 | Leaving Review only on a passing full run with no unwaived `VERDICT: FAIL` | Trust anchor |

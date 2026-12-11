@@ -72,7 +72,7 @@ class WorkbenchWriteBeforeFeature(WorkbenchFeatureCase):
 
     def test_the_flow_branches_the_app_repo_before_writing_its_tests(self):
         """K4: the S track and the M/L flow branch an app repo before a test is written into it."""
-        for ref in ("s-track.md", "flow.md"):
+        for ref in ("s-track.md", "flow-build.md"):
             with open(os.path.join(PLUGIN_ROOT, "skills", "orchestrator", "references", ref), encoding="utf-8") as f:
                 text = f.read()
             self.assertIn("before writing any test or code in an app repo", text, ref)
