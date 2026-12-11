@@ -85,6 +85,7 @@ sdlc/
 │                            agents/ conversation-analyzer, type-design-analyzer, comment-analyzer, code-simplifier;
 │                            hooks/stop-hook.sh (the Ralph Stop hook) and scripts/setup-ralph-loop.sh
 ├── tests/                   stdlib unittest suite (helpers.py + one file per hook or script)
+├── bench/                   the cost and quality benchmark (BENCH-07): bench.py, its features/ and seeded repos; a maintainer tool, never shipped (bench/README.md)
 ├── .github/workflows/ci.yml the suite on Linux, plus `claude plugin validate`, on push and PR
 ├── .github/workflows/wiki.yml, .github/scripts/wiki_sync.py   publish docs/wiki/ to the GitHub wiki on push to main; `wiki_sync.py check` finds broken links
 ├── .github/workflows/dist.yml, .github/scripts/dist_build.py, .github/dist-allowlist.txt   the `dist` branch: on each `sdlc--v*` tag, the files the three plugins need to run (about 320 of 870), committed on top of it; on PRs and main, `dist_build.py check` fails when a kept file names a dropped one

@@ -182,6 +182,17 @@ class Runner:
             git(repo, "config", k, v)
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "seeded repo")
+        install = feature.get("install")
+        if install:  # every run starts installed; the seeded repo's .gitignore keeps the output out of git
+            self.log(f"install {key}: {' '.join(install)}")
+            try:
+                p = subprocess.run([shutil.which(install[0]) or install[0], *install[1:]], cwd=repo,
+                                   capture_output=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+            except OSError as e:
+                raise RunError(f"install {' '.join(install)} in {repo}: {e}") from None
+            if p.returncode != 0:
+                raise RunError(f"install {' '.join(install)} in {repo} exited {p.returncode}: "
+                               f"{(p.stdout + p.stderr).strip()[-400:]}")
         if kind == "sdlc":
             plugin = export_plugin(self.plugin_repo, ref, self.out)
             self.log(f"setup {key}: /sdlc:setup with {ref}")

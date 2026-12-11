@@ -50,6 +50,20 @@ When the maintainer says "release", the agent runs every step below through to t
    Users get the new version by updating the marketplace and the plugin from `/plugin`, then run `/sdlc:upgrade` in each repo.
 11. The tag starts the `dist` workflow, which rebuilds the `dist` branch from the tag's tree with `.github/dist-allowlist.txt` and commits it as `dist: sdlc <version> from sdlc--v<version>`. Check that the run passed and the branch has that commit. A file the plugins newly read at run time goes in the allowlist in the same PR that adds it: the check fails while a kept file names one the allowlist leaves out. To rebuild by hand: Actions → dist → Run workflow, with the tag.
 
+### Benchmark a release
+
+`bench/` compares the previous release, the candidate and plain Claude Code on four fixed features ([bench/README.md](../bench/README.md)). It spends real money through `claude -p`, so it is never part of the suite. Needs `claude` logged in, node and pnpm (the first install on a machine needs the network).
+
+1. **Before each release, the release tier:** 3 runs per feature and arm, objective metrics only, about $15.
+   ```bash
+   python3 bench/bench.py check-features                      # the features are sound before money is spent
+   python3 bench/bench.py plan --previous sdlc--v<last> --candidate HEAD               # schedule and estimate
+   python3 bench/bench.py run  --previous sdlc--v<last> --candidate HEAD --out ~/sdlc-bench/<version> --yes --max-cost 25
+   ```
+2. **For cost or quality work** (a BENCH item, a change aimed at tokens or review rounds), the full tier: `--tier full`, 5 runs per cell and judging, about $60; give `--max-cost` about 1.5 times the estimate.
+3. `--max-cost` starts no new run once that many USD are spent (runs already going finish); run the same command again, with a higher cap if needed, and it resumes from `runs.jsonl`.
+4. Results go to the `--out` folder (default `<tmp>/sdlc-bench/<previous>-vs-<candidate>`): `plan.json`, `runs.jsonl` (one line per run), `setups.jsonl` (each version's `/sdlc:setup`, apart from the runs' cost) and the run folders. Keep it outside the repo; name the folder in the changelog's notes with the headline numbers.
+
 ### Smoke test before a release
 
 The test suite runs hooks and scripts as subprocesses; this checks the installed plugin in real sessions, which the suite can't. Run only the parts the release touches, at the same time, so it takes about 15–25 minutes (the groups run side by side, so the longest group sets the time); one agent running all of A–H in sequence took 78 minutes for 3.7.0.

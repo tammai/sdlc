@@ -74,3 +74,26 @@ Writes `report.md` and `results.json` (every number the report shows) into the r
 | `metrics.py`, `mutation.py`, `globs.py` | `score`: mutation score, hidden and existing tests, lines changed; the feature globs |
 | `judge.py` | normalised pairwise packets, the judge calls, κ and the sign test |
 | `stats.py`, `report.py`, `thresholds.json` | `report`: the verdicts, `report.md` and `results.json` |
+| `check_features.py`, `features/` | the four features, their seeded repos, and `check-features` |
+
+## The features and check-features
+
+| Feature | Repo | Request |
+|---|---|---|
+| `sum` | `_repos/lib` (the audit's tiny library: `add`) | S-sized: `sum(values)`, a `RangeError` on non-finite input |
+| `hmac` | `_repos/lib` | high risk: `verifySignature(payload, signature, secret)`, HMAC-SHA256 hex, constant-time compare, false on malformed input |
+| `shop-discount` | `_repos/shop` (cart, catalog, tax, receipt, all in integer cents, with tests) | multi-file: percentage and fixed discounts before tax, on the result and the receipt |
+| `shop-rounding` | `_repos/shop` | a bug fix from "Some customers say their order total is a cent off.": the seeded `parsePrice` floors `parseFloat(text) * 100` |
+
+Each `features/<name>/` holds `feature.json` (the contract below), `reference/` (the right implementation: every non-test file the `impl` globs match, in full), `mutants/<nn-name>/` (at least 15, each the reference with one plausible defect: only the files it changes, in full, and a one-line `WHY.md`) and `hidden/` (the acceptance tests, copied into the repo when judged). `_repos/` holds the seeded repos the features share; it has no `feature.json`, so it is not a feature. The `sum` and `hmac` hidden tests are the audit's, unchanged.
+
+- **feature.json:** `request`, `repo`, `estimate_usd`; `install` (argv, run in a fresh repo copy: `pnpm install --frozen-lockfile`); `impl` and `tests` (globs: `**` crosses folders, `*` doesn't); `test_command`; `reference`, `mutants`; `hidden` (`files` as destination → source, `command` with `{report}` for the reporter's JSON, `report`: `vitest` or `exit`); `existing_tests` (`globs`, `command`); `request_paths`.
+- **Impl swap:** in a scratch copy, delete every file matching `impl` and not `tests`, copy `reference/` over the repo root, then a mutant's files over that.
+- **Seeded repos** pin their versions in `package.json` and `pnpm-lock.yaml`, git-ignore `node_modules`, and leave esbuild's build script off in `pnpm-workspace.yaml` (pnpm 11+ fails an install that leaves a build script undecided). The first install on a machine needs the network to fill the pnpm store. `bench.py run` installs each base repo once, after its first commit and before `/sdlc:setup`, so every run starts installed.
+
+```sh
+python3 bench/bench.py check-features                       # all four; about a minute on a warm pnpm store
+python3 bench/bench.py check-features --features sum,hmac
+```
+
+For each feature, in a scratch copy of its repo: install; the seeded repo must fail the hidden tests; the reference must pass all of them and the repo's existing tests; then each mutant must fail at least one hidden test. It prints one line per feature, names every mutant that passes them all, and exits 1 when any check fails (2 for a malformed feature). A mutant that survives is either allowed by the request (drop it: killing it would reward tests stricter than the request) or shows a gap in the hidden tests (add the case, if the request states it). Run it after changing a feature, a seeded repo or its pinned versions. `tests/test_bench_features.py` runs it on the shipped features when node and pnpm are on `PATH`, and skips otherwise.

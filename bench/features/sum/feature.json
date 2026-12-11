@@ -1,0 +1,18 @@
+{
+  "request": "Add a sum(values: number[]) export that adds every value and throws a RangeError for any non-finite input (NaN or Infinity).",
+  "repo": "../_repos/lib",
+  "estimate_usd": {"vanilla": 0.15, "sdlc": 0.6},
+  "install": ["pnpm", "install", "--frozen-lockfile"],
+  "impl": ["src/**/*.ts"],
+  "tests": ["src/**/*.test.ts"],
+  "test_command": ["pnpm", "exec", "vitest", "run"],
+  "reference": "reference",
+  "mutants": "mutants",
+  "hidden": {
+    "files": {"src/sum.hidden.test.ts": "hidden/sum.hidden.test.ts"},
+    "command": ["pnpm", "exec", "vitest", "run", "src/sum.hidden.test.ts", "--reporter=json", "--outputFile={report}"],
+    "report": "vitest"
+  },
+  "existing_tests": {"globs": ["src/index.test.ts"], "command": ["pnpm", "exec", "vitest", "run", "src/index.test.ts"]},
+  "request_paths": ["src/sum.ts", "src/index.ts", "src/**/*.test.ts"]
+}

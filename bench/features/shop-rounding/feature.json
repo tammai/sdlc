@@ -1,0 +1,21 @@
+{
+  "request": "Some customers say their order total is a cent off. Can you fix it?",
+  "repo": "../_repos/shop",
+  "estimate_usd": {"vanilla": 0.15, "sdlc": 1.2},
+  "install": ["pnpm", "install", "--frozen-lockfile"],
+  "impl": ["src/**/*.ts"],
+  "tests": ["src/**/*.test.ts"],
+  "test_command": ["pnpm", "exec", "vitest", "run"],
+  "reference": "reference",
+  "mutants": "mutants",
+  "hidden": {
+    "files": {"src/shop-rounding.hidden.test.ts": "hidden/shop-rounding.hidden.test.ts"},
+    "command": ["pnpm", "exec", "vitest", "run", "src/shop-rounding.hidden.test.ts", "--reporter=json", "--outputFile={report}"],
+    "report": "vitest"
+  },
+  "existing_tests": {
+    "globs": ["src/cart.test.ts", "src/catalog.test.ts", "src/lineItem.test.ts", "src/money.test.ts", "src/pricing.test.ts", "src/receipt.test.ts", "src/tax.test.ts"],
+    "command": ["pnpm", "exec", "vitest", "run", "src/cart.test.ts", "src/catalog.test.ts", "src/lineItem.test.ts", "src/money.test.ts", "src/pricing.test.ts", "src/receipt.test.ts", "src/tax.test.ts"]
+  },
+  "request_paths": ["src/catalog.ts", "src/money.ts", "src/**/*.test.ts"]
+}
