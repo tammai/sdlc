@@ -119,7 +119,7 @@ def scaffold(root, *args, env=None, json=False):
 
 def write_config(root, accept=True, **values):
     """Merge `values` into the project's .sdlc/config.json; with `accept`, also record the user's acceptance of the
-    resulting mode, skips and approval policy in the trust anchor's record, as the anchor does on their reply (a
+    resulting mode, skips, approval policy and Review budget in the trust anchor's record, as the anchor does on their reply (a
     relaxation counts only once accepted, ADR 0030)."""
     sys.path.insert(0, HOOKS)
     import sdlc_scopes
@@ -142,10 +142,23 @@ def write_config(root, accept=True, **values):
         except (OSError, ValueError):
             record = {}
         record["_config"] = {"mode": mode, "skip": skip, "notices": [],
-                             "approval": sdlc_scopes.approval_configured(root)}
+                             "approval": sdlc_scopes.approval_configured(root),
+                             "review_budget": sdlc_scopes.budget_configured(root)}
         os.makedirs(os.path.dirname(anchor), exist_ok=True)
         with open(anchor, "w", encoding="utf-8") as f:
             json.dump(record, f)
+
+
+FLOW_FILES = ("flow.md", "flow-define.md", "flow-build.md", "flow-review.md", "flow-ship.md")
+
+
+def flow_text():
+    """The M and L flow as one text: flow.md (Turns, Rules) and each phase's own file, in phase order (ADR 0040)."""
+    parts = []
+    for name in FLOW_FILES:
+        with open(os.path.join(PLUGIN_ROOT, "skills", "orchestrator", "references", name), encoding="utf-8") as f:
+            parts.append(f.read())
+    return "\n".join(parts)
 
 
 def hook_cmd(name):

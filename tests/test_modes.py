@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, rmtree, run_hook, scaffold
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, flow_text, rmtree, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 HOOK = lambda name: ["python3", os.path.join(HOOKS, name)]  # noqa: E731
@@ -213,6 +213,24 @@ class ModesTest(ProjectTestCase):
         self.config(mode="full", skip=[], accept=False)  # more checks: no notice, honoured at once
         self.assertFalse(self.stop_blocked()[0])
         self.assertEqual(sdlc_scopes.effective(self.root), ("full", []))
+
+    def test_a_longer_review_budget_raises_a_trust_anchor_notice(self):
+        # ADR 0040: a longer Review budget relaxes the budget, so it counts only once the user replied
+        import sdlc_scopes
+        self.write(".sdlc/state/login.md", STATE.format(stage=2))
+        self.config(mode="full", accept=False)
+        self.assertFalse(self.stop_blocked()[0])
+        self.config(review_budget=300, accept=False)
+        self.assertEqual(sdlc_scopes.review_budget(self.root), 120)
+        hit, raw = self.stop_blocked()
+        self.assertTrue(hit, raw)
+        self.assertIn("review_budget", raw)
+        self.reply()
+        self.assertEqual(sdlc_scopes.review_budget(self.root), 300)
+        self.assertFalse(self.stop_blocked()[0])
+        self.config(review_budget=60, accept=False)  # shorter: no notice, honoured at once
+        self.assertFalse(self.stop_blocked()[0])
+        self.assertEqual(sdlc_scopes.review_budget(self.root), 60)
 
     def test_a_reply_accepts_only_what_the_notice_showed(self):
         # security r1 H1 / code r1 H2: a change after the last Stop isn't accepted by the next reply
@@ -488,7 +506,7 @@ class ModesTest(ProjectTestCase):
 
         skill, start = text("skills/orchestrator/SKILL.md"), text("commands/start.md")
         self.assertEqual(section(skill), section(start))
-        for body in (section(skill), text("skills/orchestrator/references/flow.md"),
+        for body in (section(skill), flow_text(),
                      text("skills/orchestrator/references/s-track.md")):
             for word in ("`skip`", "security-review", "`pr`", "advisory"):
                 self.assertIn(word, body)

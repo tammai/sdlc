@@ -222,7 +222,7 @@ class DefinitionOfDoneTest(ProjectTestCase):
         def text(rel):
             with open(os.path.join(PLUGIN_ROOT, rel), encoding="utf-8") as f:
                 return f.read()
-        for rel in ("skills/orchestrator/references/flow.md", "skills/orchestrator/references/s-track.md",
+        for rel in ("skills/orchestrator/references/flow-ship.md", "skills/orchestrator/references/s-track.md",
                     "templates/change-template.md", "skills/setting-up-projects/SKILL.md"):
             self.assertIn("Definition of Done", text(rel), rel)
         self.assertIn("scaffold.py\" done", text("skills/setting-up-projects/references/definition-of-done.md")

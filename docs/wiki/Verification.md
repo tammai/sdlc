@@ -80,4 +80,4 @@ stateDiagram-v2
 
 ### Bounded commands
 
-In Review, the `prove-budget` hook runs every shell command other than the project's own under `timeout 120`, killing it with exit 124 ("could not verify within budget"). Background runs, Monitor and the PowerShell tool are refused for such commands. Reviewers are read-only: they read code and diffs and may run the project's tests. A suspicion that needs a probe becomes a finding.
+In Review, the `prove-budget` hook runs every shell command other than the project's own under `timeout 120` (or the seconds config `review_budget` sets, a longer one once you accepted it), killing it with exit 124 ("could not verify within budget"). Background runs, Monitor and the PowerShell tool are refused for such commands. Reviewers are read-only: they read code and diffs and may run the project's tests. A suspicion that needs a probe becomes a finding.

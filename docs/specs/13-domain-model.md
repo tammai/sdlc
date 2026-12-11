@@ -2,7 +2,7 @@
 
 An opt-in file that says what a product's things are, what they're called, which states they move through and which rules they obey, so every change reads the same names and a rule stated once is checked in every later review. Signed off 2026-11-17 (decisions D1–D8 below); built in parts: B1 and B2, then B3 and B4 once the measurement passed.
 
-**Entry points:** `"objects"` in `.sdlc/config.json` · `/sdlc:setup objects` · `python3 scripts/scaffold.py objects [--enable]` · `python3 scripts/objects.py check [FEATURE]` · **Source:** `scripts/objects.py`, `scripts/brief.py`, `scripts/doctor.py`, `scripts/scaffold.py` (`objects`), `templates/objects-template.md`, `skills/setting-up-projects/references/objects.md`, `skills/orchestrator/references/ui-work.md`, `agents/ui-reviewer.md`, `skills/orchestrator/references/flow.md`, `skills/orchestrator/references/review-brief.md`, `skills/managing-knowledge/SKILL.md` · **Decision:** [ADR 0028](../adr/0028-domain-model-objects-md.md)
+**Entry points:** `"objects"` in `.sdlc/config.json` · `/sdlc:setup objects` · `python3 scripts/scaffold.py objects [--enable]` · `python3 scripts/objects.py check [FEATURE]` · **Source:** `scripts/objects.py`, `scripts/brief.py`, `scripts/doctor.py`, `scripts/scaffold.py` (`objects`), `templates/objects-template.md`, `skills/setting-up-projects/references/objects.md`, `skills/orchestrator/references/ui-work.md`, `agents/ui-reviewer.md`, `skills/orchestrator/references/flow-define.md`, `flow-review.md`, `skills/orchestrator/references/review-brief.md`, `skills/managing-knowledge/SKILL.md` · **Decision:** [ADR 0028](../adr/0028-domain-model-objects-md.md)
 
 ## Why
 

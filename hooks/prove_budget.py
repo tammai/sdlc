@@ -5,11 +5,11 @@ PreToolUse on Bash, PowerShell and Monitor, active only while an sdlc feature is
 caller (session, reviewers). A command that isn't one of the project's own (`commands` and
 `packages[].commands` in .sdlc/config.json: install, build, lint, typecheck, test; extra arguments, builtins like
 `cd <dir> &&` beside them and a pipe into a filter like `tail` allowed, nothing else chained):
-  - Bash: is killed at 120 s. At its own `timeout` Claude Code moves a command to the background instead of killing
+  - Bash: is killed at 120 s (config `review_budget`, 30 to 590 s; a longer one only once the user accepted it). At its own `timeout` Claude Code moves a command to the background instead of killing
     it, which an agent can then poll, so the hook rewrites the command: `timeout -k 5 120 <command>` for one step
     (each stage of a pipe; leading `cd`, `export`, bare `VAR=value` steps, quick reads like `git log`, `git remote`
     or `tail -5` and the like stay as they are, so reads chain freely), which the user's permission rules
-    still match through the wrapper. The tool `timeout` becomes 130 s, past the kill. Returned as `updatedInput` with
+    still match through the wrapper. The tool `timeout` becomes the budget plus 10 s, past the kill. Returned as `updatedInput` with
     no permission decision. Without a `timeout` binary (macOS without coreutils) only the tool `timeout` is lowered,
     to 120 s.
   - Bash that can't take the prefix (two timed steps, loops, subshells, `$(...)`, `&`), Bash with
@@ -28,8 +28,8 @@ import sys
 import sdlc_layout  # sibling module: where feature state and sdlc documents live
 import verify_freshness as vf  # sibling hook: project root
 
-CAP_S = 120
-TOOL_TIMEOUT_MS = 130000  # past the kill (CAP_S + 5 s grace), so Claude Code never backgrounds the command
+CAP_S = 120  # the default; config `review_budget` sets it per repo (sdlc_scopes.review_budget, ADR 0040)
+GRACE_S = 10  # the tool's own timeout sits past the kill (cap + 5 s grace), so Claude Code never backgrounds it
 # Git Bash ships coreutils' timeout; Python on Windows would find System32's timeout.exe (a pause command) instead
 TIMEOUT_BIN = "timeout" if os.name == "nt" else next((t for t in ("timeout", "gtimeout") if shutil.which(t)), None)
 # Builtins (which timeout can't run) and commands that need no limit: left as they are
@@ -163,7 +163,7 @@ def is_quick(words):
     return words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))
 
 
-def wrap_step(step):
+def wrap_step(step, cap=CAP_S):
     """The step with the timeout in front, the step itself when it needs none, or None when it can't take one."""
     try:
         words = shlex.split(step)
@@ -174,16 +174,16 @@ def wrap_step(step):
     if words[0] in COMPOUND or ASSIGNMENT.match(words[0]) or step.lstrip().startswith(("(", "{")):
         return None
     lead = step[:len(step) - len(step.lstrip())]
-    return f"{lead}{TIMEOUT_BIN} -k 5 {CAP_S} {step.lstrip()}"
+    return f"{lead}{TIMEOUT_BIN} -k 5 {cap} {step.lstrip()}"
 
 
-def bounded(command):
-    """The command, killed at CAP_S, or None. One timed step (a pipeline counts as one): each of its commands gets the
+def bounded(command, cap=CAP_S):
+    """The command, killed at `cap` seconds, or None. One timed step (a pipeline counts as one): each of its commands gets the
     timeout in front, which permission rules see through. Nothing else is rewritten: hidden in `bash -c`, the command
     would slip past the user's deny rules."""
     parts = split_top_level(command)
     if parts and "&" not in (sep for _, sep in parts):
-        wrapped = [(wrap_step(step), step, sep) for step, sep in parts]
+        wrapped = [(wrap_step(step, cap), step, sep) for step, sep in parts]
         timed_steps, in_pipe = 0, False
         for w, step, sep in wrapped:
             if w is None:
@@ -213,25 +213,26 @@ def main():
     command = str(tin.get("command") or "")
     if is_project_command(command, project_commands(root)):
         return
-    wrapped = bounded(command) if TIMEOUT_BIN else None
+    cap = sdlc_scopes.review_budget(sdlc_scopes.gate_root(root) or root)
+    wrapped = bounded(command, cap) if TIMEOUT_BIN else None
     if tool == "Monitor":
         out = deny("sdlc: in Review there is no waiting on a run: only the project's own commands run in the "
-                   "background. Run the check once, in the foreground, with Bash (killed at 120 s).")
+                   f"background. Run the check once, in the foreground, with Bash (killed at {cap} s).")
     elif tool == "PowerShell":
         out = deny("sdlc: in Review, run commands other than the project's own with the Bash tool, where they are "
-                   "killed at 120 s.")
+                   f"killed at {cap} s.")
     elif tin.get("run_in_background"):
         out = deny("sdlc: in Review, only the project's own commands run in the background. Run this in the "
-                   "foreground (killed at 120 s) instead of starting it and polling.")
+                   f"foreground (killed at {cap} s) instead of starting it and polling.")
     elif TIMEOUT_BIN and wrapped is None:
-        out = deny("sdlc: in Review, a command other than the project's own runs one step at a time, killed at 120 s: "
+        out = deny(f"sdlc: in Review, a command other than the project's own runs one step at a time, killed at {cap} s: "
                    "no loops, subshells, `$(...)`, `&` or two slow steps chained (quick reads like `git log` or "
                    "`tail -5` chain freely). Split it into separate calls; write a file with the Edit or Write tool, not a "
                    "heredoc.")
     elif TIMEOUT_BIN:
-        out = {"updatedInput": dict(tin, command=wrapped, timeout=TOOL_TIMEOUT_MS)}  # replaces the input
-    elif not isinstance(tin.get("timeout"), (int, float)) or tin["timeout"] > CAP_S * 1000:
-        out = {"updatedInput": dict(tin, timeout=CAP_S * 1000)}
+        out = {"updatedInput": dict(tin, command=wrapped, timeout=(cap + GRACE_S) * 1000)}  # replaces the input
+    elif not isinstance(tin.get("timeout"), (int, float)) or tin["timeout"] > cap * 1000:
+        out = {"updatedInput": dict(tin, timeout=cap * 1000)}
     else:
         return
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **out}}))

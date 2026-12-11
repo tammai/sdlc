@@ -71,7 +71,7 @@ class ScopeCutRecordTest(ProjectTestCase):
         self.assertEqual(code, 0, out)
 
     def test_the_flow_says_the_cut_ids_leave_the_change_file(self):
-        for rel in ("skills/orchestrator/references/flow.md", "skills/orchestrator/references/s-track.md"):
+        for rel in ("skills/orchestrator/references/flow-review.md", "skills/orchestrator/references/s-track.md"):
             body = text(rel)
             start = body.index("On that answer")
             cut = body[start:body.index("\n", start)]  # the rest of that paragraph or step

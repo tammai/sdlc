@@ -410,7 +410,7 @@ class Conventions(ProjectTestCase):
             self.assertNotIn("scaffold.py conventions", read_doc(*parts), parts)
             self.assertNotIn("$S conventions", read_doc(*parts), parts)
         self.assertIn("no convention", read_doc(*REFS, "greenfield.md").lower())
-        flow = section(read_doc("skills", "orchestrator", "references", "flow.md"), "## Define (Stage 1)")
+        flow = section(read_doc("skills", "orchestrator", "references", "flow-define.md"), "## Define (Stage 1)")
         s_track = read_doc("skills", "orchestrator", "references", "s-track.md")
         for text in (flow, s_track):
             self.assertIn("scaffold.py\" conventions", text)

@@ -47,6 +47,25 @@ class ProveBudgetTest(ProjectTestCase):
                          r'^S="python3 state.py"; F=login; g?timeout -k 5 120 \$S round \$F 1 fail "R1"$')
 
     @NEEDS_TIMEOUT
+    def test_config_review_budget_sets_the_kill(self):
+        # ADR 0040: a shorter budget counts at once; a longer one only once the user accepted it
+        self.write_config(commands={"test": "npm test"}, review_budget=60, accept=False)
+        out = self.call(3, command="node probe.js")
+        self.assertRegex(out["updatedInput"]["command"], r"^g?timeout -k 5 60 node probe\.js$")
+        self.assertEqual(out["updatedInput"]["timeout"], 70000)
+        self.write_config(review_budget=300, accept=False)
+        out = self.call(3, command="node probe.js")
+        self.assertRegex(out["updatedInput"]["command"], r"^g?timeout -k 5 120 node probe\.js$")  # not accepted yet
+        self.write_config(review_budget=300)
+        out = self.call(3, command="node probe.js")
+        self.assertRegex(out["updatedInput"]["command"], r"^g?timeout -k 5 300 node probe\.js$")
+        self.assertEqual(out["updatedInput"]["timeout"], 310000)
+        self.assertIn("300 s", self.call(3, tool="Monitor", command="x")["permissionDecisionReason"])
+        for bad in (5, 900, "300", True):  # out of range or not a number: the default
+            self.write_config(review_budget=bad)
+            self.assertRegex(self.call(3, command="node probe.js")["updatedInput"]["command"], r" 120 node")
+
+    @NEEDS_TIMEOUT
     def test_quick_read_only_steps_chain_untimed(self):
         cmd = "git remote -v; git branch --show-current; tail -5 docs/change.md"
         out = self.call(3, command=cmd)

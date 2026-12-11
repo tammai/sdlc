@@ -23,7 +23,7 @@ class ReviewConvergenceRoundOneTest(unittest.TestCase):
 
     # C2: a cut AC leaves the record too, so verify passes on the reduced change
     def test_cut_scope_moves_the_cut_criteria_out(self):
-        for rel in ("skills/orchestrator/references/flow.md", "skills/orchestrator/references/s-track.md"):
+        for rel in ("skills/orchestrator/references/flow-review.md", "skills/orchestrator/references/s-track.md"):
             body = text(rel)
             cut = body[body.index("On that answer"):]
             self.assertIn("`## Out of scope`", cut[:900], rel)

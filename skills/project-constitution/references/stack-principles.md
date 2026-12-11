@@ -2,7 +2,7 @@
 
 Proposals for the constitution's architecture principles, one section per stack (the names `scaffold.py
 conventions` uses). Propose **Every stack** and the section of each stack the project uses; the user keeps, rewords
-or drops each line. Name the stack from the package's manifest, as Define does (`flow.md`, Conventions on first
+or drops each line. Name the stack from the package's manifest, as Define does (`flow-define.md`, Conventions on first
 touch): in `package.json`, `nuxt` → `nuxt` (`nuxt-fullstack` when it renders on the server and serves its own API
 from `server/api/`), else `next` → `nextjs`, else `react` → `react`, else `vue` → `vue`
 (the first match wins); `hono` → `node`; `pubspec.yaml` → `flutter`;

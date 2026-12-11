@@ -1046,6 +1046,50 @@ def cmd_team(p, a):
     return {"team": (p.config or {}).get("team") is True}
 
 
+def cmd_models(p, a):
+    """Each model tier (config `models`, ADR 0040): `top` for every review and team mode's analyst (opus, fable or
+    session), `standard` for the rest (sonnet, opus, fable or session). With `<tier>=<model>` pairs, records them;
+    a default value is dropped from config."""
+    if a.pairs:
+        p.require_lock()
+        cfg = p.config = p.config or {}
+        tiers = dict(cfg.get("models")) if isinstance(cfg.get("models"), dict) else {}
+        for pair in a.pairs:
+            tier, _, model = pair.partition("=")
+            choices = sdlc_scopes.MODEL_CHOICES.get(tier)
+            if not choices or model not in choices:
+                raise Refused("models takes top=" + "|".join(sdlc_scopes.MODEL_CHOICES["top"]) + " and standard="
+                              + "|".join(sdlc_scopes.MODEL_CHOICES["standard"]) + f", not {pair!r}")
+            tiers[tier] = model
+        tiers = {k: v for k, v in tiers.items() if sdlc_scopes.MODEL_DEFAULTS.get(k) != v}
+        if tiers:
+            cfg["models"] = tiers
+        else:
+            cfg.pop("models", None)
+        p.save()
+    return {"models": sdlc_scopes.models(p.root)}
+
+
+def cmd_review_budget(p, a):
+    """Seconds Review lets a command other than the project's own run (config `review_budget`, ADR 0040): a shorter
+    one counts at once; a longer one once the trust anchor has shown it and the user replied."""
+    if a.seconds is not None:
+        n = int(a.seconds) if re.fullmatch(r"[0-9]{1,3}", a.seconds.strip()) else None
+        if sdlc_scopes._budget_value(n) is None:
+            raise Refused(f"review_budget is a whole number of seconds from {sdlc_scopes.BUDGET_LEAST} to "
+                          f"{sdlc_scopes.BUDGET_MOST}, not {a.seconds!r}")
+        p.require_lock()
+        p.config = p.config or {}
+        if n == sdlc_scopes.BUDGET_DEFAULT:
+            p.config.pop("review_budget", None)
+        else:
+            p.config["review_budget"] = n
+        p.save()
+    gate = script_gate(p) or p.root
+    return {"review_budget": sdlc_scopes.review_budget(gate), "asked": sdlc_scopes.budget_configured(gate),
+            "applies": "a shorter budget at once; a longer one once the trust anchor has shown it and the user replied"}
+
+
 def cmd_storybook(p, a):
     """Storybook as the living design system (config `storybook`, builtin design mode only): the stories are the
     component catalog the UI flow and review check against. `on` needs a `.storybook/` folder (the root's or a
@@ -1358,6 +1402,15 @@ def cmd_settings(p, a):
              invalid=bad(gate_cfg, "review_rounds", lambda v: review_rounds.configured(v) is not None)),
         dict(name="team", value=team and not advisory, asked=team, default=False, gate=True, off=advisory,
              change="team on|off", invalid=bad(gate_cfg, "team", lambda v: isinstance(v, bool))),
+        dict(name="models", value=sdlc_scopes.models(gate), default=sdlc_scopes.MODEL_DEFAULTS, gate=True,
+             off=advisory, change="models top=opus|fable|session standard=sonnet|opus|fable|session",
+             invalid=bad(gate_cfg, "models", lambda v: isinstance(v, dict) and all(
+                 v.get(k) in ok for k, ok in sdlc_scopes.MODEL_CHOICES.items() if k in v) and set(v) <= {"top", "standard"})),
+        dict(name="review_budget", value=sdlc_scopes.review_budget(gate), asked=sdlc_scopes.budget_configured(gate),
+             default=sdlc_scopes.BUDGET_DEFAULT, gate=True, off=advisory,
+             change=f"review-budget <{sdlc_scopes.BUDGET_LEAST}-{sdlc_scopes.BUDGET_MOST}>",
+             applies="a shorter budget at once; a longer one once the trust anchor has shown it and the user replied",
+             invalid=bad(gate_cfg, "review_budget", lambda v: sdlc_scopes._budget_value(v) is not None)),
         dict(name="done", value=done, default=[], gate=True, change="done",
              invalid=gate_cfg.get("done") if done_problem else None, note=done_problem),
         dict(name="design", value=design_mode(p), default="builtin", change="design",
@@ -1389,7 +1442,7 @@ def cmd_settings(p, a):
             row["asked"] = asked
             if off:
                 row["enforced"] = False
-            elif row["name"] in ("mode", "skip", "approval", "guards"):
+            elif row["name"] in ("mode", "skip", "approval", "guards", "review_budget"):
                 row["pending"] = True
         out.append(row)
     setup = (p.lock.get("setup") or {}).get("complete")
@@ -1682,7 +1735,7 @@ def _nuxt_ssr_off(folder):
 
 
 def detect_stacks(folder):
-    """[(stack, one_deployable)] for the package in `folder`, named from its manifest as Define names it (flow.md,
+    """[(stack, one_deployable)] for the package in `folder`, named from its manifest as Define names it (flow-define.md,
     Conventions on first touch). Only allowlisted names come out: the manifest picks among them, it names nothing."""
     out = []
     deps = _manifest_deps(folder)
@@ -4117,6 +4170,14 @@ def build_parser():
     s = sub.add_parser("team", help="team mode: role agents run the stages of an M or L feature; on or off")
     s.add_argument("state", nargs="?")
     s.set_defaults(fn=cmd_team)
+    s = sub.add_parser("models", help="each model tier: top=opus|fable|session, standard=sonnet|opus|fable|session; "
+                                      "with pairs, record them")
+    s.add_argument("pairs", nargs="*")
+    s.set_defaults(fn=cmd_models)
+    s = sub.add_parser("review-budget", help="seconds Review lets a command other than the project's own run (30 to "
+                                             "590); with a number, record it")
+    s.add_argument("seconds", nargs="?")
+    s.set_defaults(fn=cmd_review_budget)
     s = sub.add_parser("storybook", help="Storybook as the living design system (builtin mode): on or off")
     s.add_argument("state", nargs="?")
     s.set_defaults(fn=cmd_storybook)

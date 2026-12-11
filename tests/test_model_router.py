@@ -89,6 +89,51 @@ class ModelRouterTest(ProjectTestCase):
             entry = json.loads(f.read().splitlines()[-1])
         self.assertEqual((entry["stages"], entry["agent"], entry["model"]), (["Stage 3 – Review"], "general-purpose", "sonnet"))
 
+    # ADR 0040: config `models` sets each tier
+    def models(self, **tiers):
+        self.write(".sdlc/config.json", json.dumps({"models": tiers}))
+
+    def denied(self, **tool_input):
+        out = self.dispatch(**tool_input)
+        return out and out["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    def test_read_only_agents_need_no_model(self):
+        # An omitted model inherits the session's: the strongest at hand for a search
+        for agent in ("Explore", "Plan", "sdlc:code-explorer", "claude-code-guide"):
+            self.assertIsNone(self.dispatch(subagent_type=agent), agent)
+        self.assertTrue(self.denied(subagent_type="Explore", model="haiku"))  # still never haiku
+        self.assertTrue(self.denied(subagent_type="general-purpose"))  # an agent that writes still names one
+
+    def test_top_fable_in_config_allows_fable_and_raises_the_review_floor(self):
+        self.models(top="fable")
+        self.assertIsNone(self.dispatch(subagent_type="sdlc:code-reviewer", model="fable"))  # no state opt-in needed
+        out = self.dispatch(subagent_type="sdlc:code-reviewer", model="opus")
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("top tier (fable)", out["hookSpecificOutput"]["permissionDecisionReason"])
+        out = self.dispatch(subagent_type="sdlc:ui-reviewer")
+        self.assertIn("model: fable", out["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertIsNone(self.dispatch(subagent_type="general-purpose", model="sonnet"))  # standard keeps sonnet
+
+    def test_session_tier_dispatches_without_a_model(self):
+        self.models(top="session", standard="session")
+        self.assertIsNone(self.dispatch(subagent_type="sdlc:code-reviewer"))
+        self.assertIsNone(self.dispatch(subagent_type="sdlc:builder"))
+        self.assertTrue(self.denied(subagent_type="sdlc:code-reviewer", model="sonnet"))  # a named model keeps the floor
+        out = self.dispatch(subagent_type="sdlc:code-reviewer", model="fable")  # session isn't a fable opt-in
+        self.assertIn("without a model", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_standard_opus_raises_the_build_floor(self):
+        self.models(standard="opus")
+        self.assertTrue(self.denied(subagent_type="sdlc:builder", model="sonnet"))
+        self.assertIsNone(self.dispatch(subagent_type="sdlc:builder", model="opus"))
+        self.assertIsNone(self.dispatch(subagent_type="sdlc:builder", model="claude-opus-5-5"))  # a full ID counts
+
+    def test_an_unknown_models_value_keeps_the_defaults(self):
+        self.models(top="haiku", standard="gpt")
+        self.assertTrue(self.denied(subagent_type="sdlc:code-reviewer", model="sonnet"))
+        self.assertTrue(self.denied(subagent_type="general-purpose", model="fable"))
+        self.assertTrue(self.denied(subagent_type="general-purpose", model="claude-haiku-5-5"))
+
     def test_no_active_feature_is_silent(self):
         self.write(".sdlc/login/state.md", "# login\nStatus: done\n")
         self.assertIsNone(self.dispatch(subagent_type="sdlc:code-reviewer"))
