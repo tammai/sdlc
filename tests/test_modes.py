@@ -228,6 +228,22 @@ class ModesTest(ProjectTestCase):
         self.assertFalse(self.stop_blocked()[0])
         self.assertEqual(sdlc_scopes.models(self.root)["top"], "fable")
 
+    def test_a_dialog_answer_accepts_a_config_notice_with_no_feature_active(self):
+        # 3.29.0 smoke E17: `/sdlc:setup review-budget 300` on main, Accept in the dialog, and the budget stayed
+        # 60 until the next typed prompt: user_answer recorded the dialog only while a feature was active
+        import sdlc_scopes
+        self.config(mode="full", review_budget=60)
+        self.config(review_budget=300, accept=False)
+        self.assertTrue(self.stop_blocked()[0])
+        q = {"question": "Accept the longer budget?", "header": "Trust anchor",
+             "options": [{"label": "Accept"}, {"label": "Undo it"}]}
+        pre = {"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion", "cwd": self.root,
+               "tool_use_id": "toolu_9", "tool_input": {"questions": [q]}}
+        run_hook(HOOK("user_answer.py"), pre, self.root)
+        post = dict(pre, hook_event_name="PostToolUse", tool_response={"answers": {q["question"]: "Accept"}})
+        run_hook(HOOK("trust_anchor.py"), post, self.root)
+        self.assertEqual(sdlc_scopes.review_budget(self.root), 300)
+
     def test_a_reply_accepts_only_what_the_notice_showed(self):
         # security r1 H1 / code r1 H2: a change after the last Stop isn't accepted by the next reply
         import sdlc_scopes
