@@ -1,0 +1,66 @@
+# 2026-12-11-l-bench-07-decision-benchmark
+Status: active
+Process: 3
+Change: .sdlc/2026-12-11-l-bench-07-decision-benchmark/change.md   (this feature's record for people)
+Track: L   (sized up because: several distinct parts: runner, scoring, stats, judging, four fixture features; footprint: 40 files)
+Risk: low
+Top model: opus   (fable only if the user chose it)
+Commands: test: (none recorded)
+Started: 2026-12-11
+Base: 5e97366
+Owner: tammai.it@gmail.com
+Tool: claude-code
+Slice: B1   Slice base: 5e97366   Slice gates: none
+Verified: 5e97366 tree 1d9faec2e7eca8ec124416c1047383d36cebb35c
+Current: Stage 2 – Build
+
+## Stages
+- [x] 1 Define   — the change file, the plan sections below
+- [ ] 2 Build
+- [ ] 3 Review   — the change file's ## Review
+- [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
+
+## How the build runs
+parts in fresh sessions (backlog.md), each part inline
+
+## Handoff
+- old harness to port from: docs/audits/2026-12-11-cost-quality-benchmark/bin/{run.sh,collect.py} and costrev/phase.py (transcript parsing, price table, per-phase split); keep that folder untouched
+- claude -p --output-format json gives session_id, total_cost_usd, modelUsage, result, subtype, is_error; transcripts live under ~/.claude/projects/<cwd with / and . as ->/<session_id>.jsonl, subagents in <session_id>/subagents/*.jsonl (check the real layout on this machine before coding)
+- dist: .github/dist-allowlist.txt is an allowlist, so bench/ is excluded by not listing it; tests/test_dist_build.py and dist_build.py check must still pass
+- audit's hidden tests to carry over: docs/audits/2026-12-11-cost-quality-benchmark/hidden/{sum,hmac-crypto}.hidden.test.ts
+- setup none in this repo (the plugin's own): verify runs the AC tests; run the full suite by hand with python3.10 tests/run_parallel.py
+- after B1: `bench` is a package (tests import `from bench import x` after `import bench_helpers`, which puts the repo root on sys.path); `bench/bench.py` swaps its own folder for the repo root on sys.path. A run record in `runs.jsonl` holds `id feature arm ref round repo base outcome outcome_detail cost cost_source by_model …`; B2 scores each record's `repo` against its `base`. `tests/bench_helpers.py` has `BenchCase` (toy features, fake claude, plugin repo tagged v1/v2). verify counts every module-level name in bench/ as surface: add new ones to the "bench internals" deviation line's list (a new deviation per part).
+
+## Tasks
+1. **B1 schedule, runner, transcripts, outcome** — AC-001 AC-002 AC-003 AC-004 AC-005
+   - Files: `bench/bench.py`, `bench/schedule.py`, `bench/runner.py`, `bench/transcripts.py`, `bench/outcome.py`, `bench/prices.json`, `bench/README.md`, `tests/test_bench_schedule.py`, `tests/test_bench_runner.py`, `tests/test_bench_transcripts.py`, `tests/test_bench_outcome.py`, `tests/bench_fixtures/`
+2. **B2 mutation and metrics** — AC-006 AC-007
+   - Files: `bench/mutation.py`, `bench/metrics.py`, `bench/bench.py`, `tests/test_bench_mutation.py`, `tests/bench_fixtures/`
+3. **B3 stats and report** — AC-008 AC-010
+   - Files: `bench/stats.py`, `bench/report.py`, `bench/thresholds.json`, `bench/bench.py`, `tests/test_bench_stats.py`, `tests/test_bench_report.py`
+4. **B4 judging** — AC-009
+   - Files: `bench/judge.py`, `bench/bench.py`, `tests/test_bench_judge.py`
+5. **B5 features, check-features, runbook** — AC-011
+   - Files: `bench/features/`, `bench/bench.py`, `tests/test_bench_features.py`, `docs/runbook.md`, `CONTRIBUTING.md`, `docs/backlog.md`, `CHANGELOG.md`
+
+## Public Surface
+- command `bench.py plan|run|score|judge|report|check-features` — AC-001
+
+## Test lock
+- `tests/test_bench_outcome.py` sha256:5ec50d818d45b342e8b89c7c974656dfe7da011f8437f785646a1f7d25846a2d
+- `tests/test_bench_runner.py` sha256:bf46834a87630d5aad2b41dc916ca2d9d68501d0fdc9ab404de94cba5e7d2349
+- `tests/test_bench_schedule.py` sha256:ecf2fae2c5722345e9ae32324dee35e0062f0c6b853f566c9177da9be131c9e0
+- `tests/test_bench_transcripts.py` sha256:17a5ee4bf6766a4c2ed9376cac23345bdb3f2b8004015ce8b522cbac5723bb57
+
+## Gate log
+- 2026-12-11 Stage 1: pass — plan approved by the user (L; asked: judge models and feature set)
+
+## Deviations
+- 2026-12-11 setup What: sdlc setup none (the plugin's own repo). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand on Python 3.10.
+- 2026-12-11 test-change tests/test_bench_runner.py What: the resume test now plants a half-made run folder and checks it is redone; two tests added (a hung run is a timeout, a missing ref is named). Why: the resume comment claimed what the test didn't check. Effect: stronger checks; re-red at Base.
+- 2026-12-11 tests/bench_helpers.py What: shared fixtures for the bench tests (toy features, fake claude, a plugin repo with two tags). Why: four test files use them. Effect: test-only.
+- 2026-12-11 bench/__init__.py bench/features.py What: the package marker and the feature loader, files the plan's task list left out. Why: bench/ is a package so its modules don't collide with test modules; features load in one place. Effect: none outside bench/.
+- 2026-12-11 bench internals What: module-level names in bench/ (FeatureError RunError Runner active_state append_jsonl arm_kind build_plan call_claude changed classify cmd_plan cmd_run common default_root export_plugin git load load_one load_prices main price_for project_dir read_jsonl run_cost safe say tree_hash). Why: helpers of the maintainer tool, imported only by bench/ and its tests; the tool's surface is the bench.py command. Effect: no public surface; bench/ never ships.
+
+## Open questions
+-

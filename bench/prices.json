@@ -1,0 +1,16 @@
+{
+  "_note": "USD per million tokens, Anthropic first-party API. Input, output and cache-read rates from the claude-api skill's model table (cached 2026-11-03); cache writes at the standard 1.25x (5-minute) and 2x (1-hour) input rate. Update when prices change and say so in the report.",
+  "as_of": "2026-11-03",
+  "models": {
+    "claude-fable-5-2": {"input": 8, "output": 40, "cache_read": 0.2, "cache_write_5m": 10, "cache_write_1h": 16},
+    "claude-opus-5-5": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write_5m": 5, "cache_write_1h": 8},
+    "claude-sonnet-5-5": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write_5m": 2.5, "cache_write_1h": 4},
+    "claude-haiku-5-5": {"input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write_5m": 0.125, "cache_write_1h": 0.2}
+  },
+  "families": {
+    "fable": "claude-fable-5-2",
+    "opus": "claude-opus-5-5",
+    "sonnet": "claude-sonnet-5-5",
+    "haiku": "claude-haiku-5-5"
+  }
+}
