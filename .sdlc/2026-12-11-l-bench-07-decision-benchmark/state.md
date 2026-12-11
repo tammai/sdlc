@@ -54,6 +54,7 @@ parts in fresh sessions (backlog.md), each part inline
 
 ## Gate log
 - 2026-12-11 Stage 1: pass — plan approved by the user (L; asked: judge models and feature set)
+- 2026-12-11 B2, B4, B5 run in parallel Orca workers at the user's request (worktrees off this branch); B4 and B5 now depend on B1 only (B5 shares B2's feature.json contract, fixed in the worker specs; B3 still waits for B2). Workers don't call state.py: the coordinator merges, records red at Base and verifies.
 
 ## Deviations
 - 2026-12-11 setup What: sdlc setup none (the plugin's own repo). Why: as in earlier features. Effect: verify runs the AC tests; the suite by hand on Python 3.10.
