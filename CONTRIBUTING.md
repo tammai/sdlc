@@ -87,6 +87,7 @@ sdlc/
 ├── tests/                   stdlib unittest suite (helpers.py + one file per hook or script)
 ├── .github/workflows/ci.yml the suite on Linux, plus `claude plugin validate`, on push and PR
 ├── .github/workflows/wiki.yml, .github/scripts/wiki_sync.py   publish docs/wiki/ to the GitHub wiki on push to main; `wiki_sync.py check` finds broken links
+├── .github/workflows/dist.yml, .github/scripts/dist_build.py, .github/dist-allowlist.txt   the `dist` branch: on each `sdlc--v*` tag, the files the three plugins need to run (about 320 of 870), committed on top of it; on PRs and main, `dist_build.py check` fails when a kept file names a dropped one
 ├── docs/
 │   ├── wiki/                the user docs, one file per wiki page (wiki.yml publishes them; guidebook.md and playbook.md point there)
 │   ├── runbook.md           maintainer procedures; track-matrix.md (which step runs on which track)

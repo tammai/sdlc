@@ -1,0 +1,94 @@
+name: dist
+
+# The `dist` branch holds only the files sdlc, sdlc-extras and sdlc-stepper need to run, at the root, with
+# marketplace.json listing all three (.github/dist-allowlist.txt). On each release tag this rebuilds it from that
+# tag's tree with main's allowlist and builder, and commits it on top of the branch: one commit per release. Pull
+# requests and pushes to main run the check alone: a kept file that names a dropped one fails it.
+on:
+  push:
+    branches: [main]
+    tags: ["sdlc--v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag or commit to build the branch from"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dist-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ startsWith(github.ref, 'refs/tags/') && 'main' || '' }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - run: python3 .github/scripts/dist_build.py check
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/sdlc--v') || github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: dist-publish
+      cancel-in-progress: false
+    steps:
+      - name: Main's allowlist and builder
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: tools
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Build from the release
+        env:
+          SRC: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref_name }}
+        run: |
+          mkdir release built
+          git -C tools archive "$SRC" | tar -x -C release
+          python3 tools/.github/scripts/dist_build.py build built --source release
+          {
+            echo "SRC=$SRC"
+            echo "SHA=$(git -C tools rev-parse --short "$SRC^{commit}")"
+            echo "VERSION=$(python3 -c "import json;print(json.load(open('built/.claude-plugin/plugin.json'))['version'])")"
+          } >> "$GITHUB_ENV"
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: |
+          claude plugin validate built
+          claude plugin validate built/plugins/sdlc-extras
+          claude plugin validate built/plugins/sdlc-stepper
+      - name: Commit on the dist branch
+        working-directory: tools
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          if git ls-remote --exit-code --heads origin dist >/dev/null; then
+            git fetch origin dist
+            git worktree add -B dist ../branch origin/dist
+          else
+            git worktree add --detach ../branch
+            git -C ../branch checkout --orphan dist
+          fi
+          cd ../branch
+          git rm -rqf --ignore-unmatch .
+          cp -a ../built/. .
+          git add -A
+          if git diff --cached --quiet; then echo "dist already matches $SRC"; exit 0; fi
+          git commit -q -m "dist: sdlc $VERSION from $SRC ($SHA)"
+          git push origin dist

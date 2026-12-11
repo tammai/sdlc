@@ -1,0 +1,46 @@
+# What the `dist` branch holds: the files sdlc, sdlc-extras and sdlc-stepper need to run, and no more.
+# The repo holds about 870 files; most are records, docs, tests and other agents' manifests no install needs.
+# One entry a line: a file, or a folder ending in `/`. `!` drops a path an entry above kept. `#` starts a comment.
+# Built by .github/scripts/dist_build.py; .github/workflows/dist.yml rebuilds the branch on each `sdlc--v*` tag,
+# and its check fails a pull request when a kept file names a dropped one.
+
+# Manifest and root files
+.claude-plugin/
+.gitattributes
+.gitignore
+.lsp.json
+CHANGELOG.md
+LICENSE
+NOTICE.md
+README.md
+
+# The plugin
+agents/
+commands/
+core/
+hooks/
+knowledge/
+skills/
+templates/
+
+# Read at run time: /sdlc:upgrade reads migrations/, hookify's rule syntax points to examples/
+migrations/
+examples/
+licenses/
+
+scripts/
+!scripts/hosts.py
+!scripts/contracts/v1/fixtures/
+!scripts/contracts/v1/test_contracts.py
+
+# ADRs that setting-up-projects reads through ${CLAUDE_PLUGIN_ROOT}
+docs/adr/0001-project-setup-upgrade-eject.md
+docs/adr/0005-greenfield-monorepo-layout.md
+docs/adr/0021-impeccable-for-ui-design.md
+docs/adr/0025-workbench-for-multi-app-projects.md
+docs/adr/0034-separated-layout.md
+
+# The companion plugins, as marketplace.json lists them
+plugins/sdlc-extras/
+plugins/sdlc-stepper/
+!plugins/sdlc-stepper/tests/

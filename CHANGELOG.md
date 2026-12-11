@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **A `dist` branch with only the files the plugins need to run.** Each `sdlc--v*` tag rebuilds it from that tag with `.github/dist-allowlist.txt`: sdlc, sdlc-extras and sdlc-stepper as `marketplace.json` lists them, without the records, docs, tests and other agents' manifests (about 320 of 870 files). A pull request fails when a kept file names one the allowlist leaves out.
+
 ## 3.29.0 — 2026-12-11
 
 Migration: `3.29.0-security-guidance-companion` (the upgrade turns the companion on). The new settings need none: they default to today's behaviour, and the phase files ship with the plugin.
