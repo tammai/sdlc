@@ -10,8 +10,8 @@ Started: 2026-12-11
 Base: 5e97366
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 18c9e66 tree bf3eab8c6f6bb71fe025e70739cb5b2711e78653
-Slice: B2   Slice base: 18c9e66   Slice gates: none
+Verified: 434b18b tree 2500d4260c89cee23c54d7775a2eedb248f600e6
+Slice: B4   Slice base: 434b18b   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -47,6 +47,7 @@ parts in fresh sessions (backlog.md), each part inline
 - command `bench.py plan|run|score|judge|report|check-features` — AC-001
 
 ## Test lock
+- `tests/test_bench_judge.py` sha256:6c5306e694de1cc15d09d94842c8ac935a40bc0077deb0e9439e1936cb67a9a4
 - `tests/test_bench_mutation.py` sha256:f104852abc8de9b1ffd70bef876126559447d0e8f0efcd1263ad32aaef0765fe
 - `tests/test_bench_outcome.py` sha256:5ec50d818d45b342e8b89c7c974656dfe7da011f8437f785646a1f7d25846a2d
 - `tests/test_bench_runner.py` sha256:bf46834a87630d5aad2b41dc916ca2d9d68501d0fdc9ab404de94cba5e7d2349
@@ -67,6 +68,10 @@ parts in fresh sessions (backlog.md), each part inline
 - 2026-12-11 bench/mutation.py What: mutation record adds timed_out names; test commands run with PYTHONDONTWRITEBYTECODE=1; install runs in a scratch copy only when it has no node_modules. Why: a hung mutant is listed as killed; a same-size mutant swapped within a second reused stale bytecode. Effect: one extra key in scores.jsonl; none for node features.
 - 2026-12-11 bench/globs.py bench/metrics.py What: the glob walk skips .git and node_modules; the no-tests check precedes the own-suite check; lockfiles, .sdlc/, .claude/ and CLAUDE.md left out of line counts; lines_outside_request null without request_paths; an unreadable vitest report is total null; a run that can't be scored is named, not recorded, and score exits 2. Why: cases the spec left open. Effect: as described in bench/README.md.
 - 2026-12-11 bench internals B2 What: module-level names CONTRACT LOCKFILES NOT_THE_WORK counted diff_rows existing_green hidden_tests lines parse_numstat score_all score_run summary _git INSTALL_OUTPUT ScoreError copy_repo impl_swap mutant_names mutation_score na overlay run_cmd SKIP_DIRS compile_glob files match cmd_score. Why: helpers of the maintainer tool; its surface is the bench.py command. Effect: no public surface; bench/ never ships.
+- 2026-12-11 B4 built by an Orca worker What: B4 ran in a parallel worktree (bench-b4-judge) and was merged (bench.py and README conflicts with B2 kept both sides); red recorded with bench/judge.py set aside. Why: the user asked to run the independent parts in parallel. Effect: same test, red then green.
+- 2026-12-11 bench/judge.py What: the prompt goes to claude on stdin; test files recognised by name or folder, not feature.json's tests globs; the request read from feature.json and each packet saved to judge/packets/; skipped pairs and unreadable replies recorded in judgments.jsonl (an unreadable one asked again); kappa 1.0 when both judges gave one same answer throughout. Why: argv size limits, B2's globs weren't merged yet, judges need the request, summarise counts skips from judgments alone. Effect: stdin to the real CLI not yet tried.
+- 2026-12-11 bench/bench.py judge What: judge also takes --jobs and --timeout. Why: parallel judge calls, a hung call given up. Effect: CLI only.
+- 2026-12-11 bench internals B4 What: module-level names ALPHA HASH_COMMENTS IMPORT_LINE JudgeError KAPPA_MIN PROMPT SCRUB SKIP_DIRS SKIP_NAMES SLASH_COMMENTS TEST_DIRS TEST_NAME ab_order ask changed_files is_test judge_area normalise packet pairs parse_verdict scrub strip_comments summarise add_judge cmd_judge. Why: helpers of the maintainer tool; its surface is the bench.py command. Effect: no public surface; bench/ never ships.
 
 ## Open questions
 -
