@@ -2,7 +2,7 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.29.0 — 2026-12-11
 
 Migration: `3.29.0-security-guidance-companion` (the upgrade turns the companion on). The new settings need none: they default to today's behaviour, and the phase files ship with the plugin.
 

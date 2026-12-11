@@ -15,3 +15,4 @@ paths:
 - Every behavior change gets a subprocess test through `tests/helpers.py` `run_hook`.
 - Read a subprocess's output (git especially) with `encoding="utf-8", errors="replace"`, never `text=True`: the code page crashes on non-ASCII paths and bytes — why: [Windows stdout encoding](../../knowledge/gotchas/windows-stdout-encoding.md)
 - A check sampled at Stop runs once more on the first Stop that sees its feature finished: one turn can change a feature and finish it between two Stops (trust anchor, 3.20.1)
+- A setting that loosens a check holds its accepted value until the user replies, measured against that value, never the default — why: [pending relaxation](../../knowledge/gotchas/a-pending-relaxation-compares-to-the-accepted-value.md)
