@@ -35,7 +35,7 @@ High-risk M adds a stop after 3 (the approval) and after 5 (the review choice); 
 
 ## Phases
 
-Each phase's steps are in a file of their own, never all four at once. `state.py advance` prints the files the new phase needs, whole, as `steps` (their path as `read`); work from that output, not a second Read. Define's file is read with this one; resuming, read the one `Current:` names:
+Each phase's steps are in a file of their own, never all four at once. `state.py advance` prints the files the new phase needs, whole, as `steps` (their path as `read`); work from that output, not a second Read, and never cut it (`| head` drops `steps`). Define's file is read with this one; resuming, read the one `Current:` names:
 
 | Phase | File | Read |
 |---|---|---|

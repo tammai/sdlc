@@ -492,9 +492,12 @@ class DoctorTest(ProjectTestCase):
 
     def test_security_guidance_reads_only_the_logs_newest_word(self):
         # every session on the machine writes the one log: another session's skip before a review that ran is not this
-        skip, ran = "x Stop hook: no API credentials\n", "x Review usage: review=commit model=claude-opus-5-5\n"
+        skip, ran = "x Commit review: no API credentials\n", "x Review usage: review=commit model=claude-opus-5-5\n"
         self.assertEqual(self.security_guidance(log=skip + ran, user=True)["status"], "ok")
         self.assertEqual(self.security_guidance(log=ran + skip, user=True)["status"], "warn")
+        # 3.29.0 smoke C5: other sessions' (and old vendored copies') turn-end skips came after this repo's review
+        stop = "x Stop hook: no API credentials\n"
+        self.assertEqual(self.security_guidance(log=ran + stop, user=True)["status"], "ok")
 
     def test_agents_md_out_of_date_warns(self):
         self.setup_repo()
