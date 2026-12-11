@@ -16,7 +16,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: dist-${{ github.ref }}
@@ -38,6 +38,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/sdlc--v') || github.event_name == 'workflow_dispatch'
     needs: check
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     concurrency:
       group: dist-publish
       cancel-in-progress: false
