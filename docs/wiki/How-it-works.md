@@ -48,7 +48,7 @@ A later session, a reviewer or a teammate can pick up the work from these two fi
 - **Size** = footprint (files touched). The agent proposes the smallest fitting track and sizes up only for a named signal. You can override anytime.
 - **Risk** is separate from size. `Risk: high` = auth, payments, secrets, PII, schema migrations, a breaking public-API change, or untrusted input reaching a shell, file path or database. Adding a command, flag or field is `low`.
 - **Security-touched** = `Risk: high`, or the diff hits `areas.sensitive` / `areas.migrations` in `.sdlc/config.json`. It triggers a security review and a model review on commit.
-- **Models:** the build runs on your session's model. Every review runs on `opus` (the model router enforces it). Other subagents run on `sonnet` with `effort: high`. `haiku` is never used. Fable is used only if you ask for it (`Top model: fable`).
+- **Models:** the build runs on your session's model. Every review runs on the top tier, `opus` unless config `models` says otherwise (the model router enforces it). Other subagents run on the standard tier, `sonnet` with `effort: high` by default. A tier set to `session` runs on your session's model. `haiku` is never used. Fable is used only if you choose it (`/sdlc:setup models top=fable`, or `Top model: fable`).
 
 ![Tracks and their phases: sizing picks S, M or L; each runs Define, Build, Review, Ship](../diagrams/sdlc_tracks_full_stage_tree.svg)
 

@@ -11,12 +11,12 @@ You are the builder in sdlc's **team mode**: a fresh agent per Build (or per par
 
 ## Do
 
-Follow `${CLAUDE_PLUGIN_ROOT}/skills/orchestrator/references/flow.md` Build (read Build in that file, nothing else of it):
+Follow `${CLAUDE_PLUGIN_ROOT}/skills/orchestrator/references/flow-build.md` (that file and `flow.md`'s Rules, nothing else):
 The coordinator has already moved the feature to Build (`state.py advance`): every stage move is its call, never yours.
 1. Write every test `## Acceptance tests` names, then `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" red <ACs>`.
 2. Write the code, independent edits in one turn, against the recurring defects the brief prints.
-3. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py"` until it passes; record every drift with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state.py" deviation <f> "<text>"`. A backlog part ends in its commit (flow.md's Parts rule).
-4. A fix round: the coordinator's dispatch lists the findings with their ratings (or names the report under `.sdlc/.work/findings/`). Read Review's step 3 in flow.md for the fix rules: each finding test first, fixing its class, a changed test recorded with `state.py deviation`, then `verify.py`.
+3. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py"` until it passes; record every drift with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state.py" deviation <f> "<text>"`. A backlog part ends in its commit (`flow-build.md`'s Parts rule).
+4. A fix round: the coordinator's dispatch lists the findings with their ratings (or names the report under `.sdlc/.work/findings/`). Read step 3 of `flow-review.md` for the fix rules: each finding test first, fixing its class, a changed test recorded with `state.py deviation`, then `verify.py`.
 5. Report: what you built, the verify result (its head and tree line), every deviation, and anything in the record that was wrong or missing.
 
 ## Limits

@@ -18,7 +18,7 @@ sdlc/
 ├── agents/                  subagents: code-reviewer, ui-reviewer, qa-tester, code-explorer, pr-test-analyzer, silent-failure-hunter, code-health-auditor; team mode's analyst, builder, releaser
 ├── commands/                slash commands (/sdlc:start, setup, upgrade, eject, doctor, code-health, status, prune, deploy, context-diet, review-pr, …)
 ├── skills/                  skills; orchestrator/ is the conductor (a short router plus one reference per track: s-track for S,
-│                            flow for M and L; review-brief, backlog-slices, ui-work when named), setting-up-projects/ runs setup/upgrade/eject
+│                            flow plus a file per phase for M and L; review-brief, backlog-slices, ui-work when named), setting-up-projects/ runs setup/upgrade/eject
 │                            (references/trimming-context.md: /sdlc:context-diet; design-mode.md: the design step and
 │                            /sdlc:setup design; workbench.md: greenfield with two or more apps, one repo per app;
 │                            separated.md: a private workbench around one codebase that holds nothing of sdlc;
@@ -30,7 +30,7 @@ sdlc/
 │   ├── read_only_watch.py   a workbench's read-only repos: any change since the session's first look is said (original)
 │   ├── model_router.py      checks each subagent dispatch's model (every review on opus), logs dispatches (original)
 │   ├── role_guard.py        keeps the plugin's agents to their role's file access; reviewers write only .sdlc/.work/findings/ (original)
-│   ├── prove_budget.py      kills non-project shell commands at 120 s in Review (Stage 3), no background runs (original)
+│   ├── prove_budget.py      kills non-project shell commands at 120 s (config `review_budget`) in Review (Stage 3), no background runs (original)
 │   ├── session_status.py    SessionStart: the sdlc setup, paths and active features in one line (original)
 │   ├── trust_anchor.py      shows the user changes to what verification trusts (original)
 │   ├── review_rounds.py     when the last review round (config's `review_rounds`, default 2) still fails on a high, holds every edit and command until the user replies (original)

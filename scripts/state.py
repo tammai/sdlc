@@ -71,6 +71,29 @@ class Parser(argparse.ArgumentParser):
 
 # --- state.md ------------------------------------------------------------------------------------------------
 
+# Each M and L phase's steps, read when the phase starts (ADR 0040): flow.md itself holds Turns and Rules
+PHASE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills", "orchestrator",
+                         "references")
+PHASE_FILES = {1: "flow-define.md", 2: "flow-build.md", 3: "flow-review.md", 4: "flow-ship.md"}
+
+
+def phase_steps(stage, came_from):
+    """{file: text} of the phase files the move into `stage` needs, printed so the agent has them whole, not a Read it
+    could cut short or put off: Review's end writes Learn (Ship's step 1), so the move into Review prints Ship's file
+    too, and the move from Review into Ship prints nothing new."""
+    names = [PHASE_FILES[stage]] + (["flow-ship.md"] if stage == 3 else [])
+    if stage == 4 and came_from == 3:
+        names = []
+    out = {}
+    for name in names:
+        try:
+            with open(os.path.join(PHASE_DIR, name), encoding="utf-8") as f:
+                out[name] = f.read()
+        except OSError:
+            pass  # the path in `read` still names it
+    return out
+
+
 def field(text, name):
     m = re.search(rf"^{re.escape(name)}:[ \t]*(\S+)", text, re.M)
     return m.group(1) if m else None
@@ -964,6 +987,10 @@ def run(a):
     except OSError as e:
         raise Refused(f"state written, but an answered question's file wasn't filed away ({type(e).__name__}: {e});"
                       " the next `questions` run files it")
+    if a.cmd == "advance" and event and (field(new, "Track") or "").upper() in ("M", "L"):
+        # flow.md holds Turns and Rules; each phase's steps are in its own file, printed whole as the phase starts
+        event = dict(event, read=os.path.join(PHASE_DIR, PHASE_FILES[a.stage]),
+                     steps=phase_steps(a.stage, event.get("from")))
     return event
 
 

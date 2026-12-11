@@ -91,7 +91,7 @@ def reference(root, key, field, folder, label):
     return section(f"{label}: {slug} (the rest: ${{CLAUDE_PLUGIN_ROOT}}/{rel})", m.group(1).strip())
 
 
-REVIEW_AREAS = ("sensitive", "migrations", "ui")  # the areas whose paths fire a review (flow.md, s-track.md)
+REVIEW_AREAS = ("sensitive", "migrations", "ui")  # the areas whose paths fire a review (flow-review.md, s-track.md)
 
 
 def review_areas(root):

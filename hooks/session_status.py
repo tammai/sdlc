@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """sdlc session status: SessionStart puts the repo's sdlc setup and paths in context, so starting a change needs no
-`scaffold.py status` or `scaffold.py paths` call (Claude Code; other agents run those two, as flow.md says).
+`scaffold.py status` or `scaffold.py paths` call (Claude Code; other agents run those two, as flow-define.md says).
 
 One line, only in a repo with `.sdlc/`: setup, drift, layout, the path pattern of a feature's change file, state
 file and work folder, whether a git remote exists, the PRD's path (or none), team rules, and the active
@@ -51,6 +51,15 @@ def status_line(root, cwd=None):
                      + (": every M and L" if honoured_approval == "ml" else ": every change" if honoured_approval == "always"
                         else "") + (" waits for the user's plan approval (state.py advance 2 refuses before it)"
                                     if honoured_approval != "high-risk" else ""))
+    tiers, asked_tiers = sdlc_scopes.models(gate), sdlc_scopes.models_configured(gate)
+    if honoured[0] == "full" and (tiers != sdlc_scopes.MODEL_DEFAULTS or asked_tiers != tiers):
+        parts.append(f"models top {tiers['top']}, standard {tiers['standard']}"
+                     + (" (top session asked, not yet accepted)" if asked_tiers["top"] != tiers["top"] else "")
+                     + " (each dispatch on its tier's model; `session`: no `model`, so it runs on the session's)")
+    asked_budget, budget = sdlc_scopes.budget_configured(gate), sdlc_scopes.review_budget(gate)
+    if honoured[0] == "full" and (asked_budget, budget) != (sdlc_scopes.BUDGET_DEFAULT,) * 2:
+        parts.append(f"review budget {budget} s" + (f" ({asked_budget} s asked, not yet accepted)"
+                                                     if asked_budget != budget else ""))
     asked_guards, honoured_guards = sdlc_scopes.guards_configured(gate), sdlc_scopes.guards(gate)
     if honoured[0] == "full" and honoured_guards:
         waiting_off = [sdlc_scopes.guard_name(g) for g in honoured_guards if g not in asked_guards]
