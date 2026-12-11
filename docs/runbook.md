@@ -48,6 +48,7 @@ When the maintainer says "release", the agent runs every step below through to t
    gh release create "sdlc--v$v" --verify-tag --title "sdlc $v" --notes-file notes.md --latest; rm notes.md
    ```
    Users get the new version by updating the marketplace and the plugin from `/plugin`, then run `/sdlc:upgrade` in each repo.
+11. The tag starts the `dist` workflow, which rebuilds the `dist` branch from the tag's tree with `.github/dist-allowlist.txt` and commits it as `dist: sdlc <version> from sdlc--v<version>`. Check that the run passed and the branch has that commit. A file the plugins newly read at run time goes in the allowlist in the same PR that adds it: the check fails while a kept file names one the allowlist leaves out. To rebuild by hand: Actions → dist → Run workflow, with the tag.
 
 ### Smoke test before a release
 
