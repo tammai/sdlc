@@ -1,4 +1,4 @@
-"""Code-health round 2, B1 (CH-1, #157, todo): one active rule for the guards and the commit-review gate; a web-fetch
+"""Code-health round 2, B1 (CH-1, #157, todo): one active rule for the guards; a web-fetch
 dispatch needs no model; CI's baseline growth check fails closed when it can't read the base."""
 import glob
 import json
@@ -13,7 +13,6 @@ from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase
 sys.path.insert(0, HOOKS)
 import model_router  # noqa: E402
 import sdlc_layout  # noqa: E402
-import sdlc_review_gate  # noqa: E402
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "templates", "project", "ci", "invariants.py")
 STATE = "# login\nStatus: {status}\nProcess: 3\nRisk: high\nBase: {base}\nCurrent: Stage 4 – Ship\n"
@@ -33,15 +32,9 @@ class GuardTest(ProjectTestCase):
         self.base = self.git("rev-parse", "HEAD")
         self.git("checkout", "-q", "-b", "feature")
 
-    def test_one_active_rule_for_guards_and_gate(self):
+    def test_one_active_rule_for_the_guards(self):
         self.write(".sdlc/login/state.md", STATE.format(status="active - paused", base=self.base))
         self.assertEqual([n for n, _ in sdlc_layout.active(self.root)], ["login"])
-        self.write("src/list.ts", "sort\n")
-        self.git("add", "src/list.ts")
-        self.git("commit", "-q", "-m", "list")
-        plan = sdlc_review_gate.decide(self.root, [self.git("rev-parse", "--short", "HEAD")], set())
-        self.assertFalse(plan["defer"])  # the guards see an active feature, so the gate reviews its commit
-        self.assertTrue(plan["active"])
         for path in sorted(glob.glob(os.path.join(HOOKS, "*.py"))):
             if os.path.basename(path) == "sdlc_layout.py":
                 continue

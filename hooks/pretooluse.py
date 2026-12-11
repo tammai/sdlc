@@ -71,14 +71,14 @@ def role_guard_read_only(input_data):
 
 
 def _monitor_commit(input_data):
-    """The deny reason when a Monitor command commits or pushes: the commit and push security reviews run after a
-    Bash or PowerShell call, and a Monitor call's end isn't its command's, so it would skip them. The review hook's
-    own patterns decide, so Monitor is denied exactly where Bash would get a commit or push review."""
+    """The deny reason when a Monitor command commits or pushes: the security-guidance plugin's commit and push
+    reviews (ADR 0041) run after a Bash or PowerShell call, and a Monitor call's end isn't its command's, so it would
+    skip them. Its own patterns decide (git_commands), so Monitor is denied exactly where Bash would get a review."""
     if input_data.get("tool_name") != "Monitor":
         return None
     command = str((input_data.get("tool_input") or {}).get("command") or "")
     try:
-        import git_commands  # a leaf module: the review hook's own patterns, nothing else
+        import git_commands  # a leaf module: the review's own patterns, nothing else
         reviewed = git_commands.GIT_COMMIT_RE.search(command) or git_commands.GIT_PUSH_RE.search(command)
     except Exception:  # never off on an error: anything that looks like a commit or push is denied
         import re

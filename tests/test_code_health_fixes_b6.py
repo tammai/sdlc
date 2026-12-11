@@ -1,5 +1,5 @@
-"""Code-health fixes B6 (CH-13, CH-14, CH-15, CH-19, CH-20, CH-21): one git runner, one config reader, shared
-review-findings helpers, and each small copy once."""
+"""Code-health fixes B6 (CH-13, CH-14, CH-15, CH-19, CH-20, CH-21): one git runner, one config reader, and each
+small copy once."""
 import ast
 import builtins
 import glob
@@ -17,9 +17,8 @@ sys.path.insert(0, os.path.join(PLUGIN_ROOT, "hooks"))
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
 
 RUNNER = "hooks/gitq.py"
-# Deliberate shims that need subprocess itself, both on GIT_CMD (which holds core.fsmonitor=false): one splits a
-# command line too long for the OS (it needs the OSError E2BIG), one reads a diff to a byte cap
-SHIMS = {("hooks/gitutil.py", "_run_git_on_review_paths"), ("hooks/gitutil.py", "get_git_diff")}
+# Deliberate shims that need subprocess itself, as (file, function): none since the vendored review's git helpers left
+SHIMS = set()
 
 
 def read(rel):
@@ -66,9 +65,7 @@ class CleanupTest(ProjectTestCase):
                 found[rel] = hits
         self.assertEqual(found, {})
         import gitq
-        import gitutil
         self.assertIn("core.fsmonitor=false", gitq.BASE)
-        self.assertIn("core.fsmonitor=false", gitutil.GIT_CMD)
         # it never raises: a missing folder is a failed run
         code, out, err = gitq.run(self.path("nowhere"), "status")
         self.assertNotEqual(code, 0)
@@ -96,21 +93,6 @@ class CleanupTest(ProjectTestCase):
         self.assertNotIn("Traceback", p.stdout + p.stderr)
         self.assertIn("isn't a JSON object", p.stdout + p.stderr)
 
-    def test_reviews_record_findings_through_shared_helpers(self):
-        src = read("hooks/security_reminder_hook.py")
-        self.assertEqual(src.count('"previous_findings_ts", 0'), 1)  # one reader with the TTL
-        self.assertGreaterEqual(src.count("_record_findings(session_id"), 2)  # commit and push
-        self.assertIn("_merge_findings(state, finding_snapshots)", src)  # Stop
-        import security_reminder_hook as hook
-        state = {"previous_findings": [{"filePath": "a.py", "category": "XSS", "vulnerableCode": "old",
-                                        "diffHash": "h1"}]}
-        hook._merge_findings(state, [{"filePath": "a.py", "category": "XSS", "vulnerableCode": "new",
-                                      "diffHash": "h2", "turn": 3},
-                                     {"filePath": "b.py", "category": "SQLi", "vulnerableCode": "q"}])
-        self.assertEqual([f["filePath"] for f in state["previous_findings"]], ["a.py", "b.py"])
-        self.assertEqual(state["previous_findings"][0]["diffHash"], "h2")
-        self.assertIn("previous_findings_ts", state)
-
     def test_small_copies_exist_once(self):
         stop, prompt = read("hooks/stop.py"), read("hooks/userpromptsubmit.py")
         for text in (stop, prompt):
@@ -123,9 +105,6 @@ class CleanupTest(ProjectTestCase):
         scopes = read("hooks/sdlc_scopes.py")
         self.assertIn("def _repos_list(", scopes)
         self.assertEqual(scopes.count("read_repo_json(root, WORKBENCH_FILE)"), 1)
-        gu = read("hooks/gitutil.py")
-        self.assertEqual(gu.count("max(st.st_mtime, st.st_ctime) < cutoff"), 1)
-        self.assertEqual(read("hooks/diffstate.py").count("push-sweep reviewed-commit tracking"), 1)
         inv = read("templates/project/ci/invariants.py")
         self.assertIn("def emit(", inv)
         self.assertEqual(inv.count('"fail" if problems else "ok"'), 1)

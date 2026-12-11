@@ -7,7 +7,7 @@ Below, `state.py` means `python3 <plugin>/scripts/state.py <command> <feature> т
 | Symptom | Go to |
 |---|---|
 | `/sdlc:*` commands missing | [R1](#r1-plugin-wont-load-or-components-are-missing) |
-| First session slow, security reviewer unavailable | [R2](#r2-first-session-is-slow-or-the-security-reviewer-is-unavailable) |
+| Security review never runs | [R2](#r2-the-security-review-never-runs) |
 | Security warnings too noisy or slow | [R3](#r3-security-hook-is-too-noisy-or-too-slow) |
 | Turn won't end: "re-run tests" | [R4](#r4-blocked-at-stop-with-re-run-tests) |
 | `verify.py` flips between pass and fail | [R5](#r5-verifypy-gives-different-answers-each-time) |
@@ -36,21 +36,20 @@ Below, `state.py` means `python3 <plugin>/scripts/state.py <command> <feature> т
 3. Still missing: update the marketplace and reinstall from `/plugin`.
 4. Maintainers: `claude plugin validate .` and check that `.claude-plugin/plugin.json` and `hooks/hooks.json` are valid JSON.
 
-## R2. First session is slow or the security reviewer is unavailable
+## R2. The security review never runs
 
-**Cause:** on the first session the SessionStart hook builds a Python venv (Claude Agent SDK) in the background. It does this only if the session has credentials (a Claude Code sign-in or `ANTHROPIC_API_KEY`). Without credentials the model reviews are skipped, but pattern warnings still work. Closing the session before the build finishes cancels it.
+**Cause:** the security hooks are Anthropic's `security-guidance` plugin, which setup turns on beside sdlc ([ADR 0041](https://github.com/tammai/sdlc/blob/main/docs/adr/0041-security-guidance-from-upstream.md)). Its model reviews need credentials of their own: an API key, the sign-in Claude Code hands to plugins, or a Claude apps gateway. Without them it skips its reviews in silence and only its pattern warnings run. `/sdlc:doctor` shows either case as тЪая╕П on its `security-guidance` row.
 
-1. Keep a signed-in session open until it finishes (timeout 180 s).
-2. If it failed, check network access to the Python package index, then start a new session.
-3. To rebuild, delete `agent-sdk-venv` from the security state directory (`/sdlc:doctor` prints the path; see [Where things live](Where-things-live.md#by-path)) and start a new session.
-4. The venv lives outside the plugin, so it survives plugin updates.
+1. **Off for this repo:** run `/sdlc:setup` again (its `enable-plugin` step adds it), or `/plugin install security-guidance@claude-plugins-official`. Right after setup, `/plugin` may list it as "not cached": run `/reload-plugins` or start a new session.
+2. **No credentials:** follow the Credentials section of the plugin's README. A session started with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY` or `DO_NOT_TRACK` set doesn't pass the sign-in to plugins.
+3. Its log, `security/log.txt` in Claude Code's config folder, says `no API credentials` for each skip.
 
 ## R3. Security hook is too noisy or too slow
 
-1. **Find which part fires:** edit pattern warnings, the turn-end review, or the commit/push review. The turn-end and commit reviews run only while a **security-touched** feature is active (ADR 0019), once per review-ready diff. Any other change is recorded as reviewed without a model call. If a sensitive path gets no review, add it to `areas.sensitive`.
-2. Turn off only that part ([switches](Configuration.md#security-hook-switches)).
+1. **Find which part fires:** pattern warnings on edits, the commit and push reviews, or the turn-end review (setup turns that one off with `ENABLE_STOP_REVIEW=0`).
+2. Turn off only that part with the plugin's own switches (`ENABLE_PATTERN_RULES=0`, `ENABLE_COMMIT_REVIEW=0`, `ENABLE_CODE_SECURITY_REVIEW=0`; see its README), in the settings file's `env`.
 3. Prefer fixing the finding. For a recurring false positive, tell the reviewer why in your reply; acknowledged findings are fine.
-4. `SECURITY_GUIDANCE_DISABLE=1` is a last resort. If you use it, record it with `state.py deviation`.
+4. sdlc's own Security review in Review is separate: `/sdlc:setup skip security-review` skips it, and the trust anchor shows that change.
 
 ## R4. Blocked at Stop with "re-run tests"
 
@@ -132,8 +131,6 @@ The Ralph loop's hook (`sdlc-extras`) runs under bash.
 3. It needs bash 5+ (`EPOCHREALTIME`). macOS's stock bash 3.2 logs nothing, so run `brew install bash`.
 4. Totals per hook:
    `python3 -c "import json,collections; c=collections.Counter(); [c.update({(e['hook'], e['event']): e['ms']}) for e in map(json.loads, open('.sdlc/.work/hook-times.jsonl'))]; print(c.most_common())"`
-
-The security review after a commit, push or Stop runs in the background (`asyncRewake`), so its time doesn't hold up tool calls.
 
 ## R11. A gate is blocking and you disagree
 

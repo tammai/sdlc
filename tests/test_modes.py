@@ -129,13 +129,6 @@ class ModesTest(ProjectTestCase):
             self.config(mode=mode)
             self.assertEqual(self.pre("pretooluse.py", "Bash", {"command": "rm -rf node_modules"}), expect, mode)
             self.assertEqual(self.pre("pretooluse.py", "Monitor", {"command": "git commit -m x"}), expect, mode)
-            payload = {"hook_event_name": "PostToolUse", "session_id": f"s-{mode}", "cwd": self.root,
-                       "tool_name": "Write", "tool_input": {"file_path": self.path("a.js"),
-                                                            "content": "el.innerHTML = userInput\n"}}
-            _, out, raw, _ = run_hook(HOOK("security_reminder_hook.py"), payload, self.root,
-                                      {"SECURITY_WARNINGS_STATE_DIR": self.path(f"state-{mode}")})
-            warned = "innerHTML" in (out or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
-            self.assertEqual(warned, mode == "full", raw)
 
     def test_the_session_status_line_names_the_mode_and_skips(self):
         self.init()
@@ -157,28 +150,6 @@ class ModesTest(ProjectTestCase):
         self.write("workbench.json", json.dumps({"repos": [{"name": "specs", "url": "x", "role": "specs"}]}))
         subprocess.run(["git", "init", "-q", self.path("specs")], check=True)
         self.assertEqual(self.pre("pretooluse.py", "Bash", {"command": "echo hi > specs/x.txt"}), "deny")
-
-    # AC-006
-    def test_skipped_security_review_turns_off_the_feature_reviews(self):
-        import sdlc_review_gate
-        git = ["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t"]
-        subprocess.run(git[:3] + ["init", "-q"], check=True)
-        self.write("src/a.ts", "export const a = 1\n")
-        subprocess.run(git + ["add", "-A"], check=True)
-        subprocess.run(git + ["commit", "-q", "-m", "init"], check=True)
-        base = subprocess.run(git + ["rev-parse", "--short", "HEAD"], capture_output=True,
-                              encoding="utf-8").stdout.strip()
-        self.write(".sdlc/state/login.md", STATE.format(stage=2).replace("Risk: low", "Risk: high")
-                   + f"Base: {base}\n")
-        self.write("src/b.ts", "export const b = 2\n")
-        subprocess.run(git + ["add", "-A"], check=True)
-        subprocess.run(git + ["commit", "-q", "-m", "b"], check=True)
-        sha = subprocess.run(git + ["rev-parse", "HEAD"], capture_output=True, encoding="utf-8").stdout.strip()
-        self.assertTrue(sdlc_review_gate.review_wanted(self.root))
-        self.assertFalse(sdlc_review_gate.decide(self.root, [sha], set()).get("off"))
-        self.config(skip=["security-review"])
-        self.assertFalse(sdlc_review_gate.review_wanted(self.root))
-        self.assertTrue(sdlc_review_gate.decide(self.root, [sha], set()).get("off"))
 
     # AC-007
     def stop_blocked(self):
@@ -269,16 +240,8 @@ class ModesTest(ProjectTestCase):
         self.assertEqual(sdlc_scopes.gate_root(self.path("api/src")), self.root)
         self.assertFalse(sdlc_scopes.advisory_from(self.path("api")))  # the workbench is full
         self.config(skip=["security-review"])
-        import sdlc_review_gate
-        self.assertTrue(sdlc_review_gate._review_skipped(self.path("api")))  # the workbench's skip counts
-
-    def test_always_still_forces_the_security_review_in_advisory(self):
-        self.config(mode="advisory")
-        payload = {"hook_event_name": "PostToolUse", "session_id": "s", "cwd": self.root, "tool_name": "Write",
-                   "tool_input": {"file_path": self.path("a.js"), "content": "el.innerHTML = userInput\n"}}
-        _, out, raw, _ = run_hook(HOOK("security_reminder_hook.py"), payload, self.root,
-                                  {"SECURITY_WARNINGS_STATE_DIR": self.path("state"), "SDLC_SECURITY_REVIEW": "always"})
-        self.assertIn("innerHTML", (out or {}).get("hookSpecificOutput", {}).get("additionalContext", ""), raw)
+        # the workbench's skip counts for its app repo (it now only skips the Review phase's security review)
+        self.assertIn("security-review", sdlc_scopes.skipped(sdlc_scopes.gate_root(self.path("api"))))
 
     def test_advisory_reaches_other_agents_through_the_host_adapter(self):
         os.makedirs(self.path(".claude"), exist_ok=True)

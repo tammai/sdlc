@@ -1,6 +1,6 @@
 # ADR 0030: A repo chooses full or advisory mode, and a full repo may skip named steps
 
-- **Status:** Accepted, 2026-11-23. Records: `.sdlc/2026-11-23-l-configurable-stages/change.md`. Related: [0019](0019-model-security-review-only-for-security-touched-work.md), [0029](0029-configurable-review-round-cap.md).
+- **Status:** Accepted, 2026-11-23; amended by [ADR 0041](0041-security-guidance-from-upstream.md): `skip security-review` turns off no hook review, sdlc has none. Records: `.sdlc/2026-11-23-l-configurable-stages/change.md`. Related: [0019](0019-model-security-review-only-for-security-touched-work.md), [0029](0029-configurable-review-round-cap.md).
 - **Deciders:** Tâm Mai.
 
 ## Context

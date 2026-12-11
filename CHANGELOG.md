@@ -4,6 +4,12 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+Migration: `3.29.0-security-guidance-companion` (the upgrade turns the companion on).
+
+- **The security hooks are Anthropic's `security-guidance` plugin, not a copy in sdlc** ([ADR 0041](docs/adr/0041-security-guidance-from-upstream.md)). The vendored hooks (`security_reminder_hook.py`, `llm.py`, `review_api.py`, `ensure_agent_sdk.py` and their modules, about 8,000 lines) are gone, with the reviewer venv sdlc built. Setup turns on `security-guidance@claude-plugins-official` as a default companion and writes `ENABLE_STOP_REVIEW=0` beside it, so its pattern warnings, commit and push reviews and live-key search run, and its review at every turn's end doesn't; sdlc's Review covers security-touched work. The plugin reviews every commit, not only security-touched ones as ADR 0019's gate did. `skip security-review` now skips only Review's security review.
+- **`/sdlc:doctor` shows a security review that never runs.** Its `security-guidance` row warns when the plugin is off for the repo, or when its log says no credentials reach it. The old row showed ✅ once the venv existed, while every review was skipped for want of credentials.
+- Context diet no longer marks `security-guidance` a duplicate of sdlc.
+
 ## 3.28.2 — 2026-12-10
 
 No migration: the change ships with the plugin.

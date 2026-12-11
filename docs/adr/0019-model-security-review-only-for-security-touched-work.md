@@ -1,6 +1,6 @@
 # ADR 0019: The model security review runs only for security-touched work
 
-- **Status:** Accepted, 2026-10-27. Amends [ADR 0015](0015-prove-only-where-it-pays.md): the turn-end review no longer runs on every change.
+- **Status:** Superseded by [ADR 0041](0041-security-guidance-from-upstream.md) (2026-12-11: the security hooks are the upstream plugin's, its turn-end review off by default). Accepted, 2026-10-27. Amends [ADR 0015](0015-prove-only-where-it-pays.md): the turn-end review no longer runs on every change.
 - **Deciders:** Tâm Mai, on a plugin audit's finding.
 
 ## Context

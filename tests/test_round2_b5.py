@@ -17,7 +17,6 @@ import diff_stats  # noqa: E402
 import prune  # noqa: E402
 import read_only_watch  # noqa: E402
 import sdlc_layout  # noqa: E402
-import sdlc_review_gate  # noqa: E402
 import sdlc_scopes  # noqa: E402
 import verify  # noqa: E402
 import verify_freshness as vf  # noqa: E402
@@ -63,11 +62,6 @@ class SpeedTest(ProjectTestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "work")
         sha = self.git("rev-parse", "HEAD")
-        calls = []
-        with counting(sdlc_review_gate, "_git", calls, lambda root, *args: args[:1] == ("diff-tree",)):
-            sdlc_review_gate.decide(self.root, [sha[:7]], set())
-        self.assertLessEqual(len(calls), 1, "the gate runs one diff-tree per commit")
-
         calls = []
         with counting(read_only_watch, "git", calls, lambda repo, *args: args[:1] == ("rev-parse",)):
             import gitq

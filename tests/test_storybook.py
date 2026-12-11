@@ -128,13 +128,10 @@ class StorybookRound1Test(StorybookCase):
         self.assertIn("verify.order", out)
 
     def test_the_build_output_is_never_drift_or_committed(self):
-        # SB6 (and code review r2: the hooks' security reviews skip it too)
+        # SB6
         import verify
         self.assertTrue(verify.GENERATED.search("storybook-static/index.html"))
         self.assertTrue(verify.GENERATED.search("packages/ui/storybook-static/iframe.html"))
-        sys.path.insert(0, os.path.join(PLUGIN_ROOT, "hooks"))
-        import gitutil
-        self.assertIn("storybook-static/", gitutil.SKIP_PATH_PATTERNS)
 
     def test_doctor_names_the_right_fix_for_each_problem(self):
         # code review r2: impeccable mode and a custom order get their own warning and hint

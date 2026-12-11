@@ -2532,6 +2532,16 @@ def companions(p=None):
     return [c for c in shipped if isinstance(c, dict) and PLUGIN_ID.match(str(c.get("id", "")))]
 
 
+ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def companion_env(c):
+    """The settings `env` a companion wants beside it (security-guidance's ENABLE_STOP_REVIEW=0, ADR 0041): names
+    and string values only, from the shipped defaults like the rest of the entry."""
+    env = c.get("env")
+    return {k: v for k, v in env.items() if ENV_NAME.match(str(k)) and isinstance(v, str)} if isinstance(env, dict) else {}
+
+
 SKILL_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
@@ -2600,6 +2610,7 @@ def cmd_enable_plugin(p, a):
             if market and source:
                 wanted.append(("extraKnownMarketplaces", market, source))
             wanted.append(("enabledPlugins", c["id"], True))
+            wanted += [("env", k, v) for k, v in companion_env(c).items()]
     # A plugin that clashes with sdlc is turned off for this repo only, on this machine; the user's setting elsewhere stays
     clash = {c["plugin"]: c for c in conflicts() if c.get("plugin")}
     turning_off = [(i, clash[i.split("@", 1)[0]]) for i in enabled_elsewhere(p) if i.split("@", 1)[0] in clash]
@@ -2681,16 +2692,20 @@ def unmerge_plugin_keys(p, path, merge_key):
     full = fixed_target(p, path)
     settings, removed, kept = read_json(full, {}), [], []
     clash = {c["plugin"] for c in conflicts() if c.get("plugin")}
+    env_values = {k: v for c in companions(p) for k, v in companion_env(c).items()}
     for tag in list(ours):
         section, _, key = str(tag).partition(".")
-        if section not in ("extraKnownMarketplaces", "enabledPlugins") or not key:
+        if section not in ("extraKnownMarketplaces", "enabledPlugins", "env") or not key:
             ours.remove(tag)  # not a shape sdlc writes: drop the record, touch nothing
             continue
         node = settings.get(section)
         if isinstance(node, dict) and key in node:
             # The lock records which keys sdlc wrote, not their values: enable-plugin writes false only for a
-            # conflicting plugin and true for the rest, so a key holding the other value was set by the user
-            if section == "enabledPlugins" and node[key] is not (key.split("@", 1)[0] not in clash):
+            # conflicting plugin and true for the rest, so a key holding the other value was set by the user; an
+            # env value other than the one a companion ships was too
+            if section == "env" and node[key] != env_values.get(key):
+                kept.append(tag)
+            elif section == "enabledPlugins" and node[key] is not (key.split("@", 1)[0] not in clash):
                 kept.append(tag)
             else:
                 del node[key]

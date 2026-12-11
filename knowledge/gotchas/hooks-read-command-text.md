@@ -3,7 +3,7 @@ type: gotcha
 title: Hooks that judge a Bash command by its text
 description: Commit review needs `git commit` in the visible command; parsing agent-written chains for the budget breaks on ordinary spellings; a hookify regex also reads quoted text.
 tags: [hooks, claude-code]
-updated: 2026-11-17
+updated: 2026-12-11
 ---
 
 # Hooks that judge a Bash command by its text
@@ -15,7 +15,7 @@ rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a pr
 - Review's budget hook refused the documented one-call Ship (`ship.py … && git commit -F …`) in the 2.0 evals, costing a turn each time.
 
 ## Cause
-- The commit review (`hooks/security_reminder_hook.py`) decides by matching `git commit` in the Bash call's `command`, then reads the SHA from its output; a commit made inside a script never matches. Its sdlc gate (`hooks/sdlc_review_gate.py`) reviews only while a feature is active, read from the working tree at PostToolUse, so setting `Status: done` in the same call used to switch the review off.
+- The commit review (the security-guidance plugin's since ADR 0041; sdlc's vendored copy did the same) decides by matching `git commit` in the Bash call's `command`, then reads the SHA from its output; a commit made inside a script never matches.
 - `hooks/prove_budget.py` parses the command to decide what to time out, and refuses what it can't parse. Agents write ordinary chains it can't: a backtick in a commit message, a leading `cd`, a trailing `| tail`.
 
 ## Fix

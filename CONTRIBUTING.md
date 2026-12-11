@@ -39,12 +39,11 @@ sdlc/
 │   ├── user_answer.py       lets the user's AskUserQuestion answer lift those two gates; denies pre-filled answers (original)
 │   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored)
 │   ├── hookify_run.py       the one hookify event run those three entry points share (patch on vendored)
-│   ├── security_reminder_hook.py + modules, sg-python.sh   security-guidance (vendored; patched to ask sdlc_review_gate.py)
-│   ├── stop_repos.py        the turn-end review's other workbench repos, diffed and named for the same review call (original)
+│   ├── sg-python.sh         the launcher that starts every hook with a working Python 3 (vendored from security-guidance, patched)
+│   ├── git_commands.py, reporesolve.py   which commands commit or push, and the directories a command works in (vendored from security-guidance, trimmed)
 │   ├── sdlc_scopes.py       the project's scopes, read one way by scripts and hooks; the workbench manifest, ## Repos and ## PRs (original)
 │   ├── gitq.py              the one way hooks and scripts run git: `core.fsmonitor=false`, UTF-8, never raises (original)
-│   ├── globmatch.py         committed globs (security areas, rule paths) matched in bounded time (original)
-│   └── sdlc_review_gate.py  while a feature is active: one commit security review per review-ready diff, skipped unless security-touched (original)
+│   └── globmatch.py         committed globs (security areas, rule paths) matched in bounded time (original)
 ├── core/                    hookify rule loader and engine (vendored, patched; see NOTICE.md)
 ├── knowledge/               this repo's own knowledge, same 3-tier spec as projects (sdlc:managing-knowledge)
 ├── scripts/
@@ -99,7 +98,7 @@ sdlc/
 ├── CHANGELOG.md  NOTICE.md  LICENSE  README.md
 ```
 
-Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `verify_freshness.py`, `sdlc_review_gate.py`, `stop_repos.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
+Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `verify_freshness.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
 
 ## Dev loop
 

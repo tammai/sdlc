@@ -41,7 +41,7 @@ Each review is a **fresh agent on `opus`**, never the context that wrote the cod
 |---|---|
 | Code (S, M in Claude Code) | Built-in `/code-review` (`high --max-findings all`). The agent rates the findings, and `scripts/review_report.py` writes the report and computes the verdict |
 | Code (L, and Codex / Cursor / Antigravity) | `code-reviewer` with the shared brief: every AC and must-never-break line, silent failures, test gaps rated 1–10 (8+ is high), simplifications, security basics, each failure mode traced |
-| Security | `code-reviewer` with the security-only brief, plus a dependency audit and the security hooks' session findings |
+| Security | `code-reviewer` with the security-only brief, plus a dependency audit |
 | UI | `ui-reviewer` with `design-system.md`, the spec and the diff |
 
 Round 1 reports **every** finding, with no length limit: its root cause, every place it shows, and what the fix must keep working. Unsure findings are marked `unconfirmed` and never fail the round.

@@ -54,6 +54,23 @@ class ContextDietTest(ProjectTestCase):
         self.assertNotIn("docx", src)  # a synced skill is not a personal one
         self.assertEqual(out["problems"], [])
 
+    def test_security_guidance_is_a_companion_not_a_duplicate(self):
+        # ADR 0041: sdlc relies on the upstream security-guidance plugin, so the diet never offers to turn it off
+        key, cache = "security-guidance@claude-plugins-official", ".claude/plugins/cache"
+        settings = json.loads(self.read("home/.claude/settings.json"))
+        settings["enabledPlugins"][key] = True
+        self.write("home/.claude/settings.json", json.dumps(settings))
+        installed = json.loads(self.read("home/.claude/plugins/installed_plugins.json"))
+        installed["plugins"][key] = [{"scope": "user", "installPath": self.path(f"home/{cache}/security-guidance")}]
+        self.write("home/.claude/plugins/installed_plugins.json", json.dumps(installed))
+        self.write(f"home/{cache}/security-guidance/commands/security-review.md", "---\ndescription: Review\n---\n")
+        out, src = self.diet()
+        self.assertTrue(src["sdlc"]["enabled"])
+        self.assertTrue(src["security-guidance"]["enabled"])
+        self.assertNotEqual(src["security-guidance"]["verdict"], "duplicate")
+        self.assertEqual(src["code-review"]["verdict"], "duplicate")
+        self.assertEqual(out["problems"], [])
+
     def test_a_settings_layer_linked_out_of_the_repo_is_skipped(self):
         # R2-M2 of 2026-11-22-s-fixed-writers-refuse-links: a linked project layer never decides what's on
         outside = self.outside_dir()
