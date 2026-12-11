@@ -84,7 +84,7 @@ jobs:
             git -C ../branch checkout --orphan dist
           fi
           cd ../branch
-          git rm -rq --ignore-unmatch .
+          git rm -rqf --ignore-unmatch .
           cp -a ../built/. .
           git add -A
           if git diff --cached --quiet; then echo "dist already matches $SRC"; exit 0; fi
