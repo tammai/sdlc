@@ -130,6 +130,31 @@ def add_judge(sub):
 # --- end judge ---
 
 
+# --- report (B3): verdicts and report.md, AC-008 AC-010 ---
+def cmd_report(args):
+    from bench import report
+    out = os.path.abspath(args.out)
+    res = report.write(out, seed=args.seed)
+    for name in res["missing"]:
+        say(f"no {name} in {out}")
+    for feat, f in res["features"].items():
+        v = f["verdicts"]
+        say(f"{feat}: cost {v['cost']['verdict']}, wall time {v['wall']['verdict']}, "
+            f"mutation score {v['mutation']['verdict']}")
+    if res["judging"] is not None:
+        say(f"judged quality: {res['judging']['call']}")
+    say(f"report in {os.path.join(out, 'report.md')}, numbers in {os.path.join(out, 'results.json')}")
+    return 0
+
+
+def add_report(sub):
+    p = sub.add_parser("report", help="verdicts for candidate against previous, and report.md")
+    p.add_argument("--out", required=True, help="the run area holding runs.jsonl")
+    p.add_argument("--seed", type=int, default=0, help="seeds the bootstrap interval")
+    p.set_defaults(fn=cmd_report)
+# --- end report ---
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="bench.py", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -154,6 +179,7 @@ def main(argv=None):
     p.add_argument("--timeout", type=int, default=600, help="seconds before one test command counts as hung")
     p.set_defaults(fn=cmd_score)
     add_judge(sub)
+    add_report(sub)
     args = ap.parse_args(argv)
     try:
         return args.fn(args)
