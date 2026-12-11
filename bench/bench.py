@@ -93,6 +93,43 @@ def cmd_score(args):
     return 2 if errors else 0
 
 
+# --- judge (B4): pairwise judging of candidate against previous, AC-009 ---
+def cmd_judge(args):
+    from bench import judge
+    judges = [j.strip() for j in args.judges.split(",") if j.strip()]
+    if not judges:
+        raise ValueError("--judges names no model")
+    out = os.path.abspath(args.out)
+    todo, _ = judge.pairs(judge.read_jsonl(os.path.join(out, "runs.jsonl")))
+    names = sorted({p["feature"] for p in todo})
+    requests = {f["name"]: f["request"] for f in features_mod.load(args.features_dir, names)} if names else {}
+    pending = judge.judge_area(out, requests, judges, seed=args.seed, claude=args.claude, yes=args.yes,
+                               jobs=args.jobs, timeout=args.timeout, log=say)
+    if not args.yes:
+        return 2
+    s = judge.summarise(judge.read_jsonl(os.path.join(out, "judgments.jsonl")))
+    wins = "; ".join(f"{j} {w['candidate_wins']}-{w['previous_wins']}" for j, w in s["per_judge"].items())
+    kappa = "n/a" if s["kappa"] is None else f"{s['kappa']:.2f}"
+    p = "n/a" if s["sign_test_p"] is None else f"{s['sign_test_p']:.3f}"
+    say(f"{pending} judge calls made; {s['pairs']} pairs judged, {s['skipped']} skipped; candidate-previous wins: "
+        f"{wins or 'none'}; kappa {kappa}, sign test p {p}: {s['call']}")
+    return 0
+
+
+def add_judge(sub):
+    p = sub.add_parser("judge", help="judge candidate against previous runs, pairwise (needs --yes)")
+    p.add_argument("--out", required=True, help="the run area holding runs.jsonl")
+    p.add_argument("--yes", action="store_true", help="ask the judges (each call costs money)")
+    p.add_argument("--seed", type=int, default=0, help="seeds each pair's A/B order")
+    p.add_argument("--judges", default="opus,sonnet", help="comma-separated models, two for kappa")
+    p.add_argument("--features-dir", help="where the features are (default bench/features), for the requests")
+    p.add_argument("--claude", default="claude", help="the claude executable")
+    p.add_argument("--jobs", type=int, default=2)
+    p.add_argument("--timeout", type=int, default=600, help="seconds before a judge call is given up")
+    p.set_defaults(fn=cmd_judge)
+# --- end judge ---
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="bench.py", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -116,6 +153,7 @@ def main(argv=None):
     p.add_argument("--jobs", type=int, default=2, help="runs scored at once")
     p.add_argument("--timeout", type=int, default=600, help="seconds before one test command counts as hung")
     p.set_defaults(fn=cmd_score)
+    add_judge(sub)
     args = ap.parse_args(argv)
     try:
         return args.fn(args)
