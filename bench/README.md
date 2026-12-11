@@ -47,6 +47,20 @@ python3 bench/bench.py judge --out ~/bench/3.30 --yes --seed 1        # --judges
 - **Judges:** each model answers one forced choice per packet through `claude -p` (no plugin, the prompt on stdin), as JSON `{"winner": "A"|"B", "reason": …}`. One line per pair and judge goes to `judgments.jsonl`, with the order and the winning arm; rerunning skips what's recorded and asks again where the reply was unreadable. Without `--yes` it prints the number of calls and starts none.
 - **Call:** each judge's wins, Cohen's κ between the two judges, and an exact two-sided sign test on the pairs they agree on. `candidate better` or `previous better` only when κ ≥ 0.6 and p < 0.05; otherwise `no call`.
 
+## Report
+
+```sh
+python3 bench/bench.py report --out ~/bench/3.30 [--seed 0]
+```
+
+Writes `report.md` and `results.json` (every number the report shows) into the run area, from `plan.json`, `runs.jsonl`, `scores.jsonl` and `judgments.jsonl`; a missing one is named in the report, not an error. The rules are in `thresholds.json`, set before any data; the report names it with its git blob hash (`git hash-object bench/thresholds.json`), and the `as_of` of `prices.json`.
+
+- **Table:** per feature, one row per arm (vanilla too, as a reference): runs, cost median and mean, wall median, mutation score mean and n/a count, hidden tests passed/total, existing tests green, mean lines outside the request, and the outcomes (finished; stopped, by gate; failed, by reason). Cost and wall time count every run, whatever its outcome.
+- **Cost and wall time:** the candidate's median against the previous release's: `better` when lower by at least `cost_median_change` / `wall_median_change` (15%; exactly 15% is a call), `worse` when higher by at least it, else `no call`.
+- **Mutation score:** the difference of means (candidate − previous, `n/a` runs left out and counted) with a percentile bootstrap interval (`bootstrap.resamples`, `bootstrap.confidence`, each side resampled with replacement, `random.Random(--seed)`): `better` or `worse` only when the interval excludes 0. The same seed gives the same interval.
+- Fewer than 2 values on either side: `no call`.
+- **Judged quality** (when `judgments.jsonl` exists): the judging summary, `no call` unless κ ≥ `kappa_min` and the sign test's p < `sign_test_alpha`.
+
 ## Files
 
 | Path | What |
@@ -59,3 +73,4 @@ python3 bench/bench.py judge --out ~/bench/3.30 --yes --seed 1        # --judges
 | `outcome.py` | finished, stopped or failed |
 | `metrics.py`, `mutation.py`, `globs.py` | `score`: mutation score, hidden and existing tests, lines changed; the feature globs |
 | `judge.py` | normalised pairwise packets, the judge calls, κ and the sign test |
+| `stats.py`, `report.py`, `thresholds.json` | `report`: the verdicts, `report.md` and `results.json` |

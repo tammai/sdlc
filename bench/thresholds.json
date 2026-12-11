@@ -1,0 +1,1 @@
+{"cost_median_change": 0.15, "wall_median_change": 0.15, "bootstrap": {"resamples": 10000, "confidence": 0.95}, "kappa_min": 0.6, "sign_test_alpha": 0.05}
