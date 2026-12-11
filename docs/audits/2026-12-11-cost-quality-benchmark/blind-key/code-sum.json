@@ -1,0 +1,42 @@
+{
+ "#01": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r5"
+ },
+ "#02": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1"
+ },
+ "#03": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r2"
+ },
+ "#04": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r3"
+ },
+ "#05": {
+  "arm": "vanilla",
+  "run": "van-sum-r3"
+ },
+ "#06": {
+  "arm": "vanilla",
+  "run": "van-sum-r2"
+ },
+ "#07": {
+  "arm": "vanilla",
+  "run": "van-sum-r5"
+ },
+ "#08": {
+  "arm": "vanilla",
+  "run": "van-sum-r1"
+ },
+ "#09": {
+  "arm": "vanilla",
+  "run": "van-sum-r4"
+ },
+ "#10": {
+  "arm": "sdlc",
+  "run": "feat-start-3.29.1-r4"
+ }
+}

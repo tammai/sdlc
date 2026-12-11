@@ -1,0 +1,62 @@
+{
+ "#01": {
+  "arm": "team",
+  "run": "team-hmac-r3"
+ },
+ "#02": {
+  "arm": "vanilla",
+  "run": "van-hmac-r3"
+ },
+ "#03": {
+  "arm": "vanilla",
+  "run": "van-hmac-r1"
+ },
+ "#04": {
+  "arm": "vanilla",
+  "run": "van-hmac-r5"
+ },
+ "#05": {
+  "arm": "vanilla",
+  "run": "van-hmac-r2"
+ },
+ "#06": {
+  "arm": "team",
+  "run": "team-hmac-r4"
+ },
+ "#07": {
+  "arm": "team",
+  "run": "team-hmac-r5"
+ },
+ "#08": {
+  "arm": "vanilla",
+  "run": "van-hmac-r4"
+ },
+ "#09": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r4"
+ },
+ "#10": {
+  "arm": "team",
+  "run": "team-hmac-r2"
+ },
+ "#11": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r2"
+ },
+ "#12": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1"
+ },
+ "#13": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r3"
+ },
+ "#14": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r5"
+ },
+ "#15": {
+  "arm": "team",
+  "run": "team-hmac-r1"
+ }
+}
