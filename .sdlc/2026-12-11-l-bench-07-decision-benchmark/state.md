@@ -10,8 +10,8 @@ Started: 2026-12-11
 Base: 5e97366
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Slice: B1   Slice base: 5e97366   Slice gates: none
-Verified: 5e97366 tree 1d9faec2e7eca8ec124416c1047383d36cebb35c
+Verified: 18c9e66 tree bf3eab8c6f6bb71fe025e70739cb5b2711e78653
+Slice: B2   Slice base: 18c9e66   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -47,6 +47,7 @@ parts in fresh sessions (backlog.md), each part inline
 - command `bench.py plan|run|score|judge|report|check-features` — AC-001
 
 ## Test lock
+- `tests/test_bench_mutation.py` sha256:f104852abc8de9b1ffd70bef876126559447d0e8f0efcd1263ad32aaef0765fe
 - `tests/test_bench_outcome.py` sha256:5ec50d818d45b342e8b89c7c974656dfe7da011f8437f785646a1f7d25846a2d
 - `tests/test_bench_runner.py` sha256:bf46834a87630d5aad2b41dc916ca2d9d68501d0fdc9ab404de94cba5e7d2349
 - `tests/test_bench_schedule.py` sha256:ecf2fae2c5722345e9ae32324dee35e0062f0c6b853f566c9177da9be131c9e0
@@ -62,6 +63,10 @@ parts in fresh sessions (backlog.md), each part inline
 - 2026-12-11 tests/bench_helpers.py What: shared fixtures for the bench tests (toy features, fake claude, a plugin repo with two tags). Why: four test files use them. Effect: test-only.
 - 2026-12-11 bench/__init__.py bench/features.py What: the package marker and the feature loader, files the plan's task list left out. Why: bench/ is a package so its modules don't collide with test modules; features load in one place. Effect: none outside bench/.
 - 2026-12-11 bench internals What: module-level names in bench/ (FeatureError RunError Runner active_state append_jsonl arm_kind build_plan call_claude changed classify cmd_plan cmd_run common default_root export_plugin git load load_one load_prices main price_for project_dir read_jsonl run_cost safe say tree_hash). Why: helpers of the maintainer tool, imported only by bench/ and its tests; the tool's surface is the bench.py command. Effect: no public surface; bench/ never ships.
+- 2026-12-11 B2 built by an Orca worker What: B2 ran in a parallel worktree (bench-b2-score) and was merged; its red step was recorded at Base with verify.py red --at. Why: the user asked to run the independent parts in parallel. Effect: same tests, red at Base, then green.
+- 2026-12-11 bench/mutation.py What: mutation record adds timed_out names; test commands run with PYTHONDONTWRITEBYTECODE=1; install runs in a scratch copy only when it has no node_modules. Why: a hung mutant is listed as killed; a same-size mutant swapped within a second reused stale bytecode. Effect: one extra key in scores.jsonl; none for node features.
+- 2026-12-11 bench/globs.py bench/metrics.py What: the glob walk skips .git and node_modules; the no-tests check precedes the own-suite check; lockfiles, .sdlc/, .claude/ and CLAUDE.md left out of line counts; lines_outside_request null without request_paths; an unreadable vitest report is total null; a run that can't be scored is named, not recorded, and score exits 2. Why: cases the spec left open. Effect: as described in bench/README.md.
+- 2026-12-11 bench internals B2 What: module-level names CONTRACT LOCKFILES NOT_THE_WORK counted diff_rows existing_green hidden_tests lines parse_numstat score_all score_run summary _git INSTALL_OUTPUT ScoreError copy_repo impl_swap mutant_names mutation_score na overlay run_cmd SKIP_DIRS compile_glob files match cmd_score. Why: helpers of the maintainer tool; its surface is the bench.py command. Effect: no public surface; bench/ never ships.
 
 ## Open questions
 -
