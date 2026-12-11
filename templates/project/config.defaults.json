@@ -84,6 +84,14 @@
       "default": true
     },
     {
+      "id": "security-guidance@claude-plugins-official",
+      "marketplace": "claude-plugins-official",
+      "source": {"source": "github", "repo": "anthropics/claude-plugins-official"},
+      "why": "Anthropic's security review: pattern warnings on edits, a model review of every commit and push, and a search of commits for live keys; its review at each turn's end is off (ENABLE_STOP_REVIEW=0), since sdlc's own Review covers security-touched work",
+      "default": true,
+      "env": {"ENABLE_STOP_REVIEW": "0"}
+    },
+    {
       "id": "design@knowledge-work-plugins",
       "marketplace": "knowledge-work-plugins",
       "source": {"source": "github", "repo": "anthropics/knowledge-work-plugins"},

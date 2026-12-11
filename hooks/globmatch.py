@@ -1,8 +1,7 @@
 """Matching a committed glob (`**`, `*`, `?`, `{a,b}`; `[` is literal) against a repo-relative path, in time that a
-hostile glob can't blow up: the commit review's security areas and doctor's rule paths come from files anyone can
-commit.
+hostile glob can't blow up: the security and UI areas and doctor's rule paths come from files anyone can commit.
 
-The language is exactly the one the commit review's old regex had (sdlc_review_gate._glob_re before c9e318b):
+The language is exactly the one the old commit-review gate's regex had (`_glob_re` before c9e318b):
 `**/` is an optional `.*/`, any other `**` is `.*`, `*` is `[^/]*`, `?` is `[^/]`, `{a,b}` (up to the first `}`) is
 an alternation of literals, anything else is literal; anchored at both ends. But instead of a backtracking regex, the
 glob is compiled into a small automaton and run over the path with a set of states (Thompson's construction), so the

@@ -347,7 +347,8 @@ class ScaffoldTest(ProjectTestCase):
         self.installed()
         self.sc("enable-plugin")
         self.assertEqual(self.read_json(".claude/settings.local.json")["enabledPlugins"],
-                         {"sdlc@sdlc": True, "sdlc-extras@sdlc": True, "sdlc-stepper@sdlc": True})
+                         {"sdlc@sdlc": True, "sdlc-extras@sdlc": True, "sdlc-stepper@sdlc": True,
+                          "security-guidance@claude-plugins-official": True})  # Anthropic's, ADR 0041
         # Anthropic's design plugin is offered, off by default, and named with --with it brings its marketplace
         out = self.sc("enable-plugin", "--with", "design@knowledge-work-plugins")
         self.assertIn({"id": "design@knowledge-work-plugins", "on": True},
@@ -356,6 +357,51 @@ class ScaffoldTest(ProjectTestCase):
         self.assertTrue(local["enabledPlugins"]["design@knowledge-work-plugins"])
         self.assertEqual(local["extraKnownMarketplaces"]["knowledge-work-plugins"],
                          {"source": {"source": "github", "repo": "anthropics/knowledge-work-plugins"}})
+
+    SG = "security-guidance@claude-plugins-official"
+
+    def shipped_defaults(self):
+        with open(os.path.join(PLUGIN_ROOT, "templates/project/config.defaults.json"), encoding="utf-8") as f:
+            self.template("templates/project/config.defaults.json", f.read())
+        self.init()
+        self.installed()
+
+    def test_enable_plugin_writes_security_guidance_env_beside_it(self):
+        # ADR 0041: the companion's turn-end review is off, in the same settings file that turns the plugin on
+        self.shipped_defaults()
+        local = ".claude/settings.local.json"
+        self.write(local, json.dumps({"env": {"MY_VAR": "x"}}))
+        out = self.sc("enable-plugin")
+        self.assertIn(f"enabledPlugins.{self.SG}", out["added"])
+        self.assertIn("env.ENABLE_STOP_REVIEW", out["added"])
+        settings = self.read_json(local)
+        self.assertIs(settings["enabledPlugins"][self.SG], True)
+        self.assertEqual(settings["env"], {"MY_VAR": "x", "ENABLE_STOP_REVIEW": "0"})
+        self.assertIn("env.ENABLE_STOP_REVIEW", self.lock()["merged"][".claude/settings.local.json#plugin"])
+        self.assertFalse(os.path.exists(self.path(".claude/settings.json")))
+        self.assertEqual(self.sc("enable-plugin")["added"], [])  # idempotent
+        # --remove takes back the value it wrote; the user's own env stays
+        out = self.sc("enable-plugin", "--remove")
+        self.assertIn("env.ENABLE_STOP_REVIEW", out["removed"])
+        self.assertEqual(self.read_json(local)["env"], {"MY_VAR": "x"})
+        self.assertNotIn(self.SG, self.read_json(local).get("enabledPlugins", {}))
+
+    def test_removing_the_companion_env_keeps_a_value_the_user_changed(self):
+        self.shipped_defaults()
+        local = ".claude/settings.local.json"
+        self.sc("enable-plugin")
+        settings = self.read_json(local)
+        settings["env"]["ENABLE_STOP_REVIEW"] = "1"  # the user wants the turn-end review back
+        self.write(local, json.dumps(settings))
+        out = self.sc("enable-plugin", "--remove")
+        self.assertIn("env.ENABLE_STOP_REVIEW", out["kept"])
+        self.assertNotIn("env.ENABLE_STOP_REVIEW", out["removed"])
+        self.assertEqual(self.read_json(local)["env"], {"ENABLE_STOP_REVIEW": "1"})
+        # a value the user set before sdlc did is never recorded as sdlc's, so it is never touched
+        self.sc("enable-plugin")
+        self.assertNotIn("env.ENABLE_STOP_REVIEW", self.lock()["merged"][".claude/settings.local.json#plugin"])
+        self.sc("enable-plugin", "--remove")
+        self.assertEqual(self.read_json(local)["env"], {"ENABLE_STOP_REVIEW": "1"})
 
     def test_enable_plugin_team_commits_the_on_keys_and_keeps_turn_offs_local(self):
         self.template("templates/project/config.defaults.json", json.dumps({

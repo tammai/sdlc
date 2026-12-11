@@ -19,7 +19,7 @@
 # Args after the shim path are passed straight through to the chosen
 # interpreter, so the hooks.json invocation is:
 #   bash "${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh" \
-#        "${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py"
+#        "${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse.py"
 set -e
 
 # Opt-in timing (SDLC_HOOK_TIMES=1): run this launcher again, untimed, and append the hook's wall-clock time to

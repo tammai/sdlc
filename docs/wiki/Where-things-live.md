@@ -100,4 +100,4 @@ Put in tier 1 only what nearly every task needs. **Learn** (before the final com
 | Ralph loop state | `.claude/ralph-loop.local.md` |
 | Personal hookify rules | `.claude/hookify.<name>.local.md` (git-ignored) |
 | Team hookify rules | `.claude/hookify/<name>.md` (committed) |
-| Security hook state, reviewer venv | `$SECURITY_WARNINGS_STATE_DIR`, else `$CLAUDE_CONFIG_DIR/security/`, else `~/.claude/security/` (venv: `agent-sdk-venv`) |
+| The security-guidance plugin's state and log | `$CLAUDE_CONFIG_DIR/security/`, else `~/.claude/security/` (`log.txt`; the plugin's own, see its README) |

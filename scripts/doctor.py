@@ -108,23 +108,42 @@ def check_environment(r, root):
         r.add(g, tool, "ok" if found else status, found or f"not found (needed for {needed_for})",
               None if found else f"install {tool}")
     if not claude:
-        r.add(g, "security reviewer env", "skip", no_claude)
+        r.add(g, "security-guidance", "skip", no_claude)
+        return
+    check_security_guidance(r, g, root)
+
+
+SECURITY_GUIDANCE = "security-guidance@claude-plugins-official"
+
+
+def check_security_guidance(r, g, root):
+    """The commit and push security reviews are Anthropic's security-guidance plugin's (ADR 0041): on for this repo
+    (the user's settings, then the repo's, then its local file, the last one set wins), and getting credentials. Its
+    model reviews skip silently without them; its log says so, and this is the one place the user would see it. Every
+    session on the machine writes that log, so only its newest word counts: a review that ran, or a skip."""
+    config = scaffold.claude_config_dir()
+    on = None
+    for path in (os.path.join(config, "settings.json"), os.path.join(root, ".claude", "settings.json"),
+                 os.path.join(root, ".claude", "settings.local.json")):
+        plugins = scaffold.read_json(path, {}).get("enabledPlugins")
+        if isinstance(plugins, dict) and isinstance(plugins.get(SECURITY_GUIDANCE), bool):
+            on = plugins[SECURITY_GUIDANCE]
+    if not on:
+        r.add(g, "security-guidance", "warn", "off for this repo: no commit or push security review, no pattern warnings",
+              f"/sdlc:setup turns it on (or /plugin install {SECURITY_GUIDANCE})")
         return
     try:
-        from hooks import _base  # the security hooks' own resolver and install check
-        state = _base.state_dir()
-        if _base.llm_reviews_switched_off():
-            r.add(g, "security reviewer env", "skip", "model reviews are switched off by environment variables")
-        elif _base.agent_sdk_installed(state):
-            r.add(g, "security reviewer env", "ok", os.path.join(state, "agent-sdk-venv"))
-        else:
-            r.add(g, "security reviewer env", "warn",
-                  f"not built in {state}. A session start builds it in the background, but only when the security "
-                  "hooks receive credentials (a Claude Code sign-in or ANTHROPIC_API_KEY); without them the "
-                  "model reviews are skipped and pattern warnings still work",
-                  f"keep a signed-in session open for about a minute · {RUNBOOK} R2")
-    except ImportError as e:
-        r.add(g, "security reviewer env", "skip", f"security hook modules not importable: {e}")
+        with open(os.path.join(config, "security", "log.txt"), encoding="utf-8", errors="replace") as f:
+            tail = f.readlines()[-300:]
+    except OSError:
+        tail = []
+    last = next((line for line in reversed(tail) if "no API credentials" in line or "Review usage:" in line), "")
+    if "no API credentials" in last:
+        r.add(g, "security-guidance", "warn", "on, but its model reviews are skipped: no credentials reach it "
+              "(its log says `no API credentials`); pattern warnings still run",
+              "see the Credentials section of the security-guidance README (a sign-in, ANTHROPIC_API_KEY or a gateway)")
+    else:
+        r.add(g, "security-guidance", "ok", "on for this repo")
 
 
 # --- plugin ---------------------------------------------------------------------------------

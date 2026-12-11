@@ -50,19 +50,15 @@ class CleanupTest(unittest.TestCase):
         for rel in IMPORTS_CHECKED:
             with self.subTest(rel):
                 self.assertEqual(unused_imports(rel), [])
-        gone = {"hooks/sdlc_review_gate.py": "def _active_feature(", "hooks/globmatch.py": "def judgeable(",
-                "scripts/doctor.py": "judgeable", "hooks/llm.py": "_ADAPTIVE_THINKING_MODELS",
+        gone = {"hooks/globmatch.py": "def judgeable(", "scripts/doctor.py": "judgeable",
                 "tests/test_trust_anchor.py": "def slice_in_one_turn("}
         for rel, text in gone.items():
             with self.subTest(rel):
                 self.assertNotIn(text, read(rel))
-        self.assertIn("filter_by_severity", read("NOTICE.md"))  # kept for upstream parity, and said so
 
     def test_small_copies_exist_once(self):
         self.assertIs(verify.ac_entries, spec_lock.entries)
         self.assertNotIn("Acceptance criteria\\s", read("scripts/objects.py"))
-        self.assertNotIn("def _plugin_version_int", read("hooks/ensure_agent_sdk.py"))
-        self.assertEqual(read("hooks/llm.py").count('"CLAUDE_CODE_USE_BEDROCK"'), 1)
         self.assertNotIn("def rule_paths", read("scripts/doctor.py"))
         resolver = 'os.environ.get("CLAUDE_CONFIG_DIR")'
         scripts = [f for f in os.listdir(os.path.join(PLUGIN_ROOT, "scripts")) if f.endswith(".py")]

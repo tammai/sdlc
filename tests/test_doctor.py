@@ -67,7 +67,7 @@ class DoctorTest(ProjectTestCase):
         checks, _ = self.doctor()
         self.assertEqual(checks[("environment", "hook python")]["status"], "ok")  # the launcher the hooks start with
         for key in [("environment", "python"), ("environment", "hook python"), ("environment", "git"),
-                    ("environment", "gh"), ("environment", "jq"), ("environment", "security reviewer env"),
+                    ("environment", "gh"), ("environment", "jq"), ("environment", "security-guidance"),
                     ("plugin", "version"), ("plugin", "hook scripts")]:
             self.assertIn(key, checks)
         self.assertEqual(checks[("plugin", "hook scripts")]["status"], "ok")
@@ -456,8 +456,45 @@ class DoctorTest(ProjectTestCase):
         self.setup_repo()
         self.lock(hosts=["cursor"])
         checks, _ = self.doctor()
-        for name in ("jq", "security reviewer env"):
+        for name in ("jq", "security-guidance"):
             self.assertEqual(checks[("environment", name)]["status"], "skip", name)
+
+    def security_guidance(self, log=None, **plugins):
+        """The security-guidance check's row, with CLAUDE_CONFIG_DIR in the test folder: `plugins` maps a settings
+        file (user, project, local) to whether it enables the plugin; `log` is security/log.txt's text."""
+        config = self.path("claude-config")
+        os.makedirs(config, exist_ok=True)
+        files = {"user": os.path.join("claude-config", "settings.json"), "project": ".claude/settings.json",
+                 "local": ".claude/settings.local.json"}
+        for layer, on in plugins.items():
+            self.write(files[layer], json.dumps({"enabledPlugins": {"security-guidance@claude-plugins-official": on}}))
+        if log is not None:
+            self.write("claude-config/security/log.txt", log)
+        return self.doctor(CLAUDE_CONFIG_DIR=config)[0][("environment", "security-guidance")]
+
+    def test_security_guidance_off_warns(self):
+        row = self.security_guidance()
+        self.assertEqual(row["status"], "warn")
+        self.assertIn("off", row["detail"])
+        self.assertIn("security-guidance@claude-plugins-official", row["fix"])
+        self.assertEqual(self.security_guidance(user=True, local=False)["status"], "warn")  # the local file wins
+
+    def test_security_guidance_on_without_credentials_warns(self):
+        log = "".join(f"line {i}\n" for i in range(20)) + "2026-12-11 stop review skipped: no API credentials\n"
+        row = self.security_guidance(log=log, user=True)
+        self.assertEqual(row["status"], "warn")
+        self.assertIn("no API credentials", row["detail"])
+
+    def test_security_guidance_on_with_a_quiet_log_is_ok(self):
+        self.assertEqual(self.security_guidance(project=True)["status"], "ok")  # no log yet
+        old = "2026-12-01 no API credentials\n" + "".join(f"review ran {i}\n" for i in range(300))
+        self.assertEqual(self.security_guidance(log=old, project=True)["status"], "ok")  # past the last 300 lines
+
+    def test_security_guidance_reads_only_the_logs_newest_word(self):
+        # every session on the machine writes the one log: another session's skip before a review that ran is not this
+        skip, ran = "x Stop hook: no API credentials\n", "x Review usage: review=commit model=claude-opus-5-5\n"
+        self.assertEqual(self.security_guidance(log=skip + ran, user=True)["status"], "ok")
+        self.assertEqual(self.security_guidance(log=ran + skip, user=True)["status"], "warn")
 
     def test_agents_md_out_of_date_warns(self):
         self.setup_repo()

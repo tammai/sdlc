@@ -53,14 +53,6 @@ class SuiteTest(unittest.TestCase):
         wb = read("tests/test_workbench.py")
         self.assertNotIn("hidden += [", wb)  # the six deny cases ran twice
         self.assertNotIn("def test_an_other_repos_finding_is_stored_as_its_repo_names_the_file", wb)
-        server_class = wb.split("class StopReviewEveryRepo", 1)[1].split("\nclass ", 1)[0]
-        for name in ("test_an_other_repo_is_diffed_only_from_what_this_turn_can_vouch_for",
-                     "test_names_are_paths_from_the_sessions_cwd",
-                     "test_the_other_repos_files_are_ranked_by_their_own_paths",
-                     "test_a_repo_touched_early_in_a_long_turn_is_not_trimmed",
-                     "test_only_repos_the_review_gate_wants_are_added",
-                     "test_a_plain_repo_with_a_nested_repo_adds_nothing"):  # need no fake API server
-            self.assertNotIn(f"def {name}", server_class)
         self.assertIsNone(re.search(r"self\.run_in\(shell, root\)\[:2\], \(0, \"ok\"\), self\.run_in\(",
                                     read("tests/test_setup_skill_shell.py")))
         self.assertIn("def setUpClass", read("tests/test_doctor.py"))

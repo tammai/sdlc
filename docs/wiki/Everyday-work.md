@@ -65,7 +65,7 @@ You can also paste a GitHub issue, Linear or Jira link.
 Auth, payments, secrets, PII, schema migrations, or a breaking public API change → `Risk: high`. Risk doesn't change the track; it changes which reviews fire and, on M, adds the two stops.
 
 - **Keep `areas.sensitive` and `areas.migrations` right** in `.sdlc/config.json`. A sensitive path they miss gets no security review.
-- **While you build:** security hooks warn on risky edits. On a security-touched feature they also review the diff at turn end and after a commit. Build commits on a feature branch are batched and reviewed with the next review-ready commit. Address each finding, or acknowledge it with a reason.
+- **While you build:** the security-guidance plugin warns on risky edits and reviews each commit and push. Address each finding, or acknowledge it with a reason.
 - **After the build:** a **security review** runs (a `code-reviewer` with the security-only brief plus a dependency audit). On S it always runs, unless the repo's config skips it (`skip: security-review`). On M and L, where you pick, you can decline it. On a backlog it runs once, at feature close.
 - **Gate:** no critical or high finding open and no secrets in the diff, recorded in `## Review`.
 - **DB migrations and production deploys are hard stops.** Say go explicitly.

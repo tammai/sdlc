@@ -17,8 +17,7 @@ Usage: ship.py [--root DIR] FEATURE [--message SUBJECT] [--review TEXT] [--note 
      first push was that branch), switches to a new branch named after the feature; one that exists already is
      refused. This comes before the state moves, so a refusal leaves the state file as it was.
   5. `state.py advance FEATURE 4 --gate pass --verified <head> <tree>` (already at Stage 4 is fine), then
-     `state.py set FEATURE Status done`, so the kept record says done; the commit review still reviews this commit
-     as the feature's (hooks/sdlc_review_gate.py: the commit that finishes a feature).
+     `state.py set FEATURE Status done`, so the kept record says done.
   6. Stages every changed and untracked file except .sdlc/.work/, state.py's control contract and what the tests
      leave behind (`__pycache__`, caches), and writes the commit message (SUBJECT, by default the change file's
      title, then `Record: <change>`) to .sdlc/.work/commit-msg.txt.
@@ -418,7 +417,7 @@ def ui_evidence(root, feature, paths, base):
 
 def ui_globs(root):
     """The plugin's `areas.ui` globs plus any the repo's config adds: config is agent-writable, so it can add
-    areas, never take one away (as the commit review's security areas)."""
+    areas, never take one away (as the security areas)."""
     import scaffold  # noqa: PLC0415
     globs = list(scaffold.effective_config({}).get("areas", {}).get("ui", []))
     cfg, why = sdlc_scopes.repo_config(root, missing=None)

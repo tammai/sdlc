@@ -24,7 +24,7 @@ class GlobMatchTest(unittest.TestCase):
         # end-of-push review r1 H1: a `**` inside a segment crossed `/` in the old matcher; an area may only grow
         import re
 
-        def old(pattern):  # sdlc_review_gate._glob_re before c9e318b
+        def old(pattern):  # the review gate's _glob_re before c9e318b
             out, i = "", 0
             while i < len(pattern):
                 c = pattern[i]
@@ -58,16 +58,15 @@ class GlobMatchTest(unittest.TestCase):
             for path in paths:
                 self.assertEqual(globmatch.glob_match(pattern, path), bool(rx.match(path)), (pattern, path))
 
-    def test_a_hostile_security_area_cannot_stall_the_commit_review(self):
-        # .sdlc/2026-11-22-s-gate-glob-stall AC-001: areas come from a committed config; the old regex took > 10 s
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); import sdlc_review_gate as g, re\n"
-                "rx = (g._glob_re(sys.argv[2]) if hasattr(g, '_glob_re') else g.globmatch.Glob(sys.argv[2]))\n"
-                "rx.match('a' * 4000)\n")
+    def test_a_hostile_committed_glob_cannot_stall_the_match(self):
+        # .sdlc/2026-11-22-s-gate-glob-stall AC-001: globs come from a committed config; the old regex took > 10 s
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import globmatch\n"
+                "globmatch.Glob(sys.argv[2]).match('a' * 4000)\n")
         for glob in ("*" * 60 + "z", "*a" * 20 + "z", "{a,b}" * 30 + "x"):
             try:
                 subprocess.run([sys.executable, "-c", code, HOOKS, glob], check=True, timeout=10, capture_output=True)
             except subprocess.TimeoutExpired:
-                self.fail(f"the commit review's area match stalled on {glob[:12]}…")
+                self.fail(f"the glob match stalled on {glob[:12]}…")
         self.assertFalse(globmatch.glob_match("{a,b}" * 30 + "x", "anything"))  # judged exactly, still fast
         import time  # end-of-push review r1 SH-H7: many `**` against a deep path
         t = time.monotonic()
