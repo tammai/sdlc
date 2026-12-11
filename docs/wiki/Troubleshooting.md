@@ -43,6 +43,7 @@ Below, `state.py` means `python3 <plugin>/scripts/state.py <command> <feature> â
 1. **Off for this repo:** run `/sdlc:setup` again (its `enable-plugin` step adds it), or `/plugin install security-guidance@claude-plugins-official`. Right after setup, `/plugin` may list it as "not cached": run `/reload-plugins` or start a new session.
 2. **No credentials:** follow the Credentials section of the plugin's README. A session started with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY` or `DO_NOT_TRACK` set doesn't pass the sign-in to plugins.
 3. Its log, `security/log.txt` in Claude Code's config folder, says `no API credentials` for each skip.
+4. **Another repo still on an older sdlc:** a repo with sdlc installed at project scope keeps that version, and before 3.29.0 sdlc ran its own copy of the security hook, which writes the same log. `claude plugin list` shows each scope's version; `claude plugin update sdlc@sdlc --scope project`, run in that repo, moves it.
 
 ## R3. Security hook is too noisy or too slow
 
