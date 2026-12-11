@@ -46,6 +46,7 @@ One line per doc: path — what it answers (≤12 words). Keep this file under ~
 - [gotchas/git-paths-from-a-subfolder.md](gotchas/git-paths-from-a-subfolder.md) — diff names paths from the top, ls-files from the cwd: run git at the top
 - [gotchas/a-pending-relaxation-compares-to-the-accepted-value.md](gotchas/a-pending-relaxation-compares-to-the-accepted-value.md) — a loosening setting holds the accepted value, not the default, until replied
 - [gotchas/harness-prompt-outweighs-project-text.md](gotchas/harness-prompt-outweighs-project-text.md) — project text loses to the harness or a busy phase: check it in code
+- [gotchas/a-project-pin-keeps-old-hooks-running.md](gotchas/a-project-pin-keeps-old-hooks-running.md) — a repo's project-scope install keeps old hooks; update each scope
 
 ## Runbooks
 - [../docs/runbook.md](../docs/runbook.md) — maintainer procedures: releases, smoke test, phase rules, scaffold internals
