@@ -10,8 +10,8 @@ Started: 2026-12-11
 Base: 5e97366
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 434b18b tree 2500d4260c89cee23c54d7775a2eedb248f600e6
-Slice: B4   Slice base: 434b18b   Slice gates: none
+Verified: fb08399 tree 6ebb69d366bf33b1b4cb025c400bc7ca90ad242c
+Slice: B3   Slice base: fb08399   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -50,8 +50,10 @@ parts in fresh sessions (backlog.md), each part inline
 - `tests/test_bench_judge.py` sha256:6c5306e694de1cc15d09d94842c8ac935a40bc0077deb0e9439e1936cb67a9a4
 - `tests/test_bench_mutation.py` sha256:f104852abc8de9b1ffd70bef876126559447d0e8f0efcd1263ad32aaef0765fe
 - `tests/test_bench_outcome.py` sha256:5ec50d818d45b342e8b89c7c974656dfe7da011f8437f785646a1f7d25846a2d
+- `tests/test_bench_report.py` sha256:896b859e96bd6b3f834eb2a3ea61066ca600f98d73e16c1cfcdc265066454dda
 - `tests/test_bench_runner.py` sha256:bf46834a87630d5aad2b41dc916ca2d9d68501d0fdc9ab404de94cba5e7d2349
 - `tests/test_bench_schedule.py` sha256:ecf2fae2c5722345e9ae32324dee35e0062f0c6b853f566c9177da9be131c9e0
+- `tests/test_bench_stats.py` sha256:73bde239112c7d3e8c8307a1c4005b7d17380177f2c5ae92268686bc2f628146
 - `tests/test_bench_transcripts.py` sha256:17a5ee4bf6766a4c2ed9376cac23345bdb3f2b8004015ce8b522cbac5723bb57
 
 ## Gate log
@@ -72,6 +74,9 @@ parts in fresh sessions (backlog.md), each part inline
 - 2026-12-11 bench/judge.py What: the prompt goes to claude on stdin; test files recognised by name or folder, not feature.json's tests globs; the request read from feature.json and each packet saved to judge/packets/; skipped pairs and unreadable replies recorded in judgments.jsonl (an unreadable one asked again); kappa 1.0 when both judges gave one same answer throughout. Why: argv size limits, B2's globs weren't merged yet, judges need the request, summarise counts skips from judgments alone. Effect: stdin to the real CLI not yet tried.
 - 2026-12-11 bench/bench.py judge What: judge also takes --jobs and --timeout. Why: parallel judge calls, a hung call given up. Effect: CLI only.
 - 2026-12-11 bench internals B4 What: module-level names ALPHA HASH_COMMENTS IMPORT_LINE JudgeError KAPPA_MIN PROMPT SCRUB SKIP_DIRS SKIP_NAMES SLASH_COMMENTS TEST_DIRS TEST_NAME ab_order ask changed_files is_test judge_area normalise packet pairs parse_verdict scrub strip_comments summarise add_judge cmd_judge. Why: helpers of the maintainer tool; its surface is the bench.py command. Effect: no public surface; bench/ never ships.
+- 2026-12-11 B3 built by an Orca worker What: B3 ran in a parallel worktree (bench-b3-report) and was merged; red recorded with bench/stats.py and bench/report.py set aside. Why: the user asked to run the independent parts in parallel. Effect: same tests, red then green.
+- 2026-12-11 bench/report.py bench/stats.py What: the judged-quality call keeps judge.summarise's direction only when kappa >= kappa_min and p < sign_test_alpha from thresholds.json; the median change is rounded to 9 decimals before the threshold compare and a previous median of 0 gives no call; cost and wall count every run whatever its outcome, a run with no cost left out of cost figures, lines outside the request shown as a mean; a missing run area or broken thresholds file is a bench: message, exit 2. Why: judge.py untouched, exactly 15% must be a call in floating point, cases the spec left open. Effect: as bench/README.md says.
+- 2026-12-11 bench internals B3 What: module-level names MIN_RUNS median_verdict bootstrap_interval mean_verdict mutation_scores compare _values HERE ROOT THRESHOLDS PRICES ARM_ORDER INPUTS THRESHOLD_KEYS ReportError blob_hash load_thresholds prices_as_of outcomes arm_metrics judging build render write _latest _median _mean _num _counts _verdict_line cmd_report add_report. Why: helpers of the maintainer tool; its surface is the bench.py command. Effect: no public surface; bench/ never ships.
 
 ## Open questions
 -
