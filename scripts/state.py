@@ -327,6 +327,29 @@ def git_head(root):
     return git_line(root, "rev-parse", "--short", "HEAD") or "-"
 
 
+def review_owed(root, text):
+    """The reviews a move from Build straight to Ship would skip on an M or L feature: the rows of the Review table
+    (flow-build.md's Gate) the state file alone settles, minus the effective skips. [] in advisory mode, on S, or
+    when nothing fires. The rows that need the diff (size, paths) stay the agent's to read."""
+    import sdlc_scopes  # noqa: PLC0415
+    if (field(text, "Track") or "").upper() not in ("M", "L"):
+        return []
+    gate = sdlc_scopes.gate_root(root) or root
+    mode, skips = sdlc_scopes.effective(gate)
+    if mode == "advisory":
+        return []
+    high = (field(text, "Risk") or "").lower() == "high"
+    surface = [i for i in section_items(text, "Public Surface") if i.strip("`").lower() != "none"]
+    code = [why for why, hit in (("Track: L", (field(text, "Track") or "").upper() == "L"), ("Risk: high", high),
+                                 ("a Public Surface", bool(surface))) if hit]
+    owed = []
+    if code and "code-review" not in skips:
+        owed.append(f"Code ({', '.join(code)})")
+    if high and "security-review" not in skips:
+        owed.append("Security (Risk: high)")
+    return owed
+
+
 def approval_policy(root):
     """The approval policy the gates honour here (ADR 0031); none in advisory mode, where no flow runs."""
     import sdlc_scopes  # noqa: PLC0415
@@ -398,6 +421,11 @@ def apply(a, text, backlog_raw):
         if a.stage == stage:  # a repeated advance would tick the stage before its gate ran
             raise Refused(f"already at Stage {stage}")
         spent = None
+        if stage == 2 and a.stage == 4:  # a review that fires is never skipped by leaving Build for Ship
+            owed = review_owed(a.root, text)
+            if owed:
+                raise Refused(f"a review fires: {'; '.join(owed)}. Go to Review: advance {a.feature} 3 "
+                              "(flow-build.md's Gate; the review table is there)")
         if stage == 1 and a.stage > 1:  # ADR 0031: no way out of Define skips the plan approval config asks for
             by = plan_approval_by(a.root, a.feature, text)
             if by:

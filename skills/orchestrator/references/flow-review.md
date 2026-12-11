@@ -6,17 +6,9 @@ One phase of the M and L flow. `flow.md` (Turns and Rules, `$S`, `$V`) is read w
 
 In Stage 3 the freshness hook blocks finishing on stale test results, and the budget hook kills any command other than the project's own at Review's budget (the session status line's `review budget`; 120 s by default). Build's passing `$V` is the evidence; don't rerun it unless code changed.
 
-1. **Decide** from the facts, checked against this table only, not judged (a review the effective skips list (the session status line's `skip …`, never config's raw `skip`), `security-review`, `code-review` or `ui-review`, doesn't run when its row fires: `## Review` says "<Review> skipped by config (`skip`)") (diff stats: `git diff --stat <Base>` or `diff_stats.py`):
-
-   | Review | Fires when |
-   |---|---|
-   | **Security** | `Risk: high`, or the diff touches `areas.sensitive` or `areas.migrations` (`.sdlc/config.json`), or untrusted input reaches a shell, file path or database |
-   | **Code** | `## Public Surface` isn't `- none`, the diff is large (more than 5 source files or 300 added code lines), L, `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode |
-   | **UI** | the diff touches `areas.ui` |
-   | **Advisor** | only where this agent has one, and only for a real open judgment call the reviews can't settle |
+1. **Decide** with the review table at Build's Gate (`flow-build.md`, which `advance 2` printed; `state.py advance 4` refuses to leave Build for Ship while a row the state file settles fires).
 
    The code review has one depth, the brief's full one: a lighter round 1 only pushes its findings into later rounds, each a fix and a review more. A `manual` AC is checked by whichever review runs; if none does, check it yourself against the code and say how in `## Review`.
-   - **Nothing fires** (a low-risk M; every AC with a test was seen failing, then passing): no review. Stay in Build and Ship with `--review "No review ran: low risk, no trigger fired; every AC red then green (verify.py)." --note "no review: no trigger fired"` (with a `manual` AC, add how you checked it).
    - **Low risk:** run what fires without asking; `$S log <f> "review: ran <reviews> (<rows that fired>), not asked: low risk"`.
    - **L:** run what fires without asking, as autopilot would, and record it: `$S log <f> "review: ran <reviews> (<rows that fired>), self-chosen: L"`. Stop and ask only when you doubt the table's answer fits (a risk it has no row for, or the Advisor row).
    - **High-risk M:** recommend, one line per review with the row that fired, and ask with the question tool: the user picks (your recommendation, fewer reviews, or none). Autopilot or a headless run: take the recommendation and record that you did (`$S log`).

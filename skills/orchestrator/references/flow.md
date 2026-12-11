@@ -35,13 +35,13 @@ High-risk M adds a stop after 3 (the approval) and after 5 (the review choice); 
 
 ## Phases
 
-Each phase's steps are in a file of their own, never all four at once. `state.py advance` prints the files the new phase needs, whole, as `steps` (their path as `read`); work from that output, not a second Read. Define's file is read with this one; resuming, read the one `Current:` names:
+Each phase's steps are in a file of their own, never all four at once. `state.py advance` prints the files the new phase needs, whole, as `steps` (their path as `read`); work from that output, not a second Read, and never cut it (`| head` drops `steps`). Define's file is read with this one; resuming, read the one `Current:` names:
 
 | Phase | File | Read |
 |---|---|---|
 | Define (Stage 1) | `flow-define.md` | with this file, when the work starts |
 | Build (Stage 2) | `flow-build.md` | before Define's last turn, which runs Build step 1 in the same call as `advance 2` (which prints it too) |
-| Review (Stage 3) | `flow-review.md` | printed by `advance 3`, with `flow-ship.md`; read it before at Build's gate to decide whether a review fires (its step 1) |
+| Review (Stage 3) | `flow-review.md` | printed by `advance 3`, with `flow-ship.md`; whether a review fires is decided before, with the table at Build's Gate |
 | Ship (Stage 4), with Learn | `flow-ship.md` | printed by `advance 3`, so Review's end writes Learn from it; by `advance 4` when no review fired |
 
 On S, `advance` prints neither: S reads `s-track.md` alone.

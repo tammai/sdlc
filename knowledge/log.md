@@ -60,3 +60,6 @@
 - 2026-12-09 update .claude/rules/skills.md — a step that mustn't be skipped is checked by a script the phase calls (from 3.27.1 release distill)
 - 2026-12-11 remove knowledge/gotchas/stop-review-session-state.md — the turn-end review it described left with the vendored security hooks (ADR 0041)
 - 2026-12-11 update knowledge/gotchas/hooks-read-command-text.md — the commit review is the security-guidance plugin's now (ADR 0041)
+- 2026-12-11 add knowledge/gotchas/a-pending-relaxation-compares-to-the-accepted-value.md — a pending review_budget loosened to 120 s before the reply (from 3.29.0 release distill)
+- 2026-12-11 update .claude/rules/skills.md — a phase's steps are printed by advance, not only named (from 3.29.0 release distill)
+- 2026-12-11 update .claude/rules/hooks.md — a loosening setting is measured against the accepted value (from 3.29.0 release distill)

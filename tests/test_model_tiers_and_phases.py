@@ -49,7 +49,7 @@ class PhaseFilesTest(ProjectTestCase):
     def test_advance_names_the_next_phase_file_on_m_and_l(self):
         for track in ("M", "L"):
             for stage, name in ((3, "flow-review.md"), (4, "flow-ship.md")):
-                read = self.advance(track, stage)["read"]
+                read = self.advance(track, stage, "Stage 3 – Review" if stage == 4 else None)["read"]
                 self.assertEqual(os.path.basename(read), name)
                 self.assertTrue(os.path.isfile(read), read)
         self.assertNotIn("read", self.advance("S", 3))  # S reads s-track.md alone
@@ -60,10 +60,28 @@ class PhaseFilesTest(ProjectTestCase):
         self.assertEqual(sorted(steps), ["flow-review.md", "flow-ship.md"])  # Review's end writes Learn, Ship step 1
         self.assertEqual(steps["flow-review.md"], ref("flow-review.md"))
         self.assertEqual(self.advance("M", 4, "Stage 3 – Review")["steps"], {})  # Ship's file came with advance 3
-        self.assertEqual(sorted(self.advance("L", 4)["steps"]), ["flow-ship.md"])  # no review fired: from Build
+        self.assertEqual(sorted(self.advance("M", 4)["steps"]), ["flow-ship.md"])  # no review fired: from Build
         self.assertNotIn("steps", self.advance("S", 3))
         # Claude Code cuts a Bash output past 30000 characters: the biggest print (Review's and Ship's) stays under it
         self.assertLess(len(json.dumps(self.advance("M", 3), ensure_ascii=False)), 27000)
+
+    def test_build_to_ship_refuses_when_a_review_fires(self):
+        # 3.29.0 smoke E: an M feature with a Public Surface went from Build to Ship, the review table out of sight
+        def refused(state):
+            self.write(".sdlc/state/login.md", state)
+            p = subprocess.run([sys.executable, STATE_PY, "--root", self.root, "advance", "login", "4", "--gate",
+                                "pass"], capture_output=True, encoding="utf-8", errors="replace")
+            return p.returncode != 0 and "a review fires" in p.stdout
+        m = STATE.format(track="M")
+        self.assertFalse(refused(m))  # no trigger: Ship
+        self.assertFalse(refused(m + "\n## Public Surface\n- none\n"))
+        self.assertTrue(refused(m + "\n## Public Surface\n- export sub — AC-001\n"))
+        self.assertTrue(refused(STATE.format(track="L")))
+        self.assertTrue(refused(m.replace("Risk: low", "Risk: high")))
+        self.assertFalse(refused(STATE.format(track="S") + "\n## Public Surface\n- export sub — AC-001\n"))
+        self.write_config(skip=["code-review"])  # a skipped review isn't owed
+        self.assertFalse(refused(m + "\n## Public Surface\n- export sub — AC-001\n"))
+        self.assertTrue(refused(m.replace("Risk: low", "Risk: high")))  # Security still fires
 
     def test_the_read_field_stays_out_of_the_control_contract(self):
         self.advance("M", 3)

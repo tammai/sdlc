@@ -253,12 +253,10 @@ ask() {
     return $rc
 }
 
-# True iff arg is a "M.m" version string >= 3.10. claude_agent_sdk requires
-# Python >= 3.10; below that, pip install fails ("No matching distribution")
-# and the LLM-powered review (Stop / commit / push) silently no-ops while
-# pattern checks (PostToolUse regex) keep working. macOS ships 3.9.6 as the
-# default `python3` on current versions, so this guard matters in practice.
-# See anthropics/claude-plugins-official#2071.
+# True iff arg is a "M.m" version string >= 3.10. The launcher came from the
+# security-guidance plugin, whose agent SDK needs 3.10 (anthropics/claude-plugins-official#2071);
+# sdlc's hooks run on 3.9 but still prefer a newer Python over macOS's stock 3.9.6
+# (ADR 0041 removed the vendored review that needed it).
 is_sdk_compatible() {
     case "$1" in
         3.1[0-9]|3.[2-9][0-9]|[4-9].*|[1-9][0-9].*) return 0 ;;

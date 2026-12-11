@@ -10,7 +10,7 @@ field the caller may fill. So:
     reply only when its id was recorded here, and only for the question whose header names that gate. Its answers
     then come from the dialog, since only the harness runs a tool and reports PostToolUse.
 Silent outside an active feature (at the project root, or at the gate root its config is read from: the
-workbench of an app repo the session started in); any error: no output, which leaves the call allowed but
+workbench of an app repo the session started in), unless the trust anchor shows a config change waiting for a reply; any error: no output, which leaves the call allowed but
 unrecorded, so its answer lifts nothing.
 """
 import json
@@ -51,6 +51,17 @@ def answered(root, data, header):
     return None
 
 
+def config_notice_open(gate):
+    """The trust anchor shows a config change waiting for the user's reply (`/sdlc:setup review-budget 300` with no
+    feature active): its dialog's answer must count then too, or the reply lands one message late."""
+    import sdlc_scopes  # noqa: PLC0415
+    try:
+        entry = sdlc_scopes._anchor_entry(gate)
+        return bool(entry and entry.get("shown"))
+    except Exception:
+        return False
+
+
 def main():
     data = json.load(sys.stdin)
     if data.get("hook_event_name") != "PreToolUse" or data.get("tool_name") != TOOL:
@@ -61,7 +72,7 @@ def main():
         return
     gate = sdlc_scopes.gate_root(root) or root  # a workbench's app repo: its features wait at the workbench
     if not list(sdlc_layout.active(root)) and not (os.path.realpath(gate) != os.path.realpath(root)
-                                                   and list(sdlc_layout.active(gate))):
+                                                   and list(sdlc_layout.active(gate))) and not config_notice_open(gate):
         return  # setup asks too, before it ignores .sdlc/.work/
     if (data.get("tool_input") or {}).get("answers"):
         print(json.dumps({"hookSpecificOutput": {
