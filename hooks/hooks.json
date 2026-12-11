@@ -1,0 +1,384 @@
+{
+  "description": "sdlc: security-guidance (pattern warnings; turn-end and commit model review only while a security-touched feature is active, ADR 0019), hookify (rules from .claude/hookify.*.local.md and committed .claude/hookify/*.md; evaluated before tool use, on prompts and on stop); verify-freshness (Review, Stage 3, only: blocks finishing on stale test results); prove-budget (Review, Stage 5, only: commands other than the project's own are killed at 120 s and never run in the background); model-router (active 2.0 feature only: subagent dispatches name a model, fable needs the user's opt-in, every review runs on opus), with role-guard (the plugin's agents stay in their role) trust-anchor (changes to what verification trusts reach the user), memory-sync (in a set-up project, a lesson written to the agent's auto-memory is copied into the repo's knowledge/) and review-rounds (when the check of a review's fixes still fails, only the user's reply lets work go on)",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ensure_agent_sdk.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/ensure_agent_sdk.py\"",
+            "timeout": 180
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/session_status.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/session_status.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\""
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/userpromptsubmit.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/userpromptsubmit.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/trust_anchor.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/trust_anchor.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/review_rounds.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/review_rounds.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/stuck_turn.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/stuck_turn.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_approval.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_approval.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/guarded_changes.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/guarded_changes.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\""
+          }
+        ],
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"",
+            "if": "Bash(git*commit*)",
+            "asyncRewake": true,
+            "rewakeMessage": "Background security review of committed or pushed changes — address or acknowledge the findings below, then continue with the user's original request or continue waiting for their reply:",
+            "rewakeSummary": "Security review found issues"
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"",
+            "if": "Bash(git*push*)",
+            "asyncRewake": true,
+            "rewakeMessage": "Background security review of committed or pushed changes — address or acknowledge the findings below, then continue with the user's original request or continue waiting for their reply:",
+            "rewakeSummary": "Security review found issues"
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"",
+            "if": "Bash(gt *)",
+            "asyncRewake": true,
+            "rewakeMessage": "Background security review of committed or pushed changes — address or acknowledge the findings below, then continue with the user's original request or continue waiting for their reply:",
+            "rewakeSummary": "Security review found issues"
+          }
+        ],
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"",
+            "if": "PowerShell(git*commit*)",
+            "asyncRewake": true,
+            "rewakeMessage": "Background security review of committed or pushed changes — address or acknowledge the findings below, then continue with the user's original request or continue waiting for their reply:",
+            "rewakeSummary": "Security review found issues"
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"",
+            "if": "PowerShell(git*push*)",
+            "asyncRewake": true,
+            "rewakeMessage": "Background security review of committed or pushed changes — address or acknowledge the findings below, then continue with the user's original request or continue waiting for their reply:",
+            "rewakeSummary": "Security review found issues"
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"",
+            "if": "PowerShell(gt *)",
+            "asyncRewake": true,
+            "rewakeMessage": "Background security review of committed or pushed changes — address or acknowledge the findings below, then continue with the user's original request or continue waiting for their reply:",
+            "rewakeSummary": "Security review found issues"
+          }
+        ],
+        "matcher": "PowerShell"
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_freshness.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_freshness.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/trust_anchor.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/trust_anchor.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/review_rounds.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/review_rounds.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_approval.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_approval.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/guarded_changes.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/guarded_changes.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/memory_sync.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/memory_sync.py\"",
+            "timeout": 10
+          }
+        ],
+        "matcher": "Write|Edit|MultiEdit"
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_freshness.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_freshness.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/stuck_turn.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/stuck_turn.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/security_reminder_hook.py\"",
+            "asyncRewake": true,
+            "rewakeMessage": "Background security review feedback — address or acknowledge the findings below, then continue with the user's original request or continue waiting for their reply. This is supplementary, not a replacement for your previous response:",
+            "rewakeSummary": "Background security review found issues"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/stop.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/stop.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_freshness.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_freshness.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/trust_anchor.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/trust_anchor.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Monitor|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/role_guard.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/role_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/prove_budget.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/prove_budget.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/model_router.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/model_router.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Agent|Task|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/review_rounds.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/review_rounds.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/user_answer.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/user_answer.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PLUGIN_DATA/sdlc-hook-python.fast\"; p=; [ -z \"$SDLC_HOOK_TIMES\" ] && [ -O \"$f\" ] && [ ! -L \"$f\" ] && read -r p < \"$f\"; [ -n \"$p\" ] && [ -x \"$p\" ] && { export PYTHONUTF8=1; exec \"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"; }; exec bash \"${CLAUDE_PLUGIN_ROOT}/hooks/sg-python.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/read_only_watch.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

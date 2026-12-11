@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""sdlc review budget (file name kept: hooks.json and the host adapters name it): Review's command budget (ADR 0012).
+
+PreToolUse on Bash, PowerShell and Monitor, active only while an sdlc feature is in Stage 3 (Review), for every
+caller (session, reviewers). A command that isn't one of the project's own (`commands` and
+`packages[].commands` in .sdlc/config.json: install, build, lint, typecheck, test; extra arguments, builtins like
+`cd <dir> &&` beside them and a pipe into a filter like `tail` allowed, nothing else chained):
+  - Bash: is killed at 120 s. At its own `timeout` Claude Code moves a command to the background instead of killing
+    it, which an agent can then poll, so the hook rewrites the command: `timeout -k 5 120 <command>` for one step
+    (each stage of a pipe; leading `cd`, `export`, bare `VAR=value` steps, quick reads like `git log`, `git remote`
+    or `tail -5` and the like stay as they are, so reads chain freely), which the user's permission rules
+    still match through the wrapper. The tool `timeout` becomes 130 s, past the kill. Returned as `updatedInput` with
+    no permission decision. Without a `timeout` binary (macOS without coreutils) only the tool `timeout` is lowered,
+    to 120 s.
+  - Bash that can't take the prefix (two timed steps, loops, subshells, `$(...)`, `&`), Bash with
+    `run_in_background`, PowerShell and Monitor: denied with the reason. Wrapping the first in `bash -c` would hide
+    it from the user's deny rules.
+The project's own commands are left alone, and so is Ship's one call: the plugin's ship.py followed only by
+`git commit`, `git push` and `gh pr create`, each after `&&`. Any error: no output.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import sys
+
+import sdlc_layout  # sibling module: where feature state and sdlc documents live
+import verify_freshness as vf  # sibling hook: project root
+
+CAP_S = 120
+TOOL_TIMEOUT_MS = 130000  # past the kill (CAP_S + 5 s grace), so Claude Code never backgrounds the command
+# Git Bash ships coreutils' timeout; Python on Windows would find System32's timeout.exe (a pause command) instead
+TIMEOUT_BIN = "timeout" if os.name == "nt" else next((t for t in ("timeout", "gtimeout") if shutil.which(t)), None)
+# Builtins (which timeout can't run) and commands that need no limit: left as they are
+UNTIMED = {"cd", "pushd", "popd", "export", "unset", "set", "shopt", "alias", "source", ".", ":", "true", "false",
+           "echo", "printf", "exit"}
+COMPOUND = {"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac", "select",
+            "function", "time", "{", "}", "(", ")", "[[", "!"}
+# What a project command's output may be piped into and still count as the project's run (`npm test | tail -5`)
+FILTERS = {"tail", "head", "grep", "tee", "cat", "sort", "uniq", "wc", "cut"}
+CHAINABLE = UNTIMED - {"source", "."}  # beside a project command: `cd app && npm test; echo done`
+# Quick reads that need no limit, so several can chain in one call (`git remote -v; tail -5 change.md`)
+QUICK = {"tail", "head", "cat", "wc", "ls"}
+QUICK_GIT = {"status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "describe"}
+FOLLOW = {"-f", "-F", "--follow", "--retry"}
+SHIP_STEP = re.compile(r"^(git[ \t]+(commit|push)|gh[ \t]+pr[ \t]+create)(\s|$)")
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+PLUGIN_VERIFY = re.compile(r"""^python3?(?:\.exe)?[ \t]+(?:"([^"]+)"|([^ \t"]+))(?:[ \t]+[\w.=-]+)*\Z""")
+
+
+def in_prove(root):
+    return any(sdlc_layout.active_at(root, sdlc_layout.REVIEW))
+
+
+def project_commands(root):
+    """The project's own commands, a workbench's app repos' included (run as `cd <repo> && <command>`)."""
+    import sdlc_scopes
+    return [c.strip() for s in sdlc_scopes.command_sets(root) for c in s.values() if isinstance(c, str) and c.strip()]
+
+
+def is_plugin_verify(command):
+    """The plugin's own scripts/verify.py, alone: it runs only the project's commands and each acceptance test's own
+    Run command, so it counts as the project's (ADR 0013). A lookalike path or anything chained after it doesn't."""
+    if "\n" in command or "\r" in command:
+        return False
+    m = PLUGIN_VERIFY.match(command.strip())
+    if not m:
+        return False
+    return vf.is_plugin_verify(m.group(1) or m.group(2))
+
+
+def is_plugin_ship(step):
+    """The plugin's own scripts/ship.py, spelled exactly as verify.py would be (it runs verify.py and state.py)."""
+    try:
+        words = shlex.split(step)
+    except ValueError:
+        return False
+    if len(words) < 2 or not re.match(r"^python3?(?:\.exe)?$", words[0]) or not re.search(r"[/\\]ship\.py$", words[1]):
+        return False
+    return vf.is_plugin_verify(words[1][:-len("ship.py")] + "verify.py")
+
+
+def is_ship_call(parts):
+    """Ship's one call: the plugin's ship.py, then only the commit, push and PR it readies, each after `&&`."""
+    return (bool(parts) and is_plugin_ship(parts[0][0]) and all(sep == "&&" for _, sep in parts[:-1])
+            and all(SHIP_STEP.match(step) for step, _ in parts[1:]))
+
+
+def is_project_command(command, commands):
+    """Every step chained with &&, || or ; is a project command or a builtin like `cd`, piped only into a filter:
+    anything else chained after one (`npm test && sleep 900`) would run unbounded under its name."""
+    if is_plugin_verify(command):
+        return True
+    parts = [(step.strip(), sep) for step, sep in split_top_level(command) or []]
+    if is_ship_call(parts):
+        return True
+    if not parts or any(sep == "&" for _, sep in parts):
+        return False
+    # A configured command may itself be a chain (`npm run build && npm test`): matched as a run of steps
+    configured = [[(st.strip(), sep) for st, sep in split_top_level(c) or [(c, "")]] for c in commands]
+    i, piped = 0, False
+    while i < len(parts):
+        step, sep = parts[i]
+        if piped:
+            if step.split(" ", 1)[0] not in FILTERS:
+                return False
+            i += 1
+        elif step.split(" ", 1)[0] in CHAINABLE:
+            i += 1
+        else:
+            run = next((c for c in configured if matches(parts[i:i + len(c)], c)), None)
+            if not run:
+                return False
+            i += len(run)
+            sep = parts[i - 1][1]
+        piped = sep == "|"
+    return True
+
+
+def matches(steps, configured):
+    """The steps are the configured chain, its last step with extra arguments allowed."""
+    if len(steps) != len(configured):
+        return False
+    for k, ((step, sep), (want, want_sep)) in enumerate(zip(steps, configured)):
+        last = k == len(configured) - 1
+        if not (step == want or last and step.startswith(want) and step[len(want)].isspace()):
+            return False
+        if not last and sep != want_sep:
+            return False
+    return True
+
+
+def split_top_level(command):
+    """[(step, separator)] split at unquoted |, ||, &&, ; and &; None when the syntax is more than a flat list."""
+    if any(c in command for c in ("\n", "$(", "`", "<<", "<(", ">(")):
+        return None
+    parts, cur, quote, i = [], "", None, 0
+    while i < len(command):
+        ch, two = command[i], command[i:i + 2]
+        if quote or ch in "'\"":
+            quote = None if ch == quote else quote or ch
+        elif ch == "\\":
+            cur, i = cur + two, i + 2
+            continue
+        elif two in ("&&", "||"):
+            parts.append((cur, two))
+            cur, i = "", i + 2
+            continue
+        # & inside a redirect (2>&1, &>, >&) separates nothing
+        elif ch in "|;" or ch == "&" and command[i - 1:i] not in "<>" and command[i + 1:i + 2] != ">":
+            parts.append((cur, ch))
+            cur, i = "", i + 1
+            continue
+        cur, i = cur + ch, i + 1
+    return None if quote else parts + [(cur, "")]
+
+
+def is_quick(words):
+    """A read that ends on its own: `git -c` before the subcommand could run a pager or alias, `tail -f` never ends."""
+    if words[0] == "git":
+        return len(words) > 1 and words[1] in QUICK_GIT
+    return words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))
+
+
+def wrap_step(step):
+    """The step with the timeout in front, the step itself when it needs none, or None when it can't take one."""
+    try:
+        words = shlex.split(step)
+    except ValueError:
+        return None
+    if not words or words[0] in UNTIMED or all(ASSIGNMENT.match(w) for w in words) or is_quick(words):
+        return step  # bare `S=...` runs nothing: `$(...)` and backticks are refused before this
+    if words[0] in COMPOUND or ASSIGNMENT.match(words[0]) or step.lstrip().startswith(("(", "{")):
+        return None
+    lead = step[:len(step) - len(step.lstrip())]
+    return f"{lead}{TIMEOUT_BIN} -k 5 {CAP_S} {step.lstrip()}"
+
+
+def bounded(command):
+    """The command, killed at CAP_S, or None. One timed step (a pipeline counts as one): each of its commands gets the
+    timeout in front, which permission rules see through. Nothing else is rewritten: hidden in `bash -c`, the command
+    would slip past the user's deny rules."""
+    parts = split_top_level(command)
+    if parts and "&" not in (sep for _, sep in parts):
+        wrapped = [(wrap_step(step), step, sep) for step, sep in parts]
+        timed_steps, in_pipe = 0, False
+        for w, step, sep in wrapped:
+            if w is None:
+                break
+            timed_steps += w != step and not in_pipe
+            in_pipe = sep == "|" and (in_pipe or w != step)
+        else:
+            if timed_steps <= 1:
+                return "".join(w + sep for w, _, sep in wrapped)
+    return None
+
+
+def deny(reason):
+    return {"permissionDecision": "deny", "permissionDecisionReason": reason}
+
+
+def main():
+    data = json.load(sys.stdin)
+    tool = data.get("tool_name")
+    if tool not in ("Bash", "PowerShell", "Monitor"):
+        return
+    root = vf.project_root(data.get("cwd"))
+    import sdlc_scopes  # noqa: PLC0415
+    if not root or sdlc_scopes.advisory_from(root) or not in_prove(root):
+        return
+    tin = data.get("tool_input") or {}
+    command = str(tin.get("command") or "")
+    if is_project_command(command, project_commands(root)):
+        return
+    wrapped = bounded(command) if TIMEOUT_BIN else None
+    if tool == "Monitor":
+        out = deny("sdlc: in Review there is no waiting on a run: only the project's own commands run in the "
+                   "background. Run the check once, in the foreground, with Bash (killed at 120 s).")
+    elif tool == "PowerShell":
+        out = deny("sdlc: in Review, run commands other than the project's own with the Bash tool, where they are "
+                   "killed at 120 s.")
+    elif tin.get("run_in_background"):
+        out = deny("sdlc: in Review, only the project's own commands run in the background. Run this in the "
+                   "foreground (killed at 120 s) instead of starting it and polling.")
+    elif TIMEOUT_BIN and wrapped is None:
+        out = deny("sdlc: in Review, a command other than the project's own runs one step at a time, killed at 120 s: "
+                   "no loops, subshells, `$(...)`, `&` or two slow steps chained (quick reads like `git log` or "
+                   "`tail -5` chain freely). Split it into separate calls; write a file with the Edit or Write tool, not a "
+                   "heredoc.")
+    elif TIMEOUT_BIN:
+        out = {"updatedInput": dict(tin, command=wrapped, timeout=TOOL_TIMEOUT_MS)}  # replaces the input
+    elif not isinstance(tin.get("timeout"), (int, float)) or tin["timeout"] > CAP_S * 1000:
+        out = {"updatedInput": dict(tin, timeout=CAP_S * 1000)}
+    else:
+        return
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **out}}))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        pass
+    sys.exit(0)

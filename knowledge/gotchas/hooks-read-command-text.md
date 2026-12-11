@@ -1,0 +1,38 @@
+---
+type: gotcha
+title: Hooks that judge a Bash command by its text
+description: Commit review needs `git commit` in the visible command; parsing agent-written chains for the budget breaks on ordinary spellings; a hookify regex also reads quoted text.
+tags: [hooks, claude-code]
+updated: 2026-11-17
+---
+
+# Hooks that judge a Bash command by its text
+
+## Symptom
+- Moving Ship's commit into `scripts/ship.py` would have skipped the commit security review entirely: the commit happens, but no review runs.
+- `sdlc-force-push-main` blocked `python3 -c "…'git push -q origin main
+rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a product-rebuild session).
+- Review's budget hook refused the documented one-call Ship (`ship.py … && git commit -F …`) in the 2.0 evals, costing a turn each time.
+
+## Cause
+- The commit review (`hooks/security_reminder_hook.py`) decides by matching `git commit` in the Bash call's `command`, then reads the SHA from its output; a commit made inside a script never matches. Its sdlc gate (`hooks/sdlc_review_gate.py`) reviews only while a feature is active, read from the working tree at PostToolUse, so setting `Status: done` in the same call used to switch the review off.
+- `hooks/prove_budget.py` parses the command to decide what to time out, and refuses what it can't parse. Agents write ordinary chains it can't: a backtick in a commit message, a leading `cd`, a trailing `| tail`.
+
+## Fix
+- Keep `git commit` in the command the agent runs; a script may prepare everything before it (`ship.py`, then `&& git commit -F .sdlc/.work/commit-msg.txt`). The gate counts the commit that takes a feature from active to done as that feature's (`_finished_by`), so Ship can commit `Status: done` with the change.
+- A guard that must hold (the workbench's read-only repos: "sdlc never writes to a repo marked read-only") can't
+  rest on reading command text: five review rounds each found new shell forms past `role_guard.py`'s lexer. Keep the
+  text guard as the first, best-effort line and back it with state: `hooks/read_only_watch.py` compares each
+  read-only repo with its first look after every writing call and at Stop, and a push URL that points nowhere stops
+  pushes structurally.
+- What a guard compares against must sit where the agent can't simply rewrite it. An in-repo baseline was deleted and
+  then silently re-taken, and an `--accept` command was quote-spelled around. Both were fixed by moving the baseline to
+  the plugin's data folder with a marker in the repo (either one gone is a standing difference) and by making accept
+  the user's own prompt (UserPromptSubmit). A path escaped with `\` must be read both ways, as a Windows separator and
+  as a shell escape; reading it only one way let `manifest\.json` or `C:\…\specs` through.
+- Don't widen a command parser to fit what agents type: move the work out of the guarded state instead (a reviewed change advances to Stage 4 when it writes `## Review`, so Ship runs outside Review's budget), and take free text out of the command (`ship.py` reads the commit subject from the change file).
+- A hookify rule is one regex over the whole `command`, quotes included. `sdlc-force-push-main` reads one segment at a time (it
+  stops at `;`, `&`, `|` and a newline), but a `
+` typed inside quotes is a backslash and an `n`, not a newline. Don't
+  scrub quoted text to fix that: `bash -c "git push -f origin main"` is a real force push. A false block costs a
+  reworded command (or the code in a file instead of `-c`); a missed one rewrites `main`.

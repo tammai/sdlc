@@ -1,0 +1,51 @@
+{
+  "name": "sdlc",
+  "description": "Marketplace for the sdlc plugin: an orchestrated, gated software lifecycle for Claude Code.",
+  "owner": {
+    "name": "Tâm Mai",
+    "email": "tammai.it@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "sdlc",
+      "source": "./",
+      "description": "A Claude Code harness for your SDLC: work sized to fit, Define → Build → Review → Ship, test-first proof, diff-based reviews, and a record of every change.",
+      "license": "MIT",
+      "keywords": [
+        "sdlc",
+        "workflow",
+        "orchestrator",
+        "spec-driven",
+        "tdd",
+        "code-review",
+        "security",
+        "monorepo",
+        "claude-code-plugin"
+      ]
+    },
+    {
+      "name": "sdlc-extras",
+      "source": "./plugins/sdlc-extras",
+      "description": "Optional companions to the sdlc plugin: the Ralph loop (/sdlc-extras:ralph-loop), hookify's list, configure and help commands, the conversation-analyzer, type-design-analyzer, comment-analyzer and code-simplifier agents that /sdlc:hookify and /sdlc:review-pr use when present, and the feature-reviewer agent.",
+      "license": "MIT",
+      "keywords": [
+        "sdlc",
+        "ralph-loop",
+        "hookify",
+        "code-review"
+      ]
+    },
+    {
+      "name": "sdlc-stepper",
+      "source": "./plugins/sdlc-stepper",
+      "description": "A stepper bar above the Claude Code prompt for the active sdlc feature: Define → Build → Review → Ship, the backlog's parts, and the part and step the session is on. Claude Code only.",
+      "license": "MIT",
+      "keywords": [
+        "sdlc",
+        "progress",
+        "stepper",
+        "status"
+      ]
+    }
+  ]
+}

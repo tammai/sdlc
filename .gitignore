@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# sdlc working files from features built in this repo with sdlc itself
+.sdlc/.work/
+.sdlc/state/*.json
+.sdlc/state/*.jsonl
+.sdlc/state/*.commands/
+
+# what Claude Code writes into a loaded mod for the editor
+plugins/sdlc-stepper/.claude-plugin/types/
+plugins/sdlc-stepper/tsconfig.json
