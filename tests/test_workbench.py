@@ -615,8 +615,7 @@ class WorkbenchCI(WorkbenchTestCase):
         self.write_json("web/.sdlc/config.json", {"workbench": "a b; rm -rf /", "commands": {"test": "pnpm test"}})
         self.assertNotIn("rm -rf", scaffold.generate_ci(scaffold.Project(self.path("web"))))
         # The workbench's contract check reads api_contract.path unchanged
-        self.assertIn('"origin/${{ github.base_ref }}" contract openapi.yaml',
-                      scaffold.generate_contract_check(scaffold.Project(self.root)))
+        self.assertIn('CONTRACT: "contract"', scaffold.generate_contract_check(scaffold.Project(self.root)))
 
 
 def read_doc(*parts):

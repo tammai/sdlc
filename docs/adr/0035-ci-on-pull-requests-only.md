@@ -34,7 +34,9 @@ The agent stops at the PR and the user merges, one PR at a time, so `main` rarel
 - Dependencies are cached: setup-node's cache for the one package manager its lockfiles name (after `corepack enable`
   for pnpm and yarn), setup-uv's, setup-java's for Gradle or Maven, and setup-go's pointed at the module's `go.sum`.
 - `sdlc-contract.yml` runs when the contract, its check script or its own workflow changes, and downloads oasdiff's
-  release binary, checked against the release's checksums.
+  release binary, checked against the release's checksums. *Amended 2026-12-11:* it runs on every pull request
+  again, as SET-FR-019 requires of a check a repo makes required; its first step passes a pull request that leaves
+  those files alone, before oasdiff is fetched.
 
 ## Consequences
 
