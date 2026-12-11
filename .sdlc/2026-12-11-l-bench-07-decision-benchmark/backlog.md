@@ -8,4 +8,4 @@ Record: `.sdlc/2026-12-11-l-bench-07-decision-benchmark/change.md` · Branch: `2
 | B2 | Score: impl swap, calibration, mutation score, hidden tests, existing suite, lines outside the request | — | 6, 7 | B1 | M | done |
 | B3 | Stats and report: thresholds file, verdicts, bootstrap, `report.md`, `results.json` | — | 8, 10 | B2 | S | done |
 | B4 | Judge: normalised pairwise packets, two judges, κ and sign test | — | 9 | B1 | M | done |
-| B5 | The four features (`sum`, HMAC, `shop` multi-file, `shop` bug fix) with references, mutants and hidden tests; `check-features`; runbook procedure | — | 11 | B1 | M | todo |
+| B5 | The four features (`sum`, HMAC, `shop` multi-file, `shop` bug fix) with references, mutants and hidden tests; `check-features`; runbook procedure | — | 11 | B1 | M | done |
