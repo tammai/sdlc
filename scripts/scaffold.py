@@ -2322,7 +2322,10 @@ def workbench_checkout(p):
 
 
 def generate_contract_check(p):
-    """Workflow that fails a PR making a breaking change to a published contract version (contract-check.sh)."""
+    """Workflow that fails a PR making a breaking change to a published contract version (contract-check.sh). It runs
+    on every pull request, so it can be a required check: a filtered workflow never reports for a skipped change and
+    the PR waits. One that leaves the contract alone passes at its first step, before oasdiff is fetched. Expressions
+    reach the shell only through env: a branch name in `run:` is a script injection."""
     cfg = effective_config(p.config)
     contract = cfg.get("api_contract") or {}
     if not contract.get("path") or not contract.get("spec"):
@@ -2330,27 +2333,36 @@ def generate_contract_check(p):
     path = contract["path"].rstrip("/")
     version = str(cfg.get("ci", {}).get("oasdiff_version", "1.33.0"))
     pad = " " * 6
-    _, skip = ci_settings(cfg)
-    filt = ["    paths:", *(f"      - {json.dumps(x)}" for x in
-                            (f"{path}/**", ".sdlc/ci/contract-check.sh", ".github/workflows/sdlc-contract.yml"))]
+    changed = "  if: steps.changed.outputs.contract == 'true'"
     lines = [
         f"# Managed by the sdlc plugin v{plugin_version()} (seeded: replaced on upgrade only while unedited).",
         "# Published contract versions take additions only: see .sdlc/ci/contract-check.sh.",
-        "# Runs only when the contract changes; `ci.skip_paths: []` runs it on every pull request (a required check).",
-        "name: sdlc contract", "", "on:", "  pull_request:", *(filt if skip else []), "",
+        "# Runs on every pull request, so it can be a required check; one that leaves the contract alone passes at once.",
+        "name: sdlc contract", "", "on:", "  pull_request:", "",
         "permissions:", "  contents: read", "",
-        "jobs:", "  contract:", "    runs-on: ubuntu-latest", "    timeout-minutes: 15", "    steps:",
+        "concurrency:", "  group: sdlc-contract-${{ github.ref }}", "  cancel-in-progress: true", "",
+        "jobs:", "  contract:", "    runs-on: ubuntu-latest", "    timeout-minutes: 15",
+        "    env:", "      BASE_REF: ${{ github.base_ref }}", f"      CONTRACT: {json.dumps(path)}",
+        f"      SPEC: {json.dumps(str(contract['spec']))}", "    steps:",
         pad + "- uses: actions/checkout@v7", pad + "  with:", pad + "    fetch-depth: 0",
+        pad + '- name: "did the contract change?"', pad + "  id: changed", pad + "  run: |",
+        pad + '    if git diff --quiet "origin/$BASE_REF...HEAD" -- "$CONTRACT" .sdlc/ci/contract-check.sh \\',
+        pad + "        .github/workflows/sdlc-contract.yml; then",
+        pad + '      echo "contract=false" >> "$GITHUB_OUTPUT"',
+        pad + "    else  # changed, or git failed: check",
+        pad + '      echo "contract=true" >> "$GITHUB_OUTPUT"',
+        pad + "    fi",
         # the release's binary, checked against its checksums: `go install` compiled it on every run
-        pad + '- name: "oasdiff"', pad + "  env:", pad + f"    V: {json.dumps(version)}", pad + "  run: |",
+        pad + '- name: "oasdiff"', pad + changed, pad + "  env:", pad + f"    V: {json.dumps(version)}",
+        pad + "  run: |",
         pad + '    cd "$RUNNER_TEMP"',
         pad + '    url="https://github.com/oasdiff/oasdiff/releases/download/v$V"',
         pad + '    curl -fsSLO "$url/oasdiff_${V}_linux_amd64.tar.gz" -O "$url/checksums.txt"',
         pad + '    grep " oasdiff_${V}_linux_amd64.tar.gz$" checksums.txt | sha256sum -c -',
         pad + '    tar -xzf "oasdiff_${V}_linux_amd64.tar.gz" oasdiff',
         pad + '    echo "$RUNNER_TEMP" >> "$GITHUB_PATH"',
-        pad + "- name: \"published versions only grow\"",
-        pad + f'  run: bash .sdlc/ci/contract-check.sh "origin/${{{{ github.base_ref }}}}" {path} {contract["spec"]}']
+        pad + "- name: \"published versions only grow\"", pad + changed,
+        pad + '  run: bash .sdlc/ci/contract-check.sh "origin/$BASE_REF" "$CONTRACT" "$SPEC"']
     return "\n".join(lines) + "\n"
 
 

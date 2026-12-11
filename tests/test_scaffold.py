@@ -12,6 +12,24 @@ from unittest import mock
 from helpers import AGENT_MARKERS, PLUGIN_ROOT, ProjectTestCase, rmtree, run_hook, scaffold
 
 
+
+def run_expressions(workflow):
+    """The lines of a workflow's `run:` blocks (one-line or `|`) that hold a `${{ }}` expression."""
+    found, block = [], None
+    for line in workflow.splitlines():
+        indent = len(line) - len(line.lstrip())
+        if block is not None and line.strip() and indent <= block:
+            block = None
+        key = line.strip().lstrip("- ")
+        if key.startswith("run:"):
+            if key.rstrip() in ("run: |", "run: >"):
+                block = indent
+            elif "${{" in key:
+                found.append(line.strip())
+        elif block is not None and "${{" in line:
+            found.append(line.strip())
+    return found
+
 class ScaffoldTest(ProjectTestCase):
     def setUp(self):
         super().setUp()
@@ -1517,16 +1535,26 @@ class ScaffoldTest(ProjectTestCase):
                              api_contract={"path": "packages/api-contract", "spec": "openapi.yaml"},
                              ci={"oasdiff_version": "1.11.7"})
         text = self.sc("preview", "builtin:contract-check")["text"]
-        for want in ("fetch-depth: 0", '"packages/api-contract/**"', '".sdlc/ci/contract-check.sh"',
+        for want in ("fetch-depth: 0", "BASE_REF: ${{ github.base_ref }}", 'CONTRACT: "packages/api-contract"',
+                     'SPEC: "openapi.yaml"', "group: sdlc-contract-${{ github.ref }}", "cancel-in-progress: true",
+                     'git diff --quiet "origin/$BASE_REF...HEAD" -- "$CONTRACT" .sdlc/ci/contract-check.sh',
                      "releases/download/v$V\"", '"$url/oasdiff_${V}_linux_amd64.tar.gz"', "sha256sum -c", "V: \"1.11.7\"",
-                     'bash .sdlc/ci/contract-check.sh "origin/${{ github.base_ref }}" packages/api-contract openapi.yaml'):
+                     'bash .sdlc/ci/contract-check.sh "origin/$BASE_REF" "$CONTRACT" "$SPEC"'):
             self.assertIn(want, text)
+        # oasdiff and the check wait on the first step: a PR that leaves the contract alone passes at once
+        self.assertEqual(text.count("if: steps.changed.outputs.contract == 'true'"), 2)
         self.assertNotIn("go install", text)  # a prebuilt release, not a compile on every run
         self.assertNotIn("setup-go", text)
-        self.write(".sdlc/config.json", json.dumps({"min_plugin_version": "1.3.0", "commands": {"test": "make test"},
-                                                    "api_contract": {"path": "packages/api-contract", "spec": "openapi.yaml"},
-                                                    "ci": {"skip_paths": []}}))
-        self.assertNotIn("    paths:", self.sc("preview", "builtin:contract-check")["text"])  # a required check runs always
+        self.assertNotIn("paths:", text)  # runs on every pull request, so it can be a required check
+        self.assertEqual(run_expressions(text), [])
+
+    def test_builtin_workflows_keep_expressions_out_of_run(self):
+        """`${{ }}` in a `run:` block is pasted into the script before the shell parses it: a branch name can inject
+        commands. Generated workflows pass expressions through env."""
+        self.commands_config(commands={"test": "make test", "lint": "make lint"},
+                             api_contract={"path": "packages/api-contract", "spec": "openapi.yaml"})
+        for template in ("builtin:contract-check", "builtin:invariants", "builtin:ci"):
+            self.assertEqual(run_expressions(self.sc("preview", template)["text"]), [], template)
 
     def test_builtin_codeowners(self):
         self.commands_config(commands={"test": "make test"}, project={"profile": "large", "owners": {
