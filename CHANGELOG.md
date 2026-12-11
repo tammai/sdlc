@@ -5,6 +5,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 ## Unreleased
 
 - **A `dist` branch with only the files the plugins need to run.** Each `sdlc--v*` tag rebuilds it from that tag with `.github/dist-allowlist.txt`: sdlc, sdlc-extras and sdlc-stepper as `marketplace.json` lists them, without the records, docs, tests and other agents' manifests (about 320 of 870 files). A pull request fails when a kept file names one the allowlist leaves out.
+- **`/sdlc:doctor` no longer reads an older sdlc's security log lines as security-guidance's.** A repo whose sdlc is pinned at project scope before 3.29.0 still runs sdlc's vendored security hook, which writes the same `security/log.txt` and logs `no API credentials` after each commit; doctor in every repo on 3.29.0 then warned that security-guidance's model reviews were skipped. It now counts a line only when the hook that logged it is security-guidance's.
 
 ## 3.29.0 — 2026-12-11
 
