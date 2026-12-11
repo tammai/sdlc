@@ -90,8 +90,8 @@ class ModelRouterTest(ProjectTestCase):
         self.assertEqual((entry["stages"], entry["agent"], entry["model"]), (["Stage 3 – Review"], "general-purpose", "sonnet"))
 
     # ADR 0040: config `models` sets each tier
-    def models(self, **tiers):
-        self.write(".sdlc/config.json", json.dumps({"models": tiers}))
+    def models(self, accept=True, **tiers):
+        self.write_config(accept=accept, models=tiers)
 
     def denied(self, **tool_input):
         out = self.dispatch(**tool_input)
@@ -121,6 +121,16 @@ class ModelRouterTest(ProjectTestCase):
         self.assertTrue(self.denied(subagent_type="sdlc:code-reviewer", model="sonnet"))  # a named model keeps the floor
         out = self.dispatch(subagent_type="sdlc:code-reviewer", model="fable")  # session isn't a fable opt-in
         self.assertIn("without a model", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_a_session_top_tier_counts_only_once_accepted(self):
+        # #199 review: `session` can put reviews below opus, so it waits for the user's reply like a longer budget
+        self.models(top="session", accept=False)
+        out = self.dispatch(subagent_type="sdlc:code-reviewer")
+        self.assertIn("model: opus", out["hookSpecificOutput"]["permissionDecisionReason"])  # the accepted top holds
+        self.models(top="session")
+        self.assertIsNone(self.dispatch(subagent_type="sdlc:code-reviewer"))
+        self.models(top="fable", accept=False)  # a named model only raises the floor: at once
+        self.assertTrue(self.denied(subagent_type="sdlc:code-reviewer", model="opus"))
 
     def test_standard_opus_raises_the_build_floor(self):
         self.models(standard="opus")

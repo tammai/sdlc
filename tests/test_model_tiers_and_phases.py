@@ -2,6 +2,7 @@
 M and L flow split into flow.md (Turns, Rules) and one file per phase, which state.py advance names."""
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -35,8 +36,11 @@ def ref(name):
 
 
 class PhaseFilesTest(ProjectTestCase):
-    def advance(self, track, stage):
-        self.write(".sdlc/state/login.md", STATE.format(track=track))
+    def advance(self, track, stage, current=None):
+        state = STATE.format(track=track)
+        if current:
+            state = re.sub(r"^Current:.*$", f"Current: {current}", state, flags=re.M)
+        self.write(".sdlc/state/login.md", state)
         p = subprocess.run([sys.executable, STATE_PY, "--root", self.root, "advance", "login", str(stage), "--gate",
                             "pass"], capture_output=True, encoding="utf-8", errors="replace")
         self.assertEqual(p.returncode, 0, p.stdout)
@@ -50,10 +54,23 @@ class PhaseFilesTest(ProjectTestCase):
                 self.assertTrue(os.path.isfile(read), read)
         self.assertNotIn("read", self.advance("S", 3))  # S reads s-track.md alone
 
+    def test_advance_prints_the_files_the_new_phase_needs_whole(self):
+        # an agent given only the path read flow-review.md to line 30 and flow-ship.md after Learn was due (#199 smoke)
+        steps = self.advance("M", 3)["steps"]
+        self.assertEqual(sorted(steps), ["flow-review.md", "flow-ship.md"])  # Review's end writes Learn, Ship step 1
+        self.assertEqual(steps["flow-review.md"], ref("flow-review.md"))
+        self.assertEqual(self.advance("M", 4, "Stage 3 – Review")["steps"], {})  # Ship's file came with advance 3
+        self.assertEqual(sorted(self.advance("L", 4)["steps"]), ["flow-ship.md"])  # no review fired: from Build
+        self.assertNotIn("steps", self.advance("S", 3))
+        # Claude Code cuts a Bash output past 30000 characters: the biggest print (Review's and Ship's) stays under it
+        self.assertLess(len(json.dumps(self.advance("M", 3), ensure_ascii=False)), 27000)
+
     def test_the_read_field_stays_out_of_the_control_contract(self):
         self.advance("M", 3)
         with open(self.path(".sdlc/state/login.events.jsonl"), encoding="utf-8") as f:
-            self.assertNotIn("read", json.loads(f.read().splitlines()[-1]))
+            event = json.loads(f.read().splitlines()[-1])
+        self.assertNotIn("read", event)
+        self.assertNotIn("steps", event)
 
     def test_each_phase_is_in_its_own_file_and_flow_md_keeps_turns_and_rules(self):
         flow = ref("flow.md")
@@ -82,7 +99,7 @@ class PhaseFilesTest(ProjectTestCase):
             with open(os.path.join(PLUGIN_ROOT, rel), encoding="utf-8") as f:
                 body = f.read()
             self.assertIn("flow-define.md", body, rel)
-            self.assertIn("prints the next one as `read`", body, rel)
+            self.assertIn("printed whole by the `state.py advance` that enters it", body, rel)
         for agent, name in (("analyst", "flow-define.md"), ("builder", "flow-build.md"), ("releaser", "flow-ship.md")):
             with open(os.path.join(PLUGIN_ROOT, "agents", f"{agent}.md"), encoding="utf-8") as f:
                 body = f.read()
@@ -112,6 +129,16 @@ class SettingsTest(ProjectTestCase):
             code, out, _ = scaffold(self.root, "models", bad, json=True)
             self.assertNotEqual(code, 0, bad)
             self.assertIn("refused", out)
+
+    def test_a_session_top_tier_waits_for_the_users_reply(self):
+        code, out, _ = scaffold(self.root, "models", "top=session", json=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(out["models"]["top"], "opus")  # the accepted tier holds until the trust anchor's reply
+        self.assertEqual(out["asked"]["top"], "session")
+        self.assertIn("trust anchor", out["pending"])
+        code, out, _ = scaffold(self.root, "settings", json=True)
+        row = next(r for r in out["settings"] if r["name"] == "models")
+        self.assertEqual((row["value"]["top"], row["asked"]["top"], row.get("pending")), ("opus", "session", True))
 
     def test_review_budget_records_seconds_in_range(self):
         code, out, _ = scaffold(self.root, "review-budget", "300", json=True)

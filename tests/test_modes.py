@@ -231,6 +231,31 @@ class ModesTest(ProjectTestCase):
         self.config(review_budget=60, accept=False)  # shorter: no notice, honoured at once
         self.assertFalse(self.stop_blocked()[0])
         self.assertEqual(sdlc_scopes.review_budget(self.root), 60)
+        # longer than the 60 in force, though under the default: still a notice, and 60 holds until the reply (#199)
+        self.config(review_budget=100, accept=False)
+        self.assertEqual(sdlc_scopes.review_budget(self.root), 60)
+        hit, raw = self.stop_blocked()
+        self.assertTrue(hit, raw)
+        self.assertRegex(raw, r"review_budget: 60 s \S+ 100 s")
+        self.reply()
+        self.assertEqual(sdlc_scopes.review_budget(self.root), 100)
+
+    def test_a_session_top_tier_raises_a_trust_anchor_notice(self):
+        # #199 review: `models top=session` can put every review below opus, so it relaxes like a longer budget
+        import sdlc_scopes
+        self.write(".sdlc/state/login.md", STATE.format(stage=2))
+        self.config(mode="full", accept=False)
+        self.assertFalse(self.stop_blocked()[0])
+        self.config(models={"top": "session"}, accept=False)
+        self.assertEqual(sdlc_scopes.models(self.root)["top"], "opus")
+        hit, raw = self.stop_blocked()
+        self.assertTrue(hit, raw)
+        self.assertRegex(raw, r"models: top tier opus \S+ session")
+        self.reply()
+        self.assertEqual(sdlc_scopes.models(self.root)["top"], "session")
+        self.config(models={"top": "fable"}, accept=False)  # a named model only raises the floor: no notice
+        self.assertFalse(self.stop_blocked()[0])
+        self.assertEqual(sdlc_scopes.models(self.root)["top"], "fable")
 
     def test_a_reply_accepts_only_what_the_notice_showed(self):
         # security r1 H1 / code r1 H2: a change after the last Stop isn't accepted by the next reply

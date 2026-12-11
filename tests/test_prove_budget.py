@@ -61,6 +61,10 @@ class ProveBudgetTest(ProjectTestCase):
         self.assertRegex(out["updatedInput"]["command"], r"^g?timeout -k 5 300 node probe\.js$")
         self.assertEqual(out["updatedInput"]["timeout"], 310000)
         self.assertIn("300 s", self.call(3, tool="Monitor", command="x")["permissionDecisionReason"])
+        # a longer budget waiting for the reply keeps the accepted one, even one under the default: 60 stays 60, not 120
+        self.write_config(review_budget=60)
+        self.write_config(review_budget=300, accept=False)
+        self.assertRegex(self.call(3, command="node probe.js")["updatedInput"]["command"], r" 60 node")
         for bad in (5, 900, "300", True):  # out of range or not a number: the default
             self.write_config(review_budget=bad)
             self.assertRegex(self.call(3, command="node probe.js")["updatedInput"]["command"], r" 120 node")

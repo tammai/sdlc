@@ -1049,7 +1049,7 @@ def cmd_team(p, a):
 def cmd_models(p, a):
     """Each model tier (config `models`, ADR 0040): `top` for every review and team mode's analyst (opus, fable or
     session), `standard` for the rest (sonnet, opus, fable or session). With `<tier>=<model>` pairs, records them;
-    a default value is dropped from config."""
+    a default value is dropped from config. `top=session` counts only once the user accepted it (the trust anchor)."""
     if a.pairs:
         p.require_lock()
         cfg = p.config = p.config or {}
@@ -1067,7 +1067,12 @@ def cmd_models(p, a):
         else:
             cfg.pop("models", None)
         p.save()
-    return {"models": sdlc_scopes.models(p.root)}
+    gate = script_gate(p) or p.root
+    out = {"models": sdlc_scopes.models(gate)}
+    asked = sdlc_scopes.models_configured(gate)
+    if asked != out["models"]:
+        out.update(asked=asked, pending="top=session counts once the trust anchor has shown it and the user replied")
+    return out
 
 
 def cmd_review_budget(p, a):
@@ -1402,8 +1407,10 @@ def cmd_settings(p, a):
              invalid=bad(gate_cfg, "review_rounds", lambda v: review_rounds.configured(v) is not None)),
         dict(name="team", value=team and not advisory, asked=team, default=False, gate=True, off=advisory,
              change="team on|off", invalid=bad(gate_cfg, "team", lambda v: isinstance(v, bool))),
-        dict(name="models", value=sdlc_scopes.models(gate), default=sdlc_scopes.MODEL_DEFAULTS, gate=True,
+        dict(name="models", value=sdlc_scopes.models(gate), asked=sdlc_scopes.models_configured(gate),
+             default=sdlc_scopes.MODEL_DEFAULTS, gate=True,
              off=advisory, change="models top=opus|fable|session standard=sonnet|opus|fable|session",
+             applies="a named model at once; top=session once the trust anchor has shown it and the user replied",
              invalid=bad(gate_cfg, "models", lambda v: isinstance(v, dict) and all(
                  v.get(k) in ok for k, ok in sdlc_scopes.MODEL_CHOICES.items() if k in v) and set(v) <= {"top", "standard"})),
         dict(name="review_budget", value=sdlc_scopes.review_budget(gate), asked=sdlc_scopes.budget_configured(gate),
@@ -1442,7 +1449,7 @@ def cmd_settings(p, a):
             row["asked"] = asked
             if off:
                 row["enforced"] = False
-            elif row["name"] in ("mode", "skip", "approval", "guards", "review_budget"):
+            elif row["name"] in ("mode", "skip", "approval", "guards", "models", "review_budget"):
                 row["pending"] = True
         out.append(row)
     setup = (p.lock.get("setup") or {}).get("complete")

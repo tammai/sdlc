@@ -489,7 +489,8 @@ def valid_record(entry):
             and all(isinstance(x, str) and x in SKIPPABLE for x in entry["skip"])
             and entry.get("approval", APPROVALS[0]) in APPROVALS
             and isinstance(entry.get("guards", []), list)  # a guard name this version doesn't know is skipped, not damage
-            and _budget_value(entry.get("review_budget", BUDGET_DEFAULT)) is not None)
+            and _budget_value(entry.get("review_budget", BUDGET_DEFAULT)) is not None
+            and entry.get("models_top", MODEL_DEFAULTS["top"]) in MODEL_CHOICES["top"])
 
 
 # Model tiers (ADR 0040): config `"models": {"top": …, "standard": …}`. `session` dispatches without a model, so the
@@ -499,16 +500,51 @@ MODEL_CHOICES = {"top": ("opus", "fable", "session"), "standard": ("sonnet", "op
 MODEL_DEFAULTS = {"top": "opus", "standard": "sonnet"}
 
 
+def _models(raw):
+    out = dict(MODEL_DEFAULTS)
+    models_raw = raw.get("models") if isinstance(raw, dict) else None
+    if isinstance(models_raw, dict):
+        out.update({k: models_raw[k] for k, ok in MODEL_CHOICES.items() if models_raw.get(k) in ok})
+    return out
+
+
+def models_configured(root):
+    """Each tier's model as the working config at `root` asks, accepted or not. Never raises."""
+    try:
+        return _models(_config(root))
+    except Exception:
+        return dict(MODEL_DEFAULTS)
+
+
+def top_committed(root):
+    """The top tier HEAD's committed config states (the default when git can't say)."""
+    try:
+        raw = _committed_config(root)
+        return _models(raw)["top"] if raw is not None else MODEL_DEFAULTS["top"]
+    except Exception:
+        return MODEL_DEFAULTS["top"]
+
+
+def top_accepted(root):
+    """The top tier the user accepted here: the trust anchor's record (without one, HEAD's committed config)."""
+    entry = _anchor_entry(root)
+    if entry and "models_top" in entry:
+        return entry["models_top"]
+    return top_committed(root)
+
+
 def models(root):
     """{"top": …, "standard": …}: each tier's model from config `models`, the default for a missing or unknown value.
-    Never raises."""
-    out = dict(MODEL_DEFAULTS)
+    A top tier of `session` lowers the reviews to whatever the session runs, a relaxation, so it counts only once the
+    user accepted it (the trust anchor, as for `approval` and a longer `review_budget`); until then the accepted top
+    tier holds. A named model only raises a floor: at once. Never raises."""
+    out = models_configured(root)
     try:
-        raw = _config(root).get("models")
-        if isinstance(raw, dict):
-            out.update({k: raw[k] for k, ok in MODEL_CHOICES.items() if raw.get(k) in ok})
+        if out["top"] == "session" and top_accepted(root) != "session":
+            accepted = top_accepted(root)
+            out["top"] = accepted if accepted in MODEL_CHOICES["top"] else MODEL_DEFAULTS["top"]
     except Exception:
-        pass
+        out["top"] = MODEL_DEFAULTS["top"]
     return out
 
 
@@ -549,11 +585,11 @@ def budget_accepted(root):
 
 
 def review_budget(root):
-    """Seconds a command other than the project's own may run in Review at `root`: config's, but a longer one counts
-    only once the user accepted it; a shorter one at once. Never raises."""
+    """Seconds a command other than the project's own may run in Review at `root`: config's, but one longer than the
+    budget the user accepted counts only once they accept it; a shorter one at once. Longer than the accepted one,
+    not than the default: 60 s accepted and 300 s asked stays 60 s until the reply, never 120. Never raises."""
     try:
-        want = budget_configured(root)
-        return want if want <= BUDGET_DEFAULT else min(want, max(budget_accepted(root), BUDGET_DEFAULT))
+        return min(budget_configured(root), budget_accepted(root))
     except Exception:
         return BUDGET_DEFAULT
 

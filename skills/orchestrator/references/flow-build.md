@@ -1,6 +1,6 @@
 # M and L: Build
 
-One phase of the M and L flow. `flow.md` (Turns and Rules, `$S`, `$V`) is read with it; this file is read when the phase starts, the others only when theirs does. When this phase's `advance` succeeds, read `flow-review.md` (Review), or `flow-ship.md` when no review fires: the `read` field of `state.py advance`'s output names it. Other phases' steps are named here by phase and step (Define step 6, Review step 1), each in its own file.
+One phase of the M and L flow. `flow.md` (Turns and Rules, `$S`, `$V`) is read with it; this file is read when the phase starts, the others only when theirs does. When this phase's `advance` succeeds, its output's `steps` holds what comes next whole: `flow-review.md` and `flow-ship.md` after `advance 3` (Review's end writes Learn, Ship step 1), `flow-ship.md` after `advance 4` when no review fires. Work from that, no second Read. Other phases' steps are named here by phase and step (Define step 6, Review step 1), each in its own file.
 
 ## Build (Stage 2)
 

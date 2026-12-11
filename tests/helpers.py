@@ -119,7 +119,7 @@ def scaffold(root, *args, env=None, json=False):
 
 def write_config(root, accept=True, **values):
     """Merge `values` into the project's .sdlc/config.json; with `accept`, also record the user's acceptance of the
-    resulting mode, skips, approval policy and Review budget in the trust anchor's record, as the anchor does on their reply (a
+    resulting mode, skips, approval policy, Review budget and top tier in the trust anchor's record, as the anchor does on their reply (a
     relaxation counts only once accepted, ADR 0030)."""
     sys.path.insert(0, HOOKS)
     import sdlc_scopes
@@ -143,7 +143,8 @@ def write_config(root, accept=True, **values):
             record = {}
         record["_config"] = {"mode": mode, "skip": skip, "notices": [],
                              "approval": sdlc_scopes.approval_configured(root),
-                             "review_budget": sdlc_scopes.budget_configured(root)}
+                             "review_budget": sdlc_scopes.budget_configured(root),
+                             "models_top": sdlc_scopes.models_configured(root)["top"]}
         os.makedirs(os.path.dirname(anchor), exist_ok=True)
         with open(anchor, "w", encoding="utf-8") as f:
             json.dump(record, f)

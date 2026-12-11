@@ -31,14 +31,17 @@ hooks and scripts check it. Three things around it held the model back without a
    - Read-only agents (Explore, Plan, `code-explorer`, `claude-code-guide`) may omit the model and run on the
      session's. `haiku` stays denied everywhere.
    - Raising a tier costs more but checks no less, so the trust anchor doesn't show it; the defaults are unchanged.
+     `top: session` is the exception: on a Sonnet session it puts every review below opus, so it counts only once
+     the trust anchor has shown it and the user replied, like a longer `review_budget` (#199 review).
 2. **Config `review_budget`** (`/sdlc:setup review-budget <s>`, `scaffold.py review-budget`), 30 to 590 seconds,
-   default 120. A shorter budget counts at once. A longer one relaxes Review's budget, so it counts only once the
+   default 120. A shorter budget counts at once. A longer one than the budget in force (the accepted one, even below
+   120: 60 accepted and 300 asked stays 60, never 120) relaxes Review's budget, so it counts only once the
    trust anchor has shown it and the user replied, the same rule as `approval` and `guards`. Monitor and background
    runs stay denied in Review: the budget is still one bounded run, not a wait.
 3. **`flow.md` keeps Turns, Rules (Models among them) and a Phases table**; each phase's steps move to
    `flow-define.md`, `flow-build.md`, `flow-review.md` and `flow-ship.md`, unchanged but for their references to
-   one another, which name the file. A phase's file is read when it starts (resuming: the one `Current:` names).
-   `state.py advance` prints the next one as `read` on an M or L feature, so the move to it is named by a script
+   one another, which name the file. `state.py advance` prints the files the new phase needs, whole, as `steps`
+   on an M or L feature (resuming: read the one `Current:` names), so the move to it is done by a script
    the phase already calls, not only by text. S still reads `s-track.md` alone.
 
 ## Consequences
@@ -46,7 +49,10 @@ hooks and scripts check it. Three things around it held the model back without a
 - Out of the box nothing gets weaker: the defaults are today's tiers and budget, and every gate stays.
 - A repo can put every review on Fable, or run its build and reviews on the session's model, with one setting.
 - An M or L feature reads about 6 KB of Turns and Rules plus one phase file (5 to 18 KB) at a time instead of 52 KB.
-  Define's last turn runs Build step 1, so Build's file is read before it; Review's end writes Learn, so Ship's
-  file is read before `advance 4`. The Phases table says so.
+  Define's last turn runs Build step 1, so Build's file is read before it (and `advance 2` prints it again, about
+  10 KB once); Review's end writes Learn, so `advance 3` prints Ship's file with Review's. The Phases table says so.
+- Printed, not named: in the first smoke test an agent given only the path read `flow-review.md` to line 30, missing
+  its Record and Gate steps, and read `flow-ship.md` only with `advance 4`, after Learn was due. A printed file
+  can't be cut short or put off.
 - An agent can still write `models` into config by hand; it shows in the diff and the session status line. A longer
   `review_budget` written by hand counts only after the user's reply.
