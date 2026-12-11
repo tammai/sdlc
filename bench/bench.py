@@ -2,6 +2,7 @@
 
     python3 bench/bench.py plan --previous sdlc--v3.29.1 --candidate HEAD [--tier release|full] [--json]
     python3 bench/bench.py run  --previous sdlc--v3.29.1 --candidate HEAD --out <dir> --yes [--max-cost 20]
+    python3 bench/bench.py score --out <dir> [--jobs 2]
 
 A real run spends money: `run` prints the estimate and starts nothing without --yes. See bench/README.md.
 """
@@ -76,6 +77,22 @@ def cmd_run(args):
     return 0
 
 
+def cmd_score(args):
+    from bench import metrics
+    out = os.path.abspath(args.out)
+    if not os.path.isfile(os.path.join(out, "runs.jsonl")):
+        print(f"bench: no runs.jsonl in {out}: run `bench.py run --out {args.out}` first", file=sys.stderr)
+        return 2
+    names = sorted({r.get("feature") for r in metrics.read_jsonl(os.path.join(out, "runs.jsonl")) if r.get("feature")})
+    feats = features_mod.load(args.features_dir)
+    errors = metrics.score_all(out, [f for f in feats if f["name"] in names], jobs=args.jobs, timeout=args.timeout,
+                               log=say)
+    for e in errors:
+        print(f"bench: {e}", file=sys.stderr)
+    say(f"scores in {os.path.join(out, 'scores.jsonl')}")
+    return 2 if errors else 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="bench.py", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -93,6 +110,12 @@ def main(argv=None):
     p.add_argument("--claude", default="claude", help="the claude executable")
     p.add_argument("--model", default="sonnet")
     p.set_defaults(fn=cmd_run)
+    p = sub.add_parser("score", help="score each recorded run: mutation, hidden and existing tests, lines changed")
+    p.add_argument("--out", required=True, help="the run area `run` wrote")
+    p.add_argument("--features-dir", help="where the features are (default bench/features)")
+    p.add_argument("--jobs", type=int, default=2, help="runs scored at once")
+    p.add_argument("--timeout", type=int, default=600, help="seconds before one test command counts as hung")
+    p.set_defaults(fn=cmd_score)
     args = ap.parse_args(argv)
     try:
         return args.fn(args)

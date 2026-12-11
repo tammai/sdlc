@@ -22,6 +22,20 @@ One line in `runs.jsonl`: the cell (`feature`, `arm`, `ref`, `round`), the repo 
 - **Cost and tokens** summed over every transcript segment Claude Code wrote for the run (the main session, its subagents, any other session started in the run's folder), at the rates in `prices.json`; `cost_source: result` when no transcript was found and the result's `total_cost_usd` stands in. A model `prices.json` doesn't know is listed in `unpriced_models`.
 - **Outcome:** `finished`; `stopped` waiting for a person, with the gate (`trust_anchor`, `review_cap`, `plan_approval`, `question`, or `unfinished` when an sdlc state file is still active); or `failed` (`timeout`, `no result`, `error`, `nothing changed`).
 
+## Score the runs
+
+```sh
+python3 bench/bench.py score --out ~/bench/3.30 [--jobs 2] [--timeout 600]
+```
+
+Each run in `runs.jsonl` not yet in `scores.jsonl` gets one line there (resumable like `run`; appended by the parent process only). Every step works in a scratch copy of the run's repo, never in the repo itself. It reads these `feature.json` keys: `impl`, `tests`, `test_command`, `reference`, `mutants` (required), `install`, `hidden`, `existing_tests`, `request_paths` (optional). Globs: `**` crosses folders, `*` and `?` don't; `.git` and `node_modules` are never walked.
+
+- **Mutation score** (`mutation: {score, killed, total, survived, timed_out, na_reason}`): delete the files matching `impl` and not `tests`, copy `reference/` over the repo, then each `mutants/<nn-name>/` (its `WHY.md` stays out); a mutant is killed when `test_command` exits non-zero, or hangs past `--timeout` (listed in `timed_out`). `n/a`, with the reason, when the run added or changed no file matching `tests` (`no tests`), when its own suite is red as it left it (`own suite red`), or when the reference fails that suite (`tests coupled to the run's own code`).
+- **Hidden tests** (`hidden: {passed, total}`): `hidden.files` copied in, `hidden.command` run with `{report}` set to an absolute path; `report: vitest` reads `numPassedTests` and `numTotalTests`, `report: exit` gives 1/1 on exit 0, else 0/1.
+- **Existing tests** (`existing_green`): the files matching `existing_tests.globs` restored from the run's base commit, then `existing_tests.command`; `null` when the feature has none.
+- **Lines** (`lines_changed`, `lines_outside_request`): added plus removed lines from base to the run's tree, committed or not, leaving out `.sdlc/`, `.claude/`, `CLAUDE.md` and lockfiles; outside the request = in files no `request_paths` glob matches.
+- `install` runs once in each scratch copy that has no `node_modules`. Test commands run with `PYTHONDONTWRITEBYTECODE=1`.
+
 ## Files
 
 | Path | What |
@@ -32,3 +46,4 @@ One line in `runs.jsonl`: the cell (`feature`, `arm`, `ref`, `round`), the repo 
 | `runner.py` | plugin export, set-up bases, the `claude -p` call, `runs.jsonl` |
 | `transcripts.py`, `prices.json` | cost from the transcripts |
 | `outcome.py` | finished, stopped or failed |
+| `metrics.py`, `mutation.py`, `globs.py` | `score`: mutation score, hidden and existing tests, lines changed; the feature globs |
