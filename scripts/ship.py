@@ -4,7 +4,9 @@
 Usage: ship.py [--root DIR] FEATURE [--message SUBJECT] [--review TEXT] [--note TEXT] [--waive-baseline] [--timeout S]
                [--json]
        ship.py [--root DIR] FEATURE --status
-  1. `Owner:` must be `git config user.email`; someone else's is refused (the user decides a handover).
+  1. `Owner:` must be `git config user.email`; someone else's is refused (the user decides a handover). Review's gate:
+     the latest round of review reports (.sdlc/.work/findings/FEATURE/) must all end `VERDICT: PASS`, or the user
+     waived that round (`waived round <N>`); refused otherwise.
   2. `--review TEXT`: when the change file has no `## Review` yet, appends one holding TEXT (an S change, or an M no
      review ran on); one written already is left as it is.
   3. The last passing verify.py run is reused when the code hasn't changed since (`verify.py status`); otherwise
@@ -16,7 +18,8 @@ Usage: ship.py [--root DIR] FEATURE [--message SUBJECT] [--review TEXT] [--note 
   4. On the default branch (and not on a branch named after the feature, which origin/HEAD can name on a repo whose
      first push was that branch), switches to a new branch named after the feature; one that exists already is
      refused. This comes before the state moves, so a refusal leaves the state file as it was.
-  5. `state.py advance FEATURE 4 --gate pass --verified <head> <tree>` (already at Stage 4 is fine), then
+  5. `state.py advance FEATURE 4 --gate pass --verified <head> <tree>` (from Build or Review; already at Stage 4 is
+     fine), then
      `state.py set FEATURE Status done`, so the kept record says done.
   6. Stages every changed and untracked file except .sdlc/.work/, state.py's control contract and what the tests
      leave behind (`__pycache__`, caches), and writes the commit message (SUBJECT, by default the change file's
@@ -54,6 +57,7 @@ import capabilities  # noqa: E402  (the living spec, #73: checked first, written
 import problems as P  # noqa: E402  (a refusal's code and fix, for --json)
 import verify  # noqa: E402  (status, the full run, and what the tests leave behind)
 import scaffold  # noqa: E402  (a separated codebase's PR body names its verify plan)
+import trust_anchor  # noqa: E402  (hooks/: which review reports failed, and the user's waiver of their round)
 
 MESSAGE = os.path.join(".sdlc", ".work", "commit-msg.txt")
 # state.py's control contract: runtime files, never committed, even where the repo's .gitignore misses them
@@ -354,6 +358,7 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
     if owner and me and owner != me:
         raise Refused(f"Owner is {owner}, not {me}: ask the user before taking it over", "owner_differs",
                       fix="ask the user whether to take it over (state.py set <feature> Owner <you>)")
+    check_reviews(root, feature, state)  # reads only, like every check before the state moves
     check_done(root, paths["change"], field(state, "Base"), feature)  # reads only: a refusal writes nothing
     allowed = guarded_allowed(root, feature, field(state, "Base"))  # reads only, before anything moves
     evidence = ui_evidence(root, feature, paths, field(state, "Base"))  # likewise
@@ -390,6 +395,19 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
     if sdlc_scopes.is_workbench(root):
         out["repos"] = ship_repos(root, feature, paths["change"], message, files, branch, repos)
     return out
+
+
+def check_reviews(root, feature, state):
+    """Review's gate: every report of the latest round in .sdlc/.work/findings/<feature>/ ends `VERDICT: PASS`, or the
+    user waived that round (`waived round <N>` in the state file), read as the trust anchor and the round cap read them.
+    No reports: no review ran, nothing to check. At any stage: an S change reviews in Build."""
+    failed = trust_anchor.failed_verdicts(root, feature)
+    if failed and not trust_anchor.waived(state, failed):
+        n = re.search(r"-r(\d+)\.md$", failed[0]).group(1)
+        raise Refused(f"review round {n} hasn't passed: {', '.join(failed)} in .sdlc/.work/findings/{feature}/ "
+                      "doesn't end `VERDICT: PASS`", "review_not_passed",
+                      fix=f"fix the findings and review again, or ask the user (header `Review cap`); a waiver is "
+                          f"theirs: state.py deviation {feature} \"waived round {n}: <ids> — <reason>\"")
 
 
 DONE_LINE = re.compile(r"^\s*[-*]\s*\[([ xX])\]\s*(.*?)\s*$")

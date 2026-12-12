@@ -11,7 +11,7 @@ Time and tokens follow the number of turns: every turn re-reads the whole contex
 3. `<change>` and every acceptance test written in one turn, the gate message, then `$S new <f> … && $S advance <f> 2 --gate pass --note "…" && $V red AC-001 …` (`$S new` writes `<state>`).
 4. The code, in one turn.
 5. `$V` (more turns only to fix what fails).
-6. Only when a review fires: `$S advance <f> 3 …`, the reviews dispatched together; then `## Review` and any Learn writes, with `$S advance <f> 4 …`, in one turn.
+6. Only when a review fires: `$S advance <f> 3 …`, the reviews dispatched together; then `## Review` and any Learn writes in one turn.
 7. Ship: `ship.py … && git commit … && git push … && gh pr create …` (only the commit when config skips `pr`).
 8. `gh pr checks --watch`, and the final message.
 
