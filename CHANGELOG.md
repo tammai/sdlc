@@ -5,6 +5,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 ## Unreleased
 
 - **A review fix stays inside the request.** A finding whose fix would make the code reject, or return a different result for, input the request accepts is now a ticket with the reviewer's case, not a bug fixed without asking, unless someone following the request would get a wrong result, a crash, an unhandled error or an unsafe accept. An AC read as "for all inputs" no longer makes a high, and a fix that only adds or tightens a test is always made. The rule is in the reviewer brief, the `code-reviewer` agent and the orchestrator's rating step (which rates the built-in `/code-review`'s findings). In the 2026-12-11 audit, such hardening fixes made the worst attempts (one rejected a valid signature) and caused most second review rounds. ADR 0023 §6.
+- **What is fixed after the last review stays small.** From round 2, a medium or low bug is fixed without another round only when its fix is a test or a local correction inside the lines the change already touches; a fix that adds mechanism (a new function, module, code path, process, signal or platform handling), or one for an unconfirmed finding, becomes a ticket, and a high whose fix adds mechanism goes to the user before it is built. In round 1, a structural fix larger than the change is recorded in `## Decisions` first. In a 2026-12-11 feature, a late fix for an unconfirmed medium broke stdin handling and was caught only because another high forced one more round. ADR 0023 §7.
 
 ## 3.29.1 — 2026-12-11
 
