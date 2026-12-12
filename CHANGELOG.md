@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **The test rule asks for tests that catch wrong code.** `.claude/rules/sdlc-tests.md` now asks for a known-answer value per behaviour (never one the code under test computes), each input class at its first and last value, the plausible wrong implementation each test kills, the nearest valid input beside a new rejection, a spy only for a property no output shows, and no review ids in tests; the code-style rule names an unreachable `try/catch` as handling a case that can't happen. From the 2026-12-11 cost and quality audit, where these separated the best attempts from the weakest. Regenerated on `/sdlc:upgrade`.
+
 ## 3.29.1 — 2026-12-11
 
 No migration: an unedited `sdlc-contract.yml` is replaced on `/sdlc:upgrade`; an edited one is left alone.
