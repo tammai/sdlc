@@ -85,3 +85,48 @@ The spec is [docs/specs/14-closed-loop.md](../../docs/specs/14-closed-loop.md) (
 - CLP-FR-014 (control-app approval store): a todo, since it depends on the spec's first open question, Agent Factory's design.
 - A watch window or a wait after merge (the spec's second open question): observe runs when invoked; outside signals stay off unless config `observe.signals` names them, and none is read here beyond listing the names.
 - Deploying, rolling back, reopening or commenting (D3); auto-approving items (D2); parallel items (D4).
+
+## Review
+
+**What fired:** Code (Track L, Risk high, a Public Surface, a large diff) and Security (Risk high: an approval gate, and untrusted issue text feeding unattended runs). UI didn't fire (no `areas.ui`). Self-chosen (L), as autopilot would. Each ran as a fresh `sdlc:code-reviewer` on the top tier; no dependency audit, since the plugin is stdlib only and nothing was added.
+
+**Round 1 (head 497825b):** both FAIL.
+- Code: H1 (a feature's PR found only by a branch named after it), H2 (an open issue counted as regressed), H3 (Ship marking a row by number or source), M1–M5, L1–L7. Fixed: all of these but M6 and L5–L6.
+- Security: SEC-01 (high: issue/todo text told onto a double-quoted command line), SEC-08 and SEC-09 (bugs), SEC-02 to SEC-07 and SEC-10–11 (hardening). Fixed: all of them.
+- The fixes are in 94a9625. `intake.py add --rows` and `block --reason-file` read text from files. An approval now carries a digest of the row's Request and Source, IDs must be canonical with no duplicates, and keys are nested per repo. There is a queue lock, and a single PR reader (`observe.feature_prs`). Observe refuses a head that lacks the merge commit, regresses an issue only on a `reopened` event, makes evidence one line and keeps only signal ids. The worktree goes in a private folder, with no prune. Commands are read from the change file at the merge commit. `--queue` stops on any error, and `SDLC_AUTOPILOT` stops queue sessions from recording a queue approval. The 11 tests in tests/test_closed_loop_review_fixes.py all fail at 497825b.
+
+**Round 2 (94a9625):** Security PASS, with SEC2-01..04 at medium or low. Code FAIL on R2-H1: `row_of` still found the feature's name anywhere in the status, inside a reason too. That is H3's class, not a new one.
+- Review cap reached (`review_rounds` 2). Asked the coordinator. The owner chose **One more fix round** (question tool, header `Review cap`, relayed as msg_c15a66e4d72b).
+- The fixes are in e0d5bf3:
+  - `owns()` reads the status's closed grammar.
+  - `done` is silent for a feature with no row, and `set` refuses `blocked:`.
+  - The lock carries a token and takes over a stale lock by rename.
+  - An `Approve` counts only for the request the question showed.
+  - Headless queue sessions record no dialog plan approval.
+  - Recorded PRs are read in their own repo folder, and this repo's open branch PR is always counted.
+  - The workbench's own merge commit is required, and events are read with `per_page=100`.
+- The 7 tests in tests/test_closed_loop_review_round3.py all fail at 94a9625.
+
+**Round 3 (e0d5bf3):** Code PASS (only a high fails from round 2 on). It confirmed every round-2 finding, code and security, gone in every instance, and the owner's constraint holding.
+- Fixed now, test first, closed by `$V` (83a04b8): R3-M1, a repo with no remote stopping the queue on a gh call; R3-L2, `done`'s docstring on an unreadable queue; the stale wording.
+
+**High findings and what fixed them:** H1, H2, H3, SEC-01 and R2-H1, as above, each with tests that fail before the fix.
+
+**Tickets (not bugs in this change, or hardening):**
+- M6: a repo with no CI gets two inconclusive rows per observe. List "no CI" instead.
+- L5: one gh call per unobserved `done:` row on every loop.
+- L6: code-health dismissals matched by area and path, not title.
+- R3-M2: `shows()` checks that the question contains the request, not that it is all the question says.
+- R3-L1: this repo's PR recorded under a repo name skips the fetch-first refusal.
+- R3-L3: a three-writer stale-lock race.
+- R3-L4: a workbench PR recorded as a bare number may be listed twice in the evidence.
+- R3-L5: no test reads a recorded PR from a cloned app repo's folder, or pins `per_page`.
+- SEC2-03 residual: a forged `## PRs` line could still claim a merge when no branch PR exists.
+
+**Manual ACs:** AC-004 (commands/intake.md) and AC-008 (commands/start.md and skills/orchestrator/SKILL.md, the same text). The code reviewer checked both against the spec by reading in rounds 1–3: one intent per row, sizing by start.md's table, priority with a reason, untrusted text as content, rows from a file, feature naming, `intake.py start` before `state.py new`, and an `--autopilot` stop through `blocker raise` plus `intake.py block`.
+
+**Drift:** every changed file is named in a task or a `## Deviations` line of the state file. Locked-test changes: tests/test_closed_loop_autopilot.py (a digest seeded; `red --at 586d56a AC-010`) and tests/test_closed_loop_review_fixes.py (helper use), each with its `test-change` line.
+
+**Owner's constraint:** holds. tests/test_closed_loop_regression.py, test_autopilot.py, test_ship*.py and the approval tests are unchanged and pass. `SDLC_AUTOPILOT` is set only by `autopilot.py --queue`. The full suite passes on Python 3.10: 1226 tests (4 skipped).
+
+**Lessons filed:** three lines in .sdlc/recurring-defects.md (a row's owner read by name search; untrusted text told onto a command line; a feature's PR found by branch name alone).

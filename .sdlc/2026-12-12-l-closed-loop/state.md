@@ -1,5 +1,5 @@
 # 2026-12-12-l-closed-loop
-Status: active
+Status: done
 Process: 3
 Change: .sdlc/2026-12-12-l-closed-loop/change.md   (this feature's record for people)
 Track: L   (sized up because: several distinct parts (spec 14: intake, approvals, unattended start, queue autopilot, observe); footprint: 24 files)
@@ -10,14 +10,14 @@ Started: 2026-12-12
 Base: 586d56a
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: e0d5bf3 tree a8c48004e8abd204f0cae588b454b314ad4d07ab
+Verified: 83a04b8 tree 193f9fc8eff6a04714811049c1981192ffdf5762
 Slice: B6   Slice base: bde10ec   Slice gates: none
-Current: Stage 2 – Build
+Current: Stage 4 – Ship
 
 ## Stages
 - [x] 1 Define   — the change file, the plan sections below
 - [x] 2 Build
-- [ ] 3 Review   — the change file's ## Review
+- [x] 3 Review   — the change file's ## Review
 - [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
 
 ## How the build runs
@@ -70,6 +70,8 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 Stage 3: fail — review r2: code R2-H1 (row_of by status shape), plus R2-M1, R2-M2, R2-L1..L4, SEC2-01..04
 - 2026-12-12 review cap: the owner chose One more fix round (question tool, header Review cap, relayed by the coordinator, msg_c15a66e4d72b)
 - 2026-12-12 Stage 2: pass
+- 2026-12-12 Stage 2: pass
+- 2026-12-12 Stage 3: pass
 
 ## Deviations
 - 2026-12-12 What: run with setup none (no .sdlc/config.json) and the legacy layout. Why: this plugin repo has always run its own features so; the brief names this worktree's branch. Effect: default config (approval high-risk, no skips).
