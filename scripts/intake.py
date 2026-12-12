@@ -435,7 +435,8 @@ def row_of(text, feature):
 
 def done(root, feature):
     """Ship's step (CLP-FR-010): the feature's row reads `done: <feature>`. No queue, or no row it owns: nothing
-    read beyond the queue, written or refused, whatever else the queue holds."""
+    written or refused, whatever else the queue holds. A queue file that can't be read (a link, not UTF-8) is
+    refused, since a row it holds can't be told: Ship says so in its output."""
     text = read_queue(root)
     if not text or not any(owns(r["status"], feature) for r in rows(text)):
         return {"ok": True, "id": None}

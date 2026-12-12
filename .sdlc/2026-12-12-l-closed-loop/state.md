@@ -10,7 +10,7 @@ Started: 2026-12-12
 Base: 586d56a
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 94a9625 tree 0875f99c0c03609921c77761376d8e14c40d2718
+Verified: e0d5bf3 tree a8c48004e8abd204f0cae588b454b314ad4d07ab
 Slice: B6   Slice base: bde10ec   Slice gates: none
 Current: Stage 2 – Build
 
@@ -69,6 +69,7 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 review cap: asked the coordinator (msg_3e2ef5249dd4); it stopped without answering and told the worker to decide (msg_91c7f5fa1853); chose one more fix round (no waiver, no cut)
 - 2026-12-12 Stage 3: fail — review r2: code R2-H1 (row_of by status shape), plus R2-M1, R2-M2, R2-L1..L4, SEC2-01..04
 - 2026-12-12 review cap: the owner chose One more fix round (question tool, header Review cap, relayed by the coordinator, msg_c15a66e4d72b)
+- 2026-12-12 Stage 2: pass
 
 ## Deviations
 - 2026-12-12 What: run with setup none (no .sdlc/config.json) and the legacy layout. Why: this plugin repo has always run its own features so; the brief names this worktree's branch. Effect: default config (approval high-risk, no skips).
@@ -93,6 +94,8 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 review round 2 fixes: tests/test_closed_loop_review_round3.py What: one test per class of round 2's findings (R2-H1, R2-M1, R2-M2, R2-L1, R2-L3, R2-L4, SEC2-01..04) Why: each fix test first; all 7 fail at 94a9625 Effect: AC-001..013 keep their tests
 - 2026-12-12 review round 2 intake.py name owns; plan_approval.py name shows; observe.py name pr_folder What: Ship's row by the status's closed grammar, done silent without a row, set refusing blocked:, a tokened lock taken over by rename; Approve counted only when the question shows the row's request, no dialog plan approval under SDLC_AUTOPILOT; recorded PRs read in their repo folder, this repo's open branch PR always counted, the workbench's own merge commit required here, events per_page=100 Why: R2-H1, R2-M1, R2-L4, R2-L3, SEC2-04, SEC2-01, SEC2-02, R2-M2, SEC2-03, R2-L1, R2-L2 Effect: non-queue users unchanged (SDLC_AUTOPILOT is set only by autopilot.py --queue)
 - 2026-12-12 review round 2 fixes: tests/helpers.py What: ask_user_question takes env= for both hooks Why: the round-2 tests run a headless (SDLC_AUTOPILOT) dialog through the shared helper (test_round2_b6 forbids a copied payload) Effect: every existing caller unchanged (env defaults to none)
+- 2026-12-12 review round 3 fixes: observe.py name no_remote What: in a repo git says has no remote, the queue's PR wait skips a shipped row with none recorded and observe's branch lookup gives way to the recorded PRs, so no gh call stops the queue; done's docstring says an unreadable queue is refused; stale wording in autopilot.py and CLP-FR-011 Why: R3-M1, R3-L2, round 3's fix in passing Effect: tests/test_closed_loop_review_round3.py test_a_repo_with_no_remote_runs_the_queue_without_gh (fails at e0d5bf3)
+- 2026-12-12 test-change tests/test_closed_loop_review_fixes.py What: its headless dialog goes through helpers.ask_user_question(env=) Why: test_round2_b6 forbids a copied AskUserQuestion payload Effect: same assertions
 
 ## Open questions
 -

@@ -3,6 +3,7 @@ grammar (R2-H1), Ship's `done` silent for a feature with no row whatever the que
 (R2-L4), the lock taken over and released only as its own (R2-L3, SEC2-04), an approval for the request the question
 showed (SEC2-01), no plan approval from a headless queue session (SEC2-02), recorded PRs read in their own repo and
 this repo's open PR always counted (R2-M2, SEC2-03), and a workbench's own merge commit required here (R2-L1)."""
+import json
 import os
 import subprocess
 import sys
@@ -137,6 +138,32 @@ class RecordedPrTest(Case):
         code, out = self.py(OBSERVE, "run", self.F)
         self.assertEqual(code, 1, out)
         self.assertIn("fetch the default branch first", out["error"])
+
+
+class NoPrStepTest(Case):
+    def test_a_repo_with_no_remote_runs_the_queue_without_gh(self):
+        from test_closed_loop_autopilot import STUB
+        os.remove(self.path("bin/gh"))  # no gh at all: a repo with no remote never needs it
+        if os.path.exists(self.path("bin/gh.cmd")):
+            os.remove(self.path("bin/gh.cmd"))
+        stub = self.write("bin/claude.py", STUB)
+        if os.name == "nt":
+            self.write("bin/claude.cmd", f'@"{sys.executable}" "{stub}" %*\n')
+        else:
+            self.write("bin/claude", f'#!/bin/sh\nexec "{sys.executable}" "{stub}" "$@"\n')
+            os.chmod(self.path("bin/claude"), 0o755)
+        self.git("init", "-q")
+        text = queue("| Q-001 | Old | todo:o | S | low | done: 2026-12-01-m-q1-old |",
+                     "| Q-002 | Next | todo:n | S | normal | approved |")
+        self.write(".sdlc/queue.md", text)
+        row = {r["id"]: r for r in intake.rows(text)}["Q-002"]
+        self.write(".sdlc/.work/approvals.json", json.dumps({"Q-002": {"by": "dialog", "at": "x",
+                                                                        "row": intake.digest(row)}}))
+        p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "autopilot.py"), "--root", self.root,
+                            "--queue"], capture_output=True, encoding="utf-8",
+                           env=self.env(STUB_LOG=self.path("log"), STUB_MODE="ship", STUB_ROOT=self.root))
+        out = json.loads(p.stdout)
+        self.assertEqual((p.returncode, out["ran"]), (0, ["Q-002"]), out)
 
 
 if __name__ == "__main__":

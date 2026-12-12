@@ -5,8 +5,8 @@ Usage: python3 observe.py [--root DIR] due              -> {"due": [{feature, ur
        python3 observe.py [--root DIR] run FEATURE [--timeout S]
                                                         -> {"feature", "verdict", "checks": [...], "queued": [...], "report"}
 A feature's PRs (feature_prs) are the ones its state file records (`## PRs`, `state.py pr`: a workbench's, one per
-repo, each read in its own repo's folder as `ship.py --status` reads them) and this repo's PRs from a branch named
-after the feature; a fork's PR from a same-named branch never counts.
+repo, each read in its own repo's folder as `ship.py --status` reads them) and, when the repo has a remote, this repo's
+PRs from a branch named after the feature; a fork's PR from a same-named branch never counts.
 `due`: features whose state says `Status: done`, whose PRs are merged (every recorded one, at least one, and none
 open; one `gh pr list --state merged` call for those with none recorded), and that have no `observed` event; newest
 merge first.
@@ -132,17 +132,28 @@ def pr_folder(root, name, url):
     return root
 
 
+def no_remote(root):
+    """Whether git says the repo has no remote at all: then no PR of its own exists to look up."""
+    code, out, _ = git(root, "remote")
+    return code == 0 and not out.strip()
+
+
 def feature_prs(root, feature):
     """The feature's PRs (shape()): each recorded one (`gh pr view`, in its repo's folder) and this repo's PRs from a
-    branch named after it, a fork's excluded (`isCrossRepository`), so an open one always counts; [] when there is
-    none. Raises Refused when gh can't say."""
+    branch named after it (none in a repo with no remote, whose lookup gh refuses), a fork's excluded (`isCrossRepository`), so an open one always
+    counts; [] when there is none. Raises Refused when gh can't say."""
     import sdlc_scopes  # noqa: PLC0415
     out = []
     for name, url in recorded_prs(root, feature).items():
         pr = gh_json(pr_folder(root, name, url), "pr", "view", "--json", "state,url,mergeCommit,mergedAt", "--", url)
         out.append(shape(pr, True, name == sdlc_scopes.WORKBENCH_SCOPE))
-    prs = gh_json(root, "pr", "list", "--head", feature, "--state", "all", "--limit", "50", "--json",
-                  "state,url,mergeCommit,mergedAt,isCrossRepository")
+    try:
+        prs = gh_json(root, "pr", "list", "--head", feature, "--state", "all", "--limit", "50", "--json",
+                      "state,url,mergeCommit,mergedAt,isCrossRepository")
+    except Refused:
+        if no_remote(root):  # a workbench with no remote of its own: only its recorded PRs
+            return out
+        raise
     seen = {p["url"] for p in out}
     return out + [shape(p) for p in prs if isinstance(p, dict) and not p.get("isCrossRepository")
                   and p.get("url") not in seen] if isinstance(prs, list) else out
