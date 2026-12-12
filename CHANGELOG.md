@@ -4,6 +4,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Review's command budget no longer costs a retry on every call.** The `prove-budget` hook returned a rewritten command even when it changed nothing, so in auto mode every quick read and bookkeeping call in Review was sent twice; a command it leaves as it is now gets no output. The plugin's own `state.py`, `review_report.py` and `diff_stats.py`, `grep` and `sed -n <lines>p` now count as quick and chain freely, and a step already under `timeout -k 5 <n>` within the budget isn't wrapped again. A slow command is still killed at the budget.
 - **The test rule asks for tests that catch wrong code.** `.claude/rules/sdlc-tests.md` now asks for a known-answer value per behaviour (never one the code under test computes), each input class at its first and last value, the plausible wrong implementation each test kills, the nearest valid input beside a new rejection, a spy only for a property no output shows, and no review ids in tests; the code-style rule names an unreachable `try/catch` as handling a case that can't happen. From the 2026-12-11 cost and quality audit, where these separated the best attempts from the weakest. Regenerated on `/sdlc:upgrade`.
 
 ## 3.29.1 — 2026-12-11
