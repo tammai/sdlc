@@ -129,3 +129,15 @@ Expected after steps 3–5 (unmeasured): high-risk feature from $1.33 and 230 s 
 ## Not measured yet
 
 Track S; vanilla with the rules plus one review; interactive use; larger multi-file features; other stacks. The scripts, hidden tests, verdicts and per-run data are in [2026-12-11-cost-quality-benchmark/](2026-12-11-cost-quality-benchmark/README.md).
+
+## Outcome (2026-12-12)
+
+| Finding | What was done |
+|---|---|
+| BENCH-01 | A review fix stays inside the request: a fix that would change the result for input the request accepts is a ticket (#210, ADR 0023 §6). From round 2, only a test or a local fix lands without another round (#211, ADR 0023 §7). |
+| BENCH-02 | The test rule asks for a known-answer value per behaviour, both ends of each input class and the wrong implementation each test kills (#209). |
+| BENCH-03 | The Review budget hook no longer costs a retry per call and lets bookkeeping and short reads chain (#213). Repeated process text was trimmed by about 5%, with size caps against regrowth (#214). Review goes straight to Ship, whose script now checks the review verdicts (#215). |
+| BENCH-04 | Not done: capping reviewer output would cost findings, and code quality comes first. |
+| BENCH-05 | Not done: the gates that stopped unattended runs are deliberate. |
+| BENCH-06 | Team mode's cost is documented where it is offered and configured; it stays available (#212). |
+| BENCH-07 | Built, then dropped unmerged (#208): improving the plugin came first, and a benchmark run costs more than these changes needed. |
