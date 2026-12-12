@@ -4,7 +4,7 @@ Setup's first question: **full** (the whole workflow with its hooks and gates) o
 
 ## Team mode (full mode)
 
-In full mode, ask in the same message whether role agents run each M or L feature's stages (team mode: an analyst for Define, a builder for Build, the reviewers, a releaser for Ship, with this session as their coordinator). Yes → `$S team on` after `init` (it is refused before); `/sdlc:setup team on|off` changes it later.
+In full mode, ask in the same message whether role agents run each M or L feature's stages (team mode: an analyst for Define, a builder for Build, the reviewers, a releaser for Ship, with this session as their coordinator), saying what it costs: about twice a single session's tokens and time per feature, with no measured quality gain over it so far (2026-12-11 audit, five runs per task). Recommend off unless the user wants each stage in a fresh context. Yes → `$S team on` after `init` (it is refused before); `/sdlc:setup team on|off` changes it later.
 
 ## Solo or shared checks (full mode)
 
