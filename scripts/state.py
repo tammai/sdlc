@@ -11,7 +11,7 @@ file and git-ignored (in either layout):
 Advancing to the current stage is refused (it would tick the stage before its gate ran).
 Usage: python3 state.py [--root DIR] advance FEATURE STAGE [--gate pass|fail] [--note TEXT] [--verified [COMMIT TREE]]
                                      verified FEATURE COMMIT TREE
-                                     log FEATURE TEXT [--type note|review_done]
+                                     log FEATURE TEXT [--type note|review_done|observed]
                                      deviation FEATURE TEXT
                                      slice FEATURE start|done|block B<n> [REASON]   (done: before the part's commit)
                                      blocker FEATURE raise|resolve TEXT
@@ -1086,7 +1086,7 @@ def main(argv=None):
                    help="the commit and tree verify passed on; with neither, the last passing run's (verify.py status)")
     s = sub.add_parser("verified"); s.add_argument("feature"); s.add_argument("commit"); s.add_argument("tree")
     s = sub.add_parser("log"); s.add_argument("feature"); s.add_argument("text")
-    s.add_argument("--type", choices=["note", "review_done"], default="note")
+    s.add_argument("--type", choices=["note", "review_done", "observed"], default="note")  # observed: spec 14
     s = sub.add_parser("deviation"); s.add_argument("feature"); s.add_argument("text")
     s = sub.add_parser("cite", help="record each cited criterion's lock hash under ## Criteria (Define)")
     s.add_argument("feature"); s.add_argument("ids", nargs="+")

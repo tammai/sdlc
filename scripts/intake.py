@@ -266,12 +266,9 @@ def next_row(root):
 # --- collect ---------------------------------------------------------------------------------------------------
 
 def config(root):
-    import sdlc_scopes  # noqa: PLC0415
-    try:
-        data = sdlc_scopes.read_repo_json(root, ".sdlc/config.json")
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    """The repo's config, or {} when it has none or can't be used: it only filters what is collected or listed."""
+    import sdlc_scopes  # noqa: PLC0415  (its one reader)
+    return sdlc_scopes.repo_config(root)[0] or {}
 
 
 def issues(root, errors):
@@ -294,7 +291,8 @@ def issues(root, errors):
     except ValueError:
         errors.append("gh issue list printed something other than JSON")
         return []
-    labels = (config(root).get("intake") or {}).get("labels") if isinstance(config(root).get("intake"), dict) else None
+    section_ = config(root).get("intake")
+    labels = section_.get("labels") if isinstance(section_, dict) else None
     wanted = {str(x).lower() for x in labels} if isinstance(labels, list) and labels else None
     out = []
     for i in found if isinstance(found, list) else []:

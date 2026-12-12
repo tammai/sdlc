@@ -10,8 +10,8 @@ Started: 2026-12-12
 Base: 586d56a
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 993f63f tree 6685755d2dbc30896488e989d3d53d4bc39130a9
-Slice: B4   Slice base: 993f63f   Slice gates: none
+Verified: 04a4afa tree feb6f680fcc9a48cbe5e9005f1ebb2ff2b781917
+Slice: B5   Slice base: 04a4afa   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -57,6 +57,7 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - `tests/test_closed_loop_approval.py` sha256:c53b5affa92c7feae4f25e70b5d109ef29681e3c8c12b48c1771ab670094d774
 - `tests/test_closed_loop_autopilot.py` sha256:60d4edd6b0fe30c55c3627f012965b66d8793a8c69536449ff27f9c755bd03c3
 - `tests/test_closed_loop_intake.py` sha256:53d3ea037bf81b9620d6a8b3d0e465475ea096c592da2200c2a507d65c930f25
+- `tests/test_closed_loop_observe.py` sha256:d1084883900eea0125c96c5bb0ec02bb4ddb8fe8b91adb45a864220d87a9d4bc
 - `tests/test_closed_loop_start.py` sha256:28f331eafc81aef32895c1f179df5cc3fea232d11aa1ce09788d0a724f4520ed
 
 ## Gate log
@@ -74,6 +75,8 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 B3 module names (intake.py carries, done, row_of, start; ship.py queue_done) and the untouched backlog-slices.md and flow-define.md What: helpers for a queue item's start and Ship's done; the queue-item rule went into the orchestrator text only (commands/start.md and SKILL.md). Why: verify counts top-level names as exports; the flow files are size-capped and the orchestrator text is read first on every start. Effect: no new user surface beyond intake.py start/done.
 - 2026-12-12 test-change tests/test_closed_loop_autopilot.py What: the calls log is read with the test case's read helper instead of a bare open(). Why: the bare open left a file handle open (ResourceWarning). Effect: same assertions.
 - 2026-12-12 B4 module names (autopilot.py open_prs, queue_run, observed) What: the --queue mode's helpers. Why: verify counts top-level names as exports. Effect: the surface is autopilot.py --queue, already declared.
+- 2026-12-12 B5 module names (observe.py ci_check, default_head, due, gh_json, git, issue_check, merged_prs, release_check, state_text, test_checks, the_pr, verdict, write_report, _log) What: observe.py's own functions. Why: verify counts every top-level name of a new script as an export. Effect: the surface is observe.py and /sdlc:observe, already declared.
+- 2026-12-12 hosts/skills/observe/SKILL.md What: the Codex/Antigravity copy of /sdlc:observe, built by hosts.py build. Why: host copies must stay current. Effect: generated only.
 
 ## Open questions
 -
