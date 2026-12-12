@@ -10,8 +10,8 @@ Started: 2026-12-12
 Base: 586d56a
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Slice: B1   Slice base: 586d56a   Slice gates: none
-Verified: 586d56a tree 9539c1e6b390b5ec61d778c6f5d737cde359099b
+Verified: d7d34cf tree e6ab8a75097212598df5b23cbca7f5e0ad6791c2
+Slice: B2   Slice base: d7d34cf   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -54,6 +54,7 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - config `observe.signals` — AC-012
 
 ## Test lock
+- `tests/test_closed_loop_approval.py` sha256:c53b5affa92c7feae4f25e70b5d109ef29681e3c8c12b48c1771ab670094d774
 - `tests/test_closed_loop_intake.py` sha256:53d3ea037bf81b9620d6a8b3d0e465475ea096c592da2200c2a507d65c930f25
 
 ## Gate log
@@ -64,6 +65,9 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 hosts/skills/intake/SKILL.md What: the Codex/Antigravity copy of /sdlc:intake, built by hosts.py build. Why: tests/test_code_health.py checks host copies are current. Effect: one generated file per new command (B5 adds observe's).
 - 2026-12-12 task 6 What: B6's docs close-out, which has no ACs, isn't started while earlier parts run. Why: verify skips only tasks whose ACs are all in later parts. Effect: none; B6 touches its files last.
 - 2026-12-12 scripts/intake.py module names (Parser, Refused, cell, collect, find, issues, main, number, observed, queue_rel, read_queue, rows, section, set_status, through_link, todos, with_status, write_queue, add, health, config) What: the new script's own functions, read by its siblings (autopilot.py, observe.py, ship.py, plan_approval.py) as state.py's are. Why: verify counts every top-level name of a new script as an export. Effect: the user-facing surface is the intake.py command already in Public Surface.
+- 2026-12-12 hooks/user_answer.py What: records an AskUserQuestion call holding an Approve item question even with no feature active. Why: a queue item is usually approved between features, and plan_approval.py trusts only recorded calls. Effect: calls without that header are handled exactly as before.
+- 2026-12-12 tests/test_closed_loop_regression.py What: regression tests for the owner's no-queue constraint (plan approval typed and dialog, a Q key never shadowing a feature's). Why: the owner asked for explicit regression tests; they pass on main by design, so they aren't ACs. Effect: B3 and B4 add autopilot, ship and start cases.
+- 2026-12-12 B2 module names (intake.py approved_by, next_row, spend, store_root; plan_approval.py is_approve, queue_answers, queue_ids; user_answer.py asks_queue_item) What: helpers of the queue approval. Why: verify counts top-level names as exports. Effect: no user-facing surface beyond intake.py next and the Approve item header.
 
 ## Open questions
 -

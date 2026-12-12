@@ -23,6 +23,8 @@ For each candidate, write the request in one sentence that says one thing (sdlc'
 
 Then add them, one call each, in one shell call: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/intake.py" add --request "<sentence>" --source <key> --size <S|M|L> --priority <level> --reason "<few words>"`. Quote each value; a line break in one is refused. Every new row is `new`.
 
-## 3. Show the queue
+## 3. Show the queue and ask for approvals
 
-Show the rows added (ID, request, source, size, priority), what was skipped and why, and any `errors`. Nothing runs until the owner approves a row.
+Show the rows added (ID, request, source, size, priority), what was skipped and why, and any `errors`. Nothing runs until the owner approves a row (D2: no label, size or config approves one).
+
+Ask with the question tool, one question per `new` row, up to 4 per call: header `Approve item` (exactly), options `Approve` and `Leave it`, the row's ID (`Q-002`) and its request in the question, and never `answers` filled in (a hook denies that). Only the owner's `Approve` counts, recorded by the plan-approval hook under the row's ID; where there is no question tool, they type `approve Q-<n>`. Then, for each approved row, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/intake.py" set Q-<n> approved`: it is refused unless the owner's approval is recorded, so a refusal means it wasn't; leave that row `new`. Approved rows run with `/sdlc:start Q-<n>`, or one after another from the owner's terminal with `autopilot.py --queue`.
