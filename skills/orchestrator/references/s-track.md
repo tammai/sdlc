@@ -14,6 +14,7 @@ Everything an S change needs, in one file: don't load `flow.md` or its phase fil
      ```
    - every AC's test (the bug's is already written).
    - A guard against the agent itself (a hook that reads command text, or a check on state the agent can write): `## Decisions` names its state or structural check before Build, and its must-never-break line says the text match is best effort unless the user names it a security boundary (`flow-define.md` step 5, `review-brief.md` § Severity).
+   - A change that starts processes or names platforms: `## Decisions` names the platforms it supports (the rest in `## Out of scope`) and how each child process ends (`flow-define.md` step 5).
    - The brief's `project rules` (config's `rules`, when set): its `change` lines shape `<change>`, its `plan` lines the tasks.
    - The brief has a `living spec` section: when a capability's behaviour changes, `<change>` gets `## Capabilities` (`R/living-spec.md`); otherwise none is needed on S.
    - Conventions on first touch: a task file in an area of its package's stack with no `.claude/rules/<stack>-<area>.md` yet → a first task renders it and names that file (`flow-define.md`). `$S new` refuses a plan that leaves one out and names each rule and its `scaffold.py conventions …` command: add the task it suggests and run the call again (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scaffold.py" conventions --files <paths>` shows the list beforehand).
