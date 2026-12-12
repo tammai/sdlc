@@ -7,7 +7,7 @@
   baseline.md                  failures from before setup (yours)
   code-health-ignore.md        findings /sdlc:code-health no longer reports, with why (yours; reports go to .work/code-health/)
   state/<feature>.md           the agent's record: track, phase, plan, gate log, deviations
-  state/<feature>/             work folder: backlog.md, plan-B<n>.md, qa-report.md, release.md
+  state/<feature>/             work folder: backlog.md, plan-B<n>.md, qa-report.md, release.md, observe.md
   state/<feature>.json         control contract + <feature>.events.jsonl (git-ignored)
   lint/                        lint snippets your ESLint/Ruff config imports (seeded)
   ci/invariants.py             CI check of reports, baseline, change files, test lock; waives baselined test failures (seeded)
@@ -19,6 +19,7 @@ docs/sdlc/                     DOCUMENTS PEOPLE READ (docs_dir; setup asks if do
   design-system.md             what UI work follows (UI projects; yours)
   recurring-defects.md         one line per defect Review found: Learn adds, Define and reviewers read
   changes/<feature>.md         the change file, the record for people (kept)
+  queue.md                     the closed loop's queue, written by intake.py (only once /sdlc:intake ran)
 knowledge/                     tier 3: on-demand docs, linked from index.md
 .claude/rules/<area>.md        tier 2: loads when matching paths are touched (yours)
 .claude/rules/<stack>-<area>.md   stack conventions, written by the first feature in that area (yours)
@@ -95,8 +96,9 @@ Put in tier 1 only what nearly every task needs. **Learn** (before the final com
 | Change file (committed) | `docs/sdlc/changes/<feature>.md` (`docs/sdlc` = `docs_dir`) |
 | Living spec, if on | `docs/sdlc/capabilities/<name>.md` (old layout: `.sdlc/capabilities/`), written by Ship |
 | Domain model, if on | `docs/sdlc/objects.md` (old layout: `.sdlc/objects.md`) |
-| Work folder (committed) | `.sdlc/state/<feature>/`: `backlog.md`, `plan-B<n>.md`, `qa-report.md`, `release.md` (only if you ask) |
-| Scratch (git-ignored) | `.sdlc/.work/`: `verify.json`, `verify-freshness.json`, `trust-anchor.json` (its `_config` entry: the mode, skips, approval policy and guards you accepted), `asked.json` (question dialogs the hooks may count as your answer), `approvals.json` (plans you approved, by feature name; the track an approval covers is the state file's `Approval floor:`), `guarded.json` (guarded changes waiting and the ones you allowed, per feature), `review-rounds.json` (per feature: round reached, rounds your answers allow, the cap's ceiling), `stuck-turn.json`, `dispatches.jsonl`, `findings/<feature>/` (review reports) |
+| Work folder (committed) | `.sdlc/state/<feature>/`: `backlog.md`, `plan-B<n>.md`, `qa-report.md`, `release.md` (only if you ask), `observe.md` (`/sdlc:observe`) |
+| Queue (committed, opt-in) | `docs/sdlc/queue.md` (old layout: `.sdlc/queue.md`), written only by `intake.py` |
+| Scratch (git-ignored) | `.sdlc/.work/`: `verify.json`, `verify-freshness.json`, `trust-anchor.json` (its `_config` entry: the mode, skips, approval policy and guards you accepted), `asked.json` (question dialogs the hooks may count as your answer), `approvals.json` (plans you approved, by feature name, and queue items you approved, by `Q-<n>`; the track an approval covers is the state file's `Approval floor:`), `guarded.json` (guarded changes waiting and the ones you allowed, per feature), `review-rounds.json` (per feature: round reached, rounds your answers allow, the cap's ceiling), `stuck-turn.json`, `dispatches.jsonl`, `findings/<feature>/` (review reports) |
 | Ralph loop state | `.claude/ralph-loop.local.md` |
 | Personal hookify rules | `.claude/hookify.<name>.local.md` (git-ignored) |
 | Team hookify rules | `.claude/hookify/<name>.md` (committed) |

@@ -38,7 +38,7 @@ Teams that try to fix this assemble several plugins and conventions by hand, eac
 - Replacing the project's build, test or deploy tooling: sdlc runs the commands the repo already has.
 - Bundling outside services (GitHub MCP, Linear, Sentry, Vercel, Playwright, …); phases point to them.
 - Deep vulnerability scanning (Anthropic's `claude-security` is not bundled for licensing reasons).
-- Operating production: deploy is on request only; there is no operate phase.
+- Operating production: no automatic deploy or rollback; deploy is on request only, and observe (spec 14) reads signals only.
 - Generating CI for systems other than GitHub Actions.
 - Telemetry or usage metrics.
 - Claude Code on Windows without Git Bash.
@@ -60,6 +60,7 @@ Teams that try to fix this assemble several plugins and conventions by hand, eac
 | 11 | Runs in Claude Code, Codex, Cursor and Antigravity; a second agent joins a set-up repo | [11-multi-agent](specs/11-multi-agent.md) | setup (detects the agent), `scripts/scaffold.py host`/`add-host`/`agents`, `scripts/hosts.py`, `hosts/` |
 | 12 | State changes in one call; control contract v2 (`state.json` with `phase`, `events.jsonl`) | [12-control-contract](specs/12-control-contract.md) | `scripts/state.py` |
 | 13 | The domain model: one file of the product's objects, names, states and rules that Define and reviews read | [13-domain-model](specs/13-domain-model.md) | `/sdlc:setup objects`, `scripts/objects.py`, `<docs>/objects.md` |
+| 14 | The closed loop (opt-in): a queue the owner approves item by item, an unattended start per item, observe after merge | [14-closed-loop](specs/14-closed-loop.md) | `/sdlc:intake`, `/sdlc:start Q-<n>`, `scripts/autopilot.py --queue`, `/sdlc:observe`, `scripts/intake.py`, `scripts/observe.py` |
 
 ## 6. Key journeys
 

@@ -52,7 +52,7 @@ One JSON object per line, appended, never rewritten. Every event has `ts` (UTC, 
 |---|---|---|
 | `stage_entered` | `advance` | `from`, `stage`, `gate` (`pass`, `fail` or null), `note` |
 | `verified` | `verified` | `commit`, `tree` |
-| `note`, `review_done` | `log` | `text` |
+| `note`, `review_done`, `observed` | `log` | `text` (`observed: <verdict>`, from `observe.py`, [spec 14](14-closed-loop.md)) |
 | `slice_started` | `slice start` | `slice`, `base` |
 | `slice_done` | `slice done` | `slice`, `commit` (null: it runs before the part's commit, which names the part) |
 | `slice_blocked` | `slice block` | `slice`, `reason` |
