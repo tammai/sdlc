@@ -90,6 +90,32 @@ class ShipUnchanged(ProjectTestCase):
         self.assertEqual(self.read(".sdlc/queue.md"), before)
 
 
+class AutopilotFeatureUnchanged(ProjectTestCase):
+    def test_autopilot_feature_runs_a_backlog_as_before(self):
+        from test_autopilot import BACKLOG, STUB  # its fixture: a backlog of two slices and a stub claude
+        state = self.write(".sdlc/state/login.md", "# login\nStatus: active\nProcess: 3\nCurrent: Stage 3 – Review\n")
+        backlog = self.write("docs/sdlc/intents/login/backlog.md", BACKLOG)
+        stub = self.write("bin/stub.py", STUB)
+        if os.name == "nt":
+            self.write("bin/claude.cmd", f'@"{sys.executable}" "{stub}" %*\n')
+        else:
+            self.write("bin/claude", f'#!/bin/sh\nexec "{sys.executable}" "{stub}" "$@"\n')
+            os.chmod(self.path("bin/claude"), 0o755)
+        env = dict(os.environ, PATH=self.path("bin") + os.pathsep + os.environ["PATH"], STUB_LOG=self.path("calls.log"),
+                   STUB_MODE="done", STUB_BACKLOG=backlog, STUB_STATE=state)
+        script = os.path.join(PLUGIN_ROOT, "scripts", "autopilot.py")
+        p = subprocess.run([sys.executable, script, "--root", self.root, "login"], capture_output=True,
+                           encoding="utf-8", env=env)
+        self.assertEqual(self.read("calls.log").splitlines(),
+                         ["/sdlc:start B1 --autopilot", "/sdlc:start B2 --autopilot", "/sdlc:start --autopilot"])
+        self.assertEqual((p.returncode, json.loads(p.stdout)),
+                         (0, {"stopped": "feature close ran: the branch is kept; say merge or PR to go further",
+                              "ran": ["B1", "B2", "feature close"]}))
+        p = subprocess.run([sys.executable, script, "--root", self.root], capture_output=True, encoding="utf-8")
+        self.assertEqual((p.returncode, json.loads(p.stdout)),
+                         (2, {"stopped": "usage: the following arguments are required: feature", "ran": []}))
+
+
 class StartRequestUnchanged(unittest.TestCase):
     """A request that isn't `Q-<n>` parses as before: the sentences that say how stay word for word."""
 
