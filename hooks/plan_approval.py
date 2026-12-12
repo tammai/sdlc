@@ -12,8 +12,12 @@ Two signals count, both the user's own:
 Queue items (spec 14, CLP-FR-005) are approved the same two ways and kept in the same store under their own key
 `Q-<n>` (upper case, so never a feature's name): the answer `Approve` to a question headed `Approve item` naming one
 row of `<docs>/queue.md` (each question of a call read by its own text; any other answer takes that row's approval
-back), or a prompt that is exactly `approve Q-<n>`. Nothing about a queue runs, or is read, for a call or prompt that
-is neither, so plan approval is unchanged for anyone not using the queue.
+back), or a prompt that is exactly `approve Q-<n>` (`approve` in any case, `Q` upper case). The queue read is the one
+of the repo the session works in, the key `Q-<n>` there or `<nested path>/Q-<n>` for a repo nested in the store's
+(as key() names features), and the record keeps a digest of the row's Request and Source, so an approval holds only
+for the row the owner saw. A session autopilot.py started (SDLC_AUTOPILOT set: no one is at the keyboard) records no
+queue approval. Nothing about a queue runs, or is read, for a call or prompt that is neither, so plan approval is
+unchanged for anyone not using the queue.
 The record is .sdlc/.work/approvals.json, agent-writable like the other .sdlc/.work records (a notice-level
 protection, docs/wiki/Limitations.md). The track a plan is approved at lives in the state file (`Approval floor:`,
 state.py). Prints nothing; any error leaves nothing recorded.
@@ -32,7 +36,8 @@ import verify_freshness as vf  # sibling hook: project root
 HEADER = "Approve plan"  # the question tool caps a header at 12 characters
 QUEUE_HEADER = "Approve item"  # spec 14: one question per queue row, options `Approve` and `Leave it`
 QUEUE_KEY = re.compile(r"Q-\d{3,}")  # the store key of a queue row: upper case, so no feature (lower case) has it
-QUEUE_TYPED = re.compile(r"approve\s+(Q-\d{3,})[.!]?")
+QUEUE_TYPED = re.compile(r"(?i:approve)\s+(Q-\d{3,})[.!]?")
+HEADLESS = "SDLC_AUTOPILOT"  # set by autopilot.py on the sessions it starts: no one there answers a question
 STORE = os.path.join(".sdlc", ".work", "approvals.json")
 TYPED = re.compile(r"approve(?:\s+([A-Za-z0-9][\w./-]*?))?[.!]?", re.I)
 
@@ -128,9 +133,9 @@ def waiting(root):
     return [name for name, _ in sdlc_layout.active_at(root, sdlc_layout.DEFINE)]
 
 
-def record(root, feature, by):
+def record(root, feature, by, **extra):
     data = load(root)
-    data[feature] = {"by": by, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    data[feature] = {"by": by, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), **extra}
     sdlc_scopes.write_record(root, STORE, data)
 
 
@@ -138,14 +143,31 @@ def is_approve(answer):
     return re.sub(r"\s*\(recommended\)\s*$", "", answer, flags=re.I).strip().lower() == "approve"
 
 
-def queue_ids(root):
-    """The row IDs of the queue at root (intake.py's reader); empty when there is none or it can't be read."""
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+def intake_module():
+    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import intake  # noqa: PLC0415  (scripts/: the queue's one reader, loaded only when a queue item is named)
+    return intake
+
+
+def queue_rows(project):
+    """{id: row} of the queue in the repo the session works in (intake.py's reader, refusing a bad ID or a duplicate);
+    empty when there is none or it can't be read."""
     try:
-        import intake  # noqa: PLC0415  (scripts/: the queue's one reader, loaded only when a queue item is named)
-        return {r["id"] for r in intake.rows(intake.read_queue(root) or "")}
+        intake = intake_module()
+        return {r["id"]: r for r in intake.canonical(intake.read_queue(project) or "")}
     except Exception:
-        return set()
+        return {}
+
+
+def record_row(root, project, row, by):
+    intake = intake_module()
+    record(root, intake.store_key(project, row["id"]), by, row=intake.digest(row))
+
+
+def forget_row(root, project, qid):
+    forget(root, intake_module().store_key(project, qid))
 
 
 def queue_answers(project, root, data):
@@ -154,21 +176,23 @@ def queue_answers(project, root, data):
     tool_input = data.get("tool_input") or {}
     questions = [q for q in tool_input.get("questions") or [] if isinstance(q, dict)
                  and (q.get("header") or "").strip().lower() == QUEUE_HEADER.lower()]
-    if not questions or data.get("tool_use_id") not in user_answer.load(project):
+    tool_use_id = data.get("tool_use_id")
+    if not questions or not isinstance(tool_use_id, str) or not tool_use_id \
+            or tool_use_id not in user_answer.load(project):
         return
     response = data.get("tool_response") if isinstance(data.get("tool_response"), dict) else {}
     answers = response.get("answers") or tool_input.get("answers") or {}
-    ids = queue_ids(root)
+    found = queue_rows(project)
     for q in questions:
         named = set(QUEUE_KEY.findall(str(q.get("question") or "")))
         answer = answers.get(q.get("question")) if isinstance(answers, dict) else None
-        if len(named) != 1 or not isinstance(answer, str) or not answer.strip() or next(iter(named)) not in ids:
+        if len(named) != 1 or not isinstance(answer, str) or not answer.strip() or next(iter(named)) not in found:
             continue
         qid = named.pop()
         if is_approve(answer):
-            record(root, qid, "dialog")
+            record_row(root, project, found[qid], "dialog")
         else:
-            forget(root, qid)
+            forget_row(root, project, qid)
 
 
 def main():
@@ -178,12 +202,14 @@ def main():
     root = (sdlc_scopes.gate_root(project) or project) if project else project  # the store state.py reads
     if not root or event not in ("PostToolUse", "UserPromptSubmit") or sdlc_scopes.advisory_from(root):
         return
-    if event == "PostToolUse" and data.get("tool_name") == user_answer.TOOL:
+    headless = bool(os.environ.get(HEADLESS))
+    if event == "PostToolUse" and data.get("tool_name") == user_answer.TOOL and not headless:
         queue_answers(project, root, data)
-    elif event == "UserPromptSubmit":
+    elif event == "UserPromptSubmit" and not headless:
         typed = QUEUE_TYPED.fullmatch((data.get("prompt") or "").strip())
-        if typed and typed.group(1) in queue_ids(root):
-            record(root, typed.group(1), "typed")
+        found = queue_rows(project) if typed else {}
+        if typed and typed.group(1) in found:
+            record_row(root, project, found[typed.group(1)], "typed")
             return  # a queue row's approval only: never also a feature named like it in lower case (`q-001`)
     names = sorted({key(root, repo, name) for repo in dict.fromkeys([root, project, *nested_repos(project)])
                     for name in waiting(repo)})

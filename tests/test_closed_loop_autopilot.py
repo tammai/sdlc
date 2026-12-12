@@ -7,6 +7,9 @@ import unittest
 
 from helpers import PLUGIN_ROOT, ProjectTestCase
 
+sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
+import intake  # noqa: E402
+
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "autopilot.py")
 QUEUE = """# Queue
 
@@ -58,7 +61,9 @@ class QueueAutopilotTest(ProjectTestCase):
 
     def reset(self, approved=("Q-001", "Q-002")):
         self.write(".sdlc/queue.md", QUEUE)
-        self.write(".sdlc/.work/approvals.json", json.dumps({q: {"by": "dialog", "at": "x"} for q in approved}))
+        rows = {r["id"]: r for r in intake.rows(QUEUE)}  # an approval holds for the row the owner saw (its digest)
+        self.write(".sdlc/.work/approvals.json",
+                   json.dumps({q: {"by": "dialog", "at": "x", "row": intake.digest(rows[q])} for q in approved}))
         if os.path.exists(self.path("calls.log")):
             os.remove(self.path("calls.log"))
 

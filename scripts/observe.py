@@ -4,19 +4,24 @@
 Usage: python3 observe.py [--root DIR] due              -> {"due": [{feature, url, merged_at}], "errors": [...]}
        python3 observe.py [--root DIR] run FEATURE [--timeout S]
                                                         -> {"feature", "verdict", "checks": [...], "queued": [...], "report"}
-`due`: features whose state says `Status: done`, whose PR (`gh pr list --state merged`, one call, matched by the
-branch named after the feature) is merged, and that have no `observed` event; newest merge first.
-`run`: each check with its evidence in <work>/observe.md:
+A feature's PRs (feature_prs) are the ones its state file records (`## PRs`, `state.py pr`: a workbench's, one per
+repo), else this repo's PRs from a branch named after the feature; a fork's PR from a same-named branch never counts.
+`due`: features whose state says `Status: done`, whose PRs are merged (every recorded one; from the branch, one merged
+and none open; one `gh pr list --state merged` call for those with none recorded), and that have no `observed` event;
+newest merge first.
+`run`: refused unless the default branch's head holds the merge commit (fetch first); then each check with its
+evidence, made one line, in <work>/observe.md:
   - CI on the merge commit and on the default branch's head (`gh run list --commit`);
-  - each acceptance test's Run command from the change file, run on the default branch's head in a detached temporary
-    worktree (`git worktree add --detach`, removed after, also on failure), never in the owner's checkout, each under
-    config `review_budget` (or --timeout); a `manual` row is listed, not run. One that fails at head is run again at
-    the merge commit in the same worktree: failing there too is `regressed`, passing there is `inconclusive` (a later
-    merge broke it);
+  - each acceptance test's Run command from the change file as merged (`git show <merge>:<change>`), run on the
+    default branch's head in a detached temporary worktree (`git worktree add --detach` in a private temporary
+    folder, removed after, also on failure), never in the owner's checkout, each under config `review_budget` (or
+    --timeout); a `manual` row is listed, not run. One that fails at head is run again at the merge commit in the
+    same worktree: failing there too is `regressed`, passing there is `inconclusive` (a later merge broke it);
   - <work>/release.md's smoke-test line, when the feature was deployed;
-  - the linked issue (`gh-<n>` in the feature's name): open again after the merge is `regressed`; comments after the
-    merge are listed;
-  - outside signals only when config `observe.signals` names them: listed for the command to read, never read here.
+  - the linked issue (`gh-<n>` in the feature's name): reopened after the merge (its `reopened` event) is
+    `regressed`, open and never closed since is `inconclusive`; comments after the merge are listed;
+  - outside signals only when config `observe.signals` names them, each a service id (`[a-z0-9-]`, others dropped):
+    listed for the command to read, never read here.
 The verdict is `holds` (every check passes), `regressed` (a test or CI that passed fails now, or the issue is open
 again) or `inconclusive` (a check couldn't run or tell). `state.py log FEATURE "observed: <verdict>" --type observed`
 records it; each failing or unrunnable check becomes one `new` queue row, source `observe:<feature>#<n>`, through
@@ -85,24 +90,84 @@ def state_text(root, where):
         return ""
 
 
+def one_line(text, limit=400):
+    """Evidence as one line (a report cell, a `## Findings` bullet, a queue cell): gh's and git's errors span lines."""
+    return " ".join(str(text).split())[:limit]
+
+
+def shape(pr, recorded=False):
+    """{state, url, mergedAt, oid, recorded} of one gh PR object; oid None unless gh named a commit."""
+    pr = pr if isinstance(pr, dict) else {}
+    commit = pr.get("mergeCommit") if isinstance(pr.get("mergeCommit"), dict) else {}
+    oid = commit.get("oid")
+    return {"state": str(pr.get("state") or "UNKNOWN").upper(), "url": str(pr.get("url") or ""),
+            "mergedAt": pr.get("mergedAt") if isinstance(pr.get("mergedAt"), str) else None,
+            "oid": oid if isinstance(oid, str) and re.fullmatch(r"[0-9a-f]{7,40}", oid) else None,
+            "recorded": recorded}
+
+
+def recorded_prs(root, feature):
+    import sdlc_scopes  # noqa: PLC0415  (hooks/: the one reader of a state file's `## PRs`)
+    where = sdlc_layout.features(root).get(feature)
+    return list(sdlc_scopes.feature_prs(state_text(root, where)).values()) if where else []
+
+
+def feature_prs(root, feature):
+    """The feature's PRs (shape()): each recorded one (`gh pr view`), else this repo's PRs from a branch named after
+    it, a fork's excluded (`isCrossRepository`); [] when there is none. Raises Refused when gh can't say."""
+    recorded = recorded_prs(root, feature)
+    if recorded:
+        return [shape(gh_json(root, "pr", "view", "--json", "state,url,mergeCommit,mergedAt", "--", url), True)
+                for url in recorded]
+    prs = gh_json(root, "pr", "list", "--head", feature, "--state", "all", "--limit", "50", "--json",
+                  "state,url,mergeCommit,mergedAt,isCrossRepository")
+    return [shape(p) for p in prs if isinstance(p, dict) and not p.get("isCrossRepository")] \
+        if isinstance(prs, list) else []
+
+
+def is_merged(prs):
+    """Recorded PRs: every one merged. From the branch: one merged and none open."""
+    if not prs:
+        return False
+    if prs[0]["recorded"]:
+        return all(p["state"] == "MERGED" for p in prs)
+    return any(p["state"] == "MERGED" for p in prs) and not any(p["state"] == "OPEN" for p in prs)
+
+
 def merged_prs(root):
-    """{branch: pr} for merged PRs, newest first, in one gh call."""
+    """{branch: pr} for this repo's merged PRs (a fork's excluded), newest first, in one gh call."""
     prs = gh_json(root, "pr", "list", "--state", "merged", "--limit", "200", "--json",
-                  "headRefName,state,url,mergeCommit,mergedAt")
-    return {p["headRefName"]: p for p in prs if isinstance(p, dict) and str(p.get("state", "")).upper() == "MERGED"
-            and isinstance(p.get("headRefName"), str)} if isinstance(prs, list) else {}
+                  "headRefName,state,url,mergeCommit,mergedAt,isCrossRepository")
+    out = {}
+    for p in prs if isinstance(prs, list) else []:
+        if isinstance(p, dict) and str(p.get("state", "")).upper() == "MERGED" and isinstance(p.get("headRefName"), str) \
+                and not p.get("isCrossRepository"):
+            out.setdefault(p["headRefName"], p)
+    return out
 
 
 def due(root):
-    errors, out = [], []
-    try:
-        merged = merged_prs(root)
-    except Refused as e:
-        return {"due": [], "errors": [str(e)]}
+    errors, out, merged = [], [], None
     for name, where in sorted(sdlc_layout.features(root).items()):
         text = state_text(root, where)
         if not sdlc_layout.is_done(text) or observed(root, name):
             continue
+        if recorded_prs(root, name):
+            try:
+                prs = feature_prs(root, name)
+            except Refused as e:
+                errors.append(f"{name}: {e}")
+                continue
+            if is_merged(prs):
+                out.append({"feature": name, "url": prs[0]["url"],
+                            "merged_at": max((p["mergedAt"] or "" for p in prs), default="") or None})
+            continue
+        if merged is None:
+            try:
+                merged = merged_prs(root)
+            except Refused as e:  # said once; the features with no recorded PR can't be told this time
+                errors.append(str(e))
+                merged = {}
         pr = merged.get(name)
         if pr:
             out.append({"feature": name, "url": pr.get("url"), "merged_at": pr.get("mergedAt")})
@@ -111,16 +176,21 @@ def due(root):
 
 
 def the_pr(root, feature):
-    prs = gh_json(root, "pr", "list", "--head", feature, "--state", "all", "--limit", "1", "--json",
-                  "headRefName,state,url,mergeCommit,mergedAt")
-    pr = prs[0] if isinstance(prs, list) and prs and isinstance(prs[0], dict) else None
-    if not pr or str(pr.get("state", "")).upper() != "MERGED":
-        raise Refused(f"{feature}'s PR isn't merged ({pr.get('state') if pr else 'no PR for branch ' + feature}): "
+    """({url, mergedAt}, merge oid or None) of a merged feature, else Refused. The oid is the merge commit in this
+    repo: from the branch it must be here (a fetch away otherwise); a workbench's PRs in other repos may give none."""
+    prs = feature_prs(root, feature)
+    if not prs:
+        raise Refused(f"no PR found for {feature}: none recorded (state.py pr) and none from a branch named {feature} "
+                      "in this repo")
+    if not is_merged(prs):
+        raise Refused(f"{feature}'s PR isn't merged ({', '.join(p['state'].lower() + ' ' + p['url'] for p in prs)}): "
                       "observe runs after the owner merges")
-    oid = (pr.get("mergeCommit") or {}).get("oid") if isinstance(pr.get("mergeCommit"), dict) else None
-    if not isinstance(oid, str) or not re.fullmatch(r"[0-9a-f]{7,40}", oid):
-        raise Refused(f"{feature}'s PR has no merge commit gh can name")
-    return pr, oid
+    merged = [p for p in prs if p["state"] == "MERGED"]
+    local = [p["oid"] for p in merged if p["oid"] and git(root, "cat-file", "-e", f"{p['oid']}^{{commit}}")[0] == 0]
+    if not local and not prs[0]["recorded"]:
+        raise Refused(f"{feature}'s merge commit isn't in this clone: fetch the default branch first")
+    pr = {"url": ", ".join(p["url"] for p in merged), "mergedAt": max((p["mergedAt"] or "" for p in merged)) or None}
+    return pr, (local[0] if local else None)
 
 
 def default_head(root):
@@ -132,6 +202,12 @@ def default_head(root):
         if code == 0 and sha:
             return candidate, sha
     raise Refused("no default branch found (origin/HEAD, main or master)")
+
+
+def holds_merge(root, head_name, head, merge):
+    if merge and git(root, "merge-base", "--is-ancestor", merge, head)[0] != 0:
+        raise Refused(f"{head_name} at {head[:9]} doesn't hold the merge commit {merge[:9]}: fetch the default branch "
+                      "first")
 
 
 def ci_check(root, name, sha):
@@ -152,7 +228,14 @@ def ci_check(root, name, sha):
 
 def test_checks(root, feature, where, head, merge, timeout):
     import verify  # noqa: PLC0415  (sibling script: the acceptance-test table and its command runner)
-    change = verify.read(os.path.join(root, where["change"])) or ""
+    if merge:  # the commands as merged, never as the owner's checkout has them now
+        code, change, err = git(root, "show", f"{merge}:{where['change']}")
+        if code != 0:
+            return [{"check": "acceptance tests", "result": "inconclusive",
+                     "evidence": f"no {where['change']} at the merge commit {merge[:9]}: {err}"}]
+    else:
+        return [{"check": "acceptance tests", "result": "inconclusive",
+                 "evidence": "no merge commit in this repo to read the acceptance tests from"}]
     rows = verify.test_rows(verify.acceptance_map(change)) or []
     if not rows:
         return [{"check": "acceptance tests", "result": "inconclusive", "evidence": f"no table in {where['change']}"}]
@@ -160,8 +243,8 @@ def test_checks(root, feature, where, head, merge, timeout):
     runnable = [r for r in rows if not r["manual"]]
     if not runnable:
         return checks
-    tmp = tempfile.mkdtemp(prefix="sdlc-observe-")
-    os.rmdir(tmp)  # git makes the folder
+    private = tempfile.mkdtemp(prefix="sdlc-observe-")  # mode 0700: no other user can put a folder there first
+    tmp = os.path.join(private, "wt")  # git makes this one
     try:
         code, _, err = git(root, "worktree", "add", "--detach", "--quiet", tmp, head)
         if code != 0:
@@ -192,11 +275,9 @@ def test_checks(root, feature, where, head, merge, timeout):
                 else:
                     checks.append({"check": r["ac"], "result": "regressed" if again != 124 else "inconclusive",
                                    "evidence": f"`{r['run']}` exit {at_head} at head and {again} at the merge: {tail}"})
-    finally:
+    finally:  # only this worktree: never a prune, which would drop the owner's other worktrees' records
         git(root, "worktree", "remove", "--force", tmp)
-        if os.path.isdir(tmp):
-            shutil.rmtree(tmp, ignore_errors=True)
-        git(root, "worktree", "prune")
+        shutil.rmtree(private, ignore_errors=True)
     order = {r["ac"]: i for i, r in enumerate(rows)}
     return sorted(checks, key=lambda c: order.get(c["check"], 0))
 
@@ -232,7 +313,16 @@ def issue_check(root, feature, merged_at):
              and str(c.get("createdAt") or "") > merged_at]
     note = f"; {len(later)} comment(s) after the merge" if later else ""
     if str(issue.get("state", "")).upper() == "OPEN":
-        return {"check": name, "result": "regressed", "evidence": f"open after the merge{note}"}
+        try:
+            events = gh_json(root, "api", f"repos/{{owner}}/{{repo}}/issues/{m.group(1)}/events")
+        except Refused as e:
+            return {"check": name, "result": "inconclusive", "evidence": f"open; its events couldn't be read: {e}{note}"}
+        reopened = [e for e in events if isinstance(e, dict) and e.get("event") == "reopened" and merged_at
+                    and str(e.get("created_at") or "") > merged_at] if isinstance(events, list) else []
+        if reopened:
+            return {"check": name, "result": "regressed",
+                    "evidence": f"reopened {reopened[-1].get('created_at')}, after the merge{note}"}
+        return {"check": name, "result": "inconclusive", "evidence": f"open, not closed since the merge{note}"}
     return {"check": name, "result": "pass", "evidence": f"{str(issue.get('state', '')).lower() or 'closed'}{note}"}
 
 
@@ -244,8 +334,8 @@ def verdict(checks):
 def write_report(root, where, feature, pr, merge, head_name, head, checks, result, signals):
     findings = [c for c in checks if c["result"] in ("regressed", "inconclusive")]
     lines = [f"# Observe: {feature}", "", f"Verdict: {result}", "",
-             f"PR {pr.get('url')} merged {pr.get('mergedAt') or ''} as {merge[:9]}; checked against {head_name} at "
-             f"{head[:9]}.", "", "| Check | Result | Evidence |", "|---|---|---|"]
+             f"PR {pr.get('url')} merged {pr.get('mergedAt') or ''} as {merge[:9] if merge else '(not in this repo)'}; "
+             f"checked against {head_name} at {head[:9]}.", "", "| Check | Result | Evidence |", "|---|---|---|"]
     lines += [f"| {c['check']} | {c['result']} | {c['evidence'].replace('|', '/')} |" for c in checks]
     if signals:
         lines += ["", "Outside signals to read (config `observe.signals`): " + ", ".join(signals)]
@@ -268,14 +358,14 @@ def run(root, feature, timeout=None):
         raise Refused(f"{feature} isn't done: observe runs after Ship and the owner's merge")
     pr, merge = the_pr(root, feature)
     head_name, head = default_head(root)
+    holds_merge(root, head_name, head, merge)
     import sdlc_scopes  # noqa: PLC0415
     budget = timeout or sdlc_scopes.review_budget(sdlc_scopes.gate_root(root) or root)
-    checks = [ci_check(root, "CI on the merge commit", merge), ci_check(root, f"CI on {head_name}", head)]
+    checks = ([ci_check(root, "CI on the merge commit", merge)] if merge else []) + [ci_check(root, f"CI on {head_name}", head)]
     checks += test_checks(root, feature, where, head, merge, budget)
     checks += [c for c in (release_check(root, where), issue_check(root, feature, pr.get("mergedAt"))) if c]
-    cfg = intake.config(root)
-    signals = cfg.get("observe", {}).get("signals") if isinstance(cfg.get("observe"), dict) else None
-    signals = [str(s) for s in signals if isinstance(s, str)] if isinstance(signals, list) else []
+    checks = [{**c, "check": one_line(c["check"], 120), "evidence": one_line(c["evidence"])} for c in checks]
+    signals, dropped = configured_signals(root)
     result = verdict(checks)
     report, findings = write_report(root, where, feature, pr, merge, head_name, head, checks, result, signals)
     queued = []
@@ -288,7 +378,18 @@ def run(root, feature, timeout=None):
             queued.append(f"not queued: {e}")
     logged = _log(root, feature, result)
     return {"feature": feature, "verdict": result, "checks": checks, "queued": queued, "report": report,
-            "signals": signals, **({"log_error": logged} if logged else {})}
+            "signals": signals, **({"signals_dropped": dropped} if dropped else {}),
+            **({"log_error": logged} if logged else {})}
+
+
+def configured_signals(root):
+    """(ids, dropped) of config `observe.signals`: repo config is untrusted, so an entry counts only as a service id
+    (`sentry`, `datadog-logs`), never as text the command reads as an instruction."""
+    cfg = intake.config(root)
+    signals = cfg.get("observe", {}).get("signals") if isinstance(cfg.get("observe"), dict) else None
+    signals = signals if isinstance(signals, list) else []
+    ok = [s for s in signals if isinstance(s, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", s)]
+    return ok, len(signals) - len(ok)
 
 
 def _log(root, feature, result):

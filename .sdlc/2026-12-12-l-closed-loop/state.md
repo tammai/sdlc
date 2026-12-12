@@ -10,13 +10,13 @@ Started: 2026-12-12
 Base: 586d56a
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: bde10ec tree 63e7ac831daba0249bdc57edd9a840b9aac1c16e
+Verified: 497825b tree 8b1ca53875c19bcb8dbb203418add88a0b9d0467
 Slice: B6   Slice base: bde10ec   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
 - [x] 1 Define   — the change file, the plan sections below
-- [ ] 2 Build
+- [x] 2 Build
 - [ ] 3 Review   — the change file's ## Review
 - [ ] 4 Ship     — PR: (Learn: knowledge, recurring-defects.md)
 
@@ -62,6 +62,9 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 
 ## Gate log
 - 2026-12-12 Stage 1: pass — plan approved by the owner (Approve plan, relayed by the Orca coordinator, msg_9a477ad42560); FR-014 a todo; open question 3: rerun at the merge commit
+- 2026-12-12 Stage 2: pass
+- 2026-12-12 review: ran code and security (Track: L, Risk: high, a Public Surface), self-chosen: L
+- 2026-12-12 Stage 3: fail — review r1: code H1-H3, M1-M2, L1-L3; security SEC-01, SEC-08, SEC-09; fixing those and the medium bugs
 
 ## Deviations
 - 2026-12-12 What: run with setup none (no .sdlc/config.json) and the legacy layout. Why: this plugin repo has always run its own features so; the brief names this worktree's branch. Effect: default config (approval high-risk, no skips).
@@ -77,6 +80,12 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 B4 module names (autopilot.py open_prs, queue_run, observed) What: the --queue mode's helpers. Why: verify counts top-level names as exports. Effect: the surface is autopilot.py --queue, already declared.
 - 2026-12-12 B5 module names (observe.py ci_check, default_head, due, gh_json, git, issue_check, merged_prs, release_check, state_text, test_checks, the_pr, verdict, write_report, _log) What: observe.py's own functions. Why: verify counts every top-level name of a new script as an export. Effect: the surface is observe.py and /sdlc:observe, already declared.
 - 2026-12-12 hosts/skills/observe/SKILL.md What: the Codex/Antigravity copy of /sdlc:observe, built by hosts.py build. Why: host copies must stay current. Effect: generated only.
+- 2026-12-12 review round 1 fixes: tests/test_closed_loop_review_fixes.py What: one test per class of round 1's findings (SEC-01/02/04/06/07/08/09, H1-H3, M1-M4, L1, L3) Why: each fix test first; all 11 fail at 497825b Effect: AC-001..013 keep their tests; this file adds the review's classes
+- 2026-12-12 review round 1 intake.py names add_rows add_to block canonical checked digest locked separator store_key template What: rows from a JSON file, a block command naming the feature, canonical IDs and no duplicates, approvals bound to the row's digest and a nested key, a lock file, table checks Why: SEC-01, SEC-02, SEC-07, SEC-08, H3, M3, M4, L3 Effect: queue text never on a command line; Ship marks only the row naming the feature
+- 2026-12-12 review round 1 observe.py names configured_signals feature_prs holds_merge is_merged one_line recorded_prs shape What: a feature's PRs from its record or this repo's same-repo branch, the merge commit required in head, one-line evidence, signal ids only Why: H1, SEC-03, M1, SEC-09, M2, SEC-04 Effect: due/run and autopilot read one PR reader
+- 2026-12-12 review round 1 plan_approval.py names forget_row intake_module queue_rows record_row What: the queue read in the session's repo, keyed as features are, with the row's digest; no queue approval from a headless session (SDLC_AUTOPILOT) Why: M3, SEC-07, SEC-02, SEC-06, L1, L7 Effect: plan approval unchanged for anyone not using the queue
+- 2026-12-12 review round 1 autopilot.py name no_pr_step What: a done row with no PR found stops the queue unless the repo has no PR step; --queue errors are a JSON stop Why: H1, M5 Effect: autopilot.py FEATURE unchanged (its errors raise as before)
+- 2026-12-12 test-change tests/test_closed_loop_autopilot.py What: the seeded approvals carry the row digest (intake.digest) Why: an approval now holds only for the row the owner saw (SEC-02) Effect: same expectations; AC-010 still red at Base
 
 ## Open questions
 -

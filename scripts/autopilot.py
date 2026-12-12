@@ -20,8 +20,11 @@ Prints one JSON object: {"stopped": <reason>, "ran": [...]}; exit 0 only once fe
 --queue (spec 14, CLP-FR-009): runs the queue's approved rows (`intake.py next`: approved in the queue and by the
 owner's recorded answer) one at a time, each as `claude -p "/sdlc:start Q-<n> --autopilot"`, until no approved row is
 left (exit 0) or it stops (exit 1): a trust-anchor notice is open, a feature is still active, a `done: <feature>` row's
-PR (`gh pr list --head <feature>`) is still open or can't be read (D4: one feature in flight until the owner merges or
-closes its PR), the item ends `blocked: <reason>`, or its row is left unchanged. `ran` lists the queue IDs.
+PR (observe.feature_prs: its recorded PRs, else this repo's from a branch named after it) is still open, can't be read,
+or isn't found in a repo with a PR step (D4: one feature in flight until the owner merges or closes its PR), the item
+ends `blocked: <reason>`, or its row is left unchanged; any other error is a stop too, never a traceback. Each
+session it starts has SDLC_AUTOPILOT=1, so the plan-approval hook records no queue approval there. `ran` lists the
+queue IDs.
 Stdlib only, Python 3.9+.
 """
 import argparse
@@ -67,11 +70,11 @@ def open_notices(root):
             for n in a["notices"]]
 
 
-def run(root, claude, prompt, mode):
+def run(root, claude, prompt, mode, env=None):
     cmd = [claude, "-p", prompt] + (["--permission-mode", mode] if mode else [])
     print(f"autopilot: {prompt}", file=sys.stderr, flush=True)
     try:
-        code = subprocess.run(cmd, cwd=root).returncode
+        code = subprocess.run(cmd, cwd=root, env=env).returncode
     except OSError as e:
         raise Stop(f"couldn't start claude: {e}")
     if code != 0:
@@ -139,39 +142,34 @@ def autopilot(root, feature, mode, ran):
             raise Stop(f"{slice_id} is still {before} after its run")
 
 
-def observed(root, feature):
-    """The feature has an `observed` event (observe.py ran on it): its PR was merged then, so it isn't in flight."""
-    try:
-        with open(state_py.contract_paths(root, feature)[1], encoding="utf-8") as f:
-            return any('"type": "observed"' in line for line in f)
-    except (OSError, ValueError, KeyError):
-        return False
+def no_pr_step(root):
+    """The repo has no PR step (config `skip` lists `pr`, or no git remote): a shipped item then has no PR to wait for."""
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    import sdlc_scopes  # noqa: PLC0415
+    if "pr" in sdlc_scopes.skipped(sdlc_scopes.gate_root(root) or root):
+        return True
+    code, out, _ = gitq.run(root, "remote")
+    return code == 0 and not out.strip()
 
 
 def open_prs(root, rows):
-    """`<feature> PR <url> is open` for each `done: <feature>` row whose PR gh reports open; raises Stop when gh can't
-    say, since an unknown PR could be one in flight."""
-    gh = None
+    """`<feature> PR <url> is open` for each `done: <feature>` row not yet observed whose PR is open (its recorded PRs,
+    else this repo's PRs from a branch named after it: observe.feature_prs). Raises Stop when that can't be told (gh
+    missing or failing, or no PR found in a repo with a PR step), since an unknown PR could be one in flight."""
+    import observe  # noqa: PLC0415  (sibling script: the one reader of a feature's PRs and its observed event)
     out = []
     for r in rows:
         m = re.fullmatch(rf"done: ({intake.FEATURE})", r["status"].strip())
-        if not m or observed(root, m.group(1)):
+        if not m or observe.observed(root, m.group(1)):
             continue
-        gh = gh or shutil.which("gh")
-        if not gh:
-            raise Stop("gh isn't on PATH: can't tell whether the last item's PR is merged")
         try:
-            p = subprocess.run([gh, "pr", "list", "--head", m.group(1), "--state", "all", "--json", "state,url",
-                                "--limit", "1"], cwd=root, capture_output=True, encoding="utf-8", errors="replace",
-                               timeout=60)
-            prs = json.loads(p.stdout or "[]") if p.returncode == 0 else None
-        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-            raise Stop(f"can't read {m.group(1)}'s PR: {e}")
-        if not isinstance(prs, list):
-            raise Stop(f"can't read {m.group(1)}'s PR: {(p.stderr or '').strip()[:200]}")
-        for pr in prs:
-            if isinstance(pr, dict) and str(pr.get("state", "")).upper() == "OPEN":
-                out.append(f"{m.group(1)} PR {pr.get('url')} is open")
+            prs = observe.feature_prs(root, m.group(1))
+        except observe.Refused as e:
+            raise Stop(f"can't tell whether {m.group(1)}'s PR is merged: {e}")
+        if not prs and not no_pr_step(root):
+            raise Stop(f"can't find {m.group(1)}'s PR (none recorded with state.py pr, none from a branch named after "
+                       "it): merge or record it, then run the queue again")
+        out += [f"{m.group(1)} PR {pr.get('url')} is open" for pr in prs if pr["state"] == "OPEN"]
     return out
 
 
@@ -201,7 +199,7 @@ def queue_run(root, mode, ran):
         qid = row["id"]
         if not intake.ID_RE.fullmatch(qid):  # only Q-<n> ever reaches the command line
             raise Stop(f"queue IDs must be Q-<n>: {qid}")
-        run(root, claude, f"/sdlc:start {qid} --autopilot", mode)
+        run(root, claude, f"/sdlc:start {qid} --autopilot", mode, env=dict(os.environ, SDLC_AUTOPILOT="1"))
         ran.append(qid)
         try:
             after = intake.find(intake.read_queue(root) or "", qid)["status"].strip()
@@ -242,6 +240,10 @@ def main(argv=None):
         print(json.dumps({"stopped": str(e), "ran": ran}))
     except KeyboardInterrupt:
         print(json.dumps({"stopped": "interrupted", "ran": ran}))
+    except Exception as e:  # --queue only: never a traceback (a feature's run keeps what it always did)
+        if not a.queue:
+            raise
+        print(json.dumps({"stopped": f"{type(e).__name__}: {e}", "ran": ran}))
     return 1
 
 
