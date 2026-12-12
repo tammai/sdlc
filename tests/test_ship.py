@@ -13,20 +13,26 @@ STATE = ("# Feature: login\nStatus: active\nProcess: 3\nCurrent: Stage 2 – Bui
          "## Public Surface\n\n- none\n\n## Gate log\n-\n\n## Deviations\n-\n")
 
 
+def ready_feature(case):
+    """A repo on main with a feature `login` in Build, its one task's file changed and verify's command passing."""
+    case.git("init", "-q", "-b", "main")
+    case.write(".gitignore", ".sdlc/.work/\n")
+    case.write(".sdlc/config.json", json.dumps({"commands": {"test": "python3 -c \"print('ok')\""}}))
+    case.git("add", "-A")
+    case.git("commit", "-q", "-m", "base")
+    base = subprocess.run(["git", "-C", case.root, "rev-parse", "HEAD"], capture_output=True,
+                          encoding="utf-8").stdout.strip()
+    case.write(".sdlc/login/state.md", STATE.format(base=base))
+    case.write(".sdlc/login/change.md", "# Change\n\n## Acceptance criteria\n\n## Acceptance tests\n\n"
+               "| AC | Test | Run |\n|---|---|---|\n")
+    case.write("src/store.py", "x = 1\n")
+    case.write("src/__pycache__/store.cpython-310.pyc", "bytecode")
+
+
 class ShipTest(ProjectTestCase):
     def setUp(self):
         super().setUp()
-        self.git("init", "-q", "-b", "main")
-        self.write(".gitignore", ".sdlc/.work/\n")
-        self.write(".sdlc/config.json", json.dumps({"commands": {"test": "python3 -c \"print('ok')\""}}))
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "base")
-        base = self.out("rev-parse", "HEAD").strip()
-        self.write(".sdlc/login/state.md", STATE.format(base=base))
-        self.write(".sdlc/login/change.md", "# Change\n\n## Acceptance criteria\n\n## Acceptance tests\n\n"
-                   "| AC | Test | Run |\n|---|---|---|\n")
-        self.write("src/store.py", "x = 1\n")
-        self.write("src/__pycache__/store.cpython-310.pyc", "bytecode")
+        ready_feature(self)
 
     def out(self, *args):
         return subprocess.run(["git", "-C", self.root, *args], capture_output=True, encoding="utf-8").stdout
