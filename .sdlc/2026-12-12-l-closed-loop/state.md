@@ -10,8 +10,8 @@ Started: 2026-12-12
 Base: 586d56a
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: d7d34cf tree e6ab8a75097212598df5b23cbca7f5e0ad6791c2
-Slice: B2   Slice base: d7d34cf   Slice gates: none
+Verified: b368a5b tree df7ddb4ad6a9bc916220223c819bd4111c81d0aa
+Slice: B3   Slice base: b368a5b   Slice gates: none
 Current: Stage 2 – Build
 
 ## Stages
@@ -56,6 +56,7 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 ## Test lock
 - `tests/test_closed_loop_approval.py` sha256:c53b5affa92c7feae4f25e70b5d109ef29681e3c8c12b48c1771ab670094d774
 - `tests/test_closed_loop_intake.py` sha256:53d3ea037bf81b9620d6a8b3d0e465475ea096c592da2200c2a507d65c930f25
+- `tests/test_closed_loop_start.py` sha256:28f331eafc81aef32895c1f179df5cc3fea232d11aa1ce09788d0a724f4520ed
 
 ## Gate log
 - 2026-12-12 Stage 1: pass — plan approved by the owner (Approve plan, relayed by the Orca coordinator, msg_9a477ad42560); FR-014 a todo; open question 3: rerun at the merge commit
@@ -68,6 +69,8 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 hooks/user_answer.py What: records an AskUserQuestion call holding an Approve item question even with no feature active. Why: a queue item is usually approved between features, and plan_approval.py trusts only recorded calls. Effect: calls without that header are handled exactly as before.
 - 2026-12-12 tests/test_closed_loop_regression.py What: regression tests for the owner's no-queue constraint (plan approval typed and dialog, a Q key never shadowing a feature's). Why: the owner asked for explicit regression tests; they pass on main by design, so they aren't ACs. Effect: B3 and B4 add autopilot, ship and start cases.
 - 2026-12-12 B2 module names (intake.py approved_by, next_row, spend, store_root; plan_approval.py is_approve, queue_answers, queue_ids; user_answer.py asks_queue_item) What: helpers of the queue approval. Why: verify counts top-level names as exports. Effect: no user-facing surface beyond intake.py next and the Approve item header.
+- 2026-12-12 hosts/skills/start/SKILL.md What: the Codex/Antigravity copy of /sdlc:start, rebuilt by hosts.py build. Why: the host copies must stay current. Effect: generated only.
+- 2026-12-12 B3 module names (intake.py carries, done, row_of, start; ship.py queue_done) and the untouched backlog-slices.md and flow-define.md What: helpers for a queue item's start and Ship's done; the queue-item rule went into the orchestrator text only (commands/start.md and SKILL.md). Why: verify counts top-level names as exports; the flow files are size-capped and the orchestrator text is read first on every start. Effect: no new user surface beyond intake.py start/done.
 
 ## Open questions
 -

@@ -9,6 +9,8 @@ Usage: python3 intake.py [--root DIR] add --request TEXT --source KEY --size S|M
                                           [--reason TEXT]          -> {"ok": true, "id": "Q-004"}
                                       set Q-<n> STATUS             -> {"ok": true, "id", "status"}
                                       next                         -> {"next": {id, request, source, size, priority} | null}
+                                      start Q-<n> FEATURE          -> {"ok": true, "id", "status"}  (spends the approval)
+                                      done FEATURE                 -> {"ok": true, "id": "Q-002" | null}
                                       collect                      -> {"candidates": [...], "skipped": [...], "errors": [...]}
 `collect` gathers work with no model call: open GitHub issues (`gh`; config `intake.labels` keeps those carrying one
 of the labels), `<docs>/todo.md`'s `## Open` lines, the newest code-health report's findings not dismissed in
@@ -194,6 +196,61 @@ def set_status(root, qid, status):
     return {"ok": True, "id": row["id"], "status": status}
 
 
+def carries(feature, row):
+    """The feature's name carries the row, as Define names a queue item: `-q<n>-` (`q2` or `q002`), or a GitHub
+    source's own `gh-<n>`."""
+    n = number(row["id"])
+    if re.search(rf"(?<![a-z0-9])q0*{n}(?![0-9])", feature):
+        return True
+    gh = re.fullmatch(r"gh-(\d+)(?:#[a-z])?", row["source"])
+    return bool(gh and re.search(rf"(?<![a-z0-9])gh-{gh.group(1)}(?![0-9])", feature))
+
+
+def start(root, qid, feature):
+    if not re.fullmatch(FEATURE, feature or ""):
+        raise Refused("a feature name is lowercase letters, digits and dashes")
+    text = read_queue(root)
+    if text is None:
+        raise Refused(f"no queue: {queue_rel(root)}")
+    row = find(text, qid)
+    if row["status"].strip().lower() != "approved":
+        raise Refused(f"{row['id']} is {row['status'] or 'empty'}, not approved: only an approved row starts")
+    if not approved_by(root, row["id"]):
+        raise Refused(f"{row['id']} is marked approved but the owner's approval isn't recorded: ask again with "
+                      "header `Approve item` (or they type `approve " + row["id"] + "`)")
+    if not carries(feature, row):
+        raise Refused(f"{feature} doesn't carry {row['id']}: name it <date>-<track>-q{number(row['id'])}-<slug>"
+                      + (f" (or keep its {row['source'].split('#')[0]})" if row["source"].startswith("gh-") else ""))
+    status = f"started: {feature}"
+    write_queue(root, with_status(text, row, status))
+    if not spend(root, row["id"]):
+        raise Refused(f"{row['id']} is started, but its approval couldn't be taken back from the store: remove "
+                      f"`{row['id']}` from .sdlc/.work/approvals.json")
+    return {"ok": True, "id": row["id"], "status": status}
+
+
+def row_of(text, feature):
+    """The row a feature runs: the one whose status names it, else a started or blocked row its name carries."""
+    found = rows(text)
+    named = [r for r in found if re.search(rf"(?<![a-z0-9-]){re.escape(feature)}(?![a-z0-9-])", r["status"])]
+    if named:
+        return named[0]
+    return next((r for r in found if re.match(r"(started|blocked):", r["status"].strip().lower())
+                 and number(r["id"]) is not None and carries(feature, r)), None)
+
+
+def done(root, feature):
+    """Ship's step (CLP-FR-010): the feature's row reads `done: <feature>`. No queue, or no row: nothing written."""
+    text = read_queue(root)
+    row = row_of(text, feature) if text else None
+    if row is None:
+        return {"ok": True, "id": None}
+    status = f"done: {feature}"
+    if row["status"] != status:
+        write_queue(root, with_status(text, row, status))
+    return {"ok": True, "id": row["id"], "status": status}
+
+
 def next_row(root):
     text = read_queue(root)
     ready = [r for r in rows(text) if r["status"].strip().lower() == "approved" and number(r["id"]) is not None
@@ -362,6 +419,8 @@ def main(argv=None):
     s = sub.add_parser("set"); s.add_argument("id"); s.add_argument("status")
     sub.add_parser("collect")
     sub.add_parser("next")
+    s = sub.add_parser("start"); s.add_argument("id"); s.add_argument("feature")
+    s = sub.add_parser("done"); s.add_argument("feature")
     for p in sub.choices.values():
         p.error = ap.error
     a = ap.parse_args(argv)
@@ -374,6 +433,10 @@ def main(argv=None):
             out = set_status(root, a.id, a.status)
         elif a.cmd == "next":
             out = next_row(root)
+        elif a.cmd == "start":
+            out = start(root, a.id, a.feature)
+        elif a.cmd == "done":
+            out = done(root, a.feature)
         else:
             out = collect(root)
     except Refused as e:

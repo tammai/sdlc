@@ -20,7 +20,8 @@ Usage: ship.py [--root DIR] FEATURE [--message SUBJECT] [--review TEXT] [--note 
      refused. This comes before the state moves, so a refusal leaves the state file as it was.
   5. `state.py advance FEATURE 4 --gate pass --verified <head> <tree>` (from Build or Review; already at Stage 4 is
      fine), then
-     `state.py set FEATURE Status done`, so the kept record says done.
+     `state.py set FEATURE Status done`, so the kept record says done. A feature started from a queue row (spec 14)
+     gets that row set to `done: <feature>` in <docs>/queue.md; with no queue or no such row nothing more happens.
   6. Stages every changed and untracked file except .sdlc/.work/, state.py's control contract and what the tests
      leave behind (`__pycache__`, caches), and writes the commit message (SUBJECT, by default the change file's
      title, then `Record: <change>`) to .sdlc/.work/commit-msg.txt.
@@ -383,6 +384,7 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
     state_py(root, "advance", feature, "4", "--gate", "pass", "--verified", head, tree, *(["--note", note] if note else []),
           ok="already at Stage 4")
     state_py(root, "set", feature, "Status", "done")
+    queued = queue_done(root, feature)  # spec 14: a queue item's row reads `done: <feature>`; none: nothing at all
     files = to_stage(root)
     if files:
         git(root, "add", "-A", "--", *files)
@@ -392,6 +394,8 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
     out = {"ok": True, "head": head, "tree": tree, "branch": branch, "staged": files, "message": MESSAGE}
     if written:
         out["capabilities"] = written
+    if queued:
+        out["queue"] = queued
     if sdlc_scopes.is_workbench(root):
         out["repos"] = ship_repos(root, feature, paths["change"], message, files, branch, repos)
     return out
@@ -699,6 +703,18 @@ def ship_repos(root, feature, change, message, workbench_files, workbench_branch
         out.append({**e, "pr_body": body,
                     "record": f"state.py pr {feature} \"{name}\" <url> (after gh pr create in {e['path']})"})
     return out
+
+
+def queue_done(root, feature):
+    """The queue row `intake.done` marked (`Q-002`, or `Q-002 not marked: <why>`), or None when there is no queue or
+    no row for the feature: then Ship's output and files are as they were before the queue existed."""
+    import intake  # noqa: PLC0415  (sibling script: the queue's one writer)
+    if not os.path.lexists(os.path.join(root, intake.queue_rel(root))):
+        return None
+    try:
+        return intake.done(root, feature)["id"]
+    except Exception as e:  # a broken queue never stops a ship; it is said, not hidden
+        return f"queue row not marked done: {e}"
 
 
 def pr_state(url, cwd):

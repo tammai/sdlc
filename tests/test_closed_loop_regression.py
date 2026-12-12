@@ -65,5 +65,48 @@ class PlanApprovalUnchanged(ProjectTestCase):
         self.assertIn("Q-001", self.store())  # leaving Define spent only the feature's approval
 
 
+class ShipUnchanged(ProjectTestCase):
+    def test_ship_with_no_queue_row_adds_no_output_or_file(self):
+        from test_ship import ready_feature
+        ready_feature(self)
+        p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "ship.py"), "--root", self.root,
+                            "login", "--review", "No review ran.", "--json"], capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        out = json.loads(p.stdout)
+        self.assertNotIn("queue", out)
+        self.assertFalse(os.path.exists(self.path(".sdlc/queue.md")))
+        self.assertNotIn(".sdlc/queue.md", out["staged"])
+
+    def test_ship_with_a_queue_but_no_row_for_the_feature_leaves_it_alone(self):
+        from test_ship import ready_feature
+        ready_feature(self)
+        subprocess.run([sys.executable, INTAKE, "--root", self.root, "add", "--request", "x", "--source", "gh-2",
+                        "--size", "S", "--priority", "low"], capture_output=True)
+        before = self.read(".sdlc/queue.md")
+        p = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "ship.py"), "--root", self.root,
+                            "login", "--review", "No review ran.", "--json"], capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("queue", json.loads(p.stdout))
+        self.assertEqual(self.read(".sdlc/queue.md"), before)
+
+
+class StartRequestUnchanged(unittest.TestCase):
+    """A request that isn't `Q-<n>` parses as before: the sentences that say how stay word for word."""
+
+    def test_plain_requests_parse_as_before(self):
+        with open(os.path.join(PLUGIN_ROOT, "commands", "start.md"), encoding="utf-8") as f:
+            start = f.read()
+        for sentence in (
+                "If the request is empty, resume the active feature in `.sdlc/` (on a backlog, its current or next "
+                "ready slice), or ask what to build if there is none.",
+                "A request that is `B<n>` runs that slice of the active feature's backlog.",
+                "A trailing `--autopilot` means `scripts/autopilot.py` started this headless session: follow the "
+                "orchestrator's autopilot rules (Backlog slices), and ignore the flag when deciding whether the request "
+                "is empty or `B<n>` (`--autopilot` alone resumes the active feature; every slice done: Feature close).",
+                "Never start `scripts/autopilot.py` yourself, or ask whether to."):
+            with self.subTest(sentence=sentence[:40]):
+                self.assertIn(sentence, start)
+
+
 if __name__ == "__main__":
     unittest.main()
