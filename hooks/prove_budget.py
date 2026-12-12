@@ -41,9 +41,11 @@ COMPOUND = {"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "
 FILTERS = {"tail", "head", "grep", "tee", "cat", "sort", "uniq", "wc", "cut"}
 CHAINABLE = UNTIMED - {"source", "."}  # beside a project command: `cd app && npm test; echo done`
 # Quick reads that need no limit, so several can chain in one call (`git remote -v; tail -5 change.md`)
-QUICK = {"tail", "head", "cat", "wc", "ls"}
+QUICK = {"tail", "head", "cat", "wc", "ls", "grep"}
 QUICK_GIT = {"status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "describe"}
 FOLLOW = {"-f", "-F", "--follow", "--retry"}
+BOOKKEEPING = re.compile(r"[/\\]((state|review_report|diff_stats)\.py)$")
+SED_RANGE = re.compile(r"^(\d+|\$)(,(\d+|\$))?p$")
 SHIP_STEP = re.compile(r"^(git[ \t]+(commit|push)|gh[ \t]+pr[ \t]+create)(\s|$)")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 PLUGIN_VERIFY = re.compile(r"""^python3?(?:\.exe)?[ \t]+(?:"([^"]+)"|([^ \t"]+))(?:[ \t]+[\w.=-]+)*\Z""")
@@ -156,25 +158,46 @@ def split_top_level(command):
     return None if quote else parts + [(cur, "")]
 
 
+def is_plugin_script(words):
+    """The plugin's own state.py, review_report.py or diff_stats.py, at the path its verify.py has: they run no project
+    code. A script with the same name anywhere else is an ordinary step."""
+    if len(words) < 2 or not re.match(r"^python3?(?:\.exe)?$", words[0]):
+        return False
+    m = BOOKKEEPING.search(words[1])
+    return bool(m) and vf.is_plugin_verify(words[1][:m.start(1)] + "verify.py")
+
+
 def is_quick(words):
-    """A read that ends on its own: `git -c` before the subcommand could run a pager or alias, `tail -f` never ends."""
+    """A read that ends on its own: `git -c` before the subcommand could run a pager or alias, `tail -f` never ends,
+    and `sed` is a read only as `sed -n <lines>p`, since its scripts can write files (`w`, `-i`) or run commands (`e`)."""
     if words[0] == "git":
         return len(words) > 1 and words[1] in QUICK_GIT
-    return words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))
+    if words[0] == "sed":
+        return len(words) >= 3 and words[1] == "-n" and bool(SED_RANGE.match(words[2]))
+    return (words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))) or is_plugin_script(words)
+
+
+def already_bounded(words, cap):
+    """`timeout -k 5 <n> …` with n at most the budget: the step carries its own kill."""
+    return (len(words) > 4 and os.path.basename(words[0]) in ("timeout", "gtimeout", "timeout.exe")
+            and words[1:3] == ["-k", "5"] and words[3].isdigit() and int(words[3]) <= cap)
 
 
 def wrap_step(step, cap=CAP_S):
-    """The step with the timeout in front, the step itself when it needs none, or None when it can't take one."""
+    """(the step with the timeout in front, or the step itself; whether it is the chain's slow step), or None when it
+    can't take one."""
     try:
         words = shlex.split(step)
     except ValueError:
         return None
     if not words or words[0] in UNTIMED or all(ASSIGNMENT.match(w) for w in words) or is_quick(words):
-        return step  # bare `S=...` runs nothing: `$(...)` and backticks are refused before this
+        return step, False  # bare `S=...` runs nothing: `$(...)` and backticks are refused before this
     if words[0] in COMPOUND or ASSIGNMENT.match(words[0]) or step.lstrip().startswith(("(", "{")):
         return None
+    if already_bounded(words, cap):
+        return step, True
     lead = step[:len(step) - len(step.lstrip())]
-    return f"{lead}{TIMEOUT_BIN} -k 5 {cap} {step.lstrip()}"
+    return f"{lead}{TIMEOUT_BIN} -k 5 {cap} {step.lstrip()}", True
 
 
 def bounded(command, cap=CAP_S):
@@ -183,16 +206,16 @@ def bounded(command, cap=CAP_S):
     would slip past the user's deny rules."""
     parts = split_top_level(command)
     if parts and "&" not in (sep for _, sep in parts):
-        wrapped = [(wrap_step(step, cap), step, sep) for step, sep in parts]
+        wrapped = [(wrap_step(step, cap), sep) for step, sep in parts]
         timed_steps, in_pipe = 0, False
-        for w, step, sep in wrapped:
+        for w, sep in wrapped:
             if w is None:
                 break
-            timed_steps += w != step and not in_pipe
-            in_pipe = sep == "|" and (in_pipe or w != step)
+            timed_steps += w[1] and not in_pipe
+            in_pipe = sep == "|" and (in_pipe or w[1])
         else:
             if timed_steps <= 1:
-                return "".join(w + sep for w, _, sep in wrapped)
+                return "".join(w[0] + sep for w, sep in wrapped)
     return None
 
 
@@ -229,6 +252,8 @@ def main():
                    "no loops, subshells, `$(...)`, `&` or two slow steps chained (quick reads like `git log` or "
                    "`tail -5` chain freely). Split it into separate calls; write a file with the Edit or Write tool, not a "
                    "heredoc.")
+    elif TIMEOUT_BIN and wrapped == command:
+        return  # every step ends on its own or carries its kill; auto mode reviews a rewritten command again
     elif TIMEOUT_BIN:
         out = {"updatedInput": dict(tin, command=wrapped, timeout=(cap + GRACE_S) * 1000)}  # replaces the input
     elif not isinstance(tin.get("timeout"), (int, float)) or tin["timeout"] > cap * 1000:

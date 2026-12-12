@@ -72,9 +72,7 @@ class ProveBudgetTest(ProjectTestCase):
     @NEEDS_TIMEOUT
     def test_quick_read_only_steps_chain_untimed(self):
         cmd = "git remote -v; git branch --show-current; tail -5 docs/change.md"
-        out = self.call(3, command=cmd)
-        self.assertIsNone(out.get("permissionDecision"))
-        self.assertEqual(out["updatedInput"]["command"], cmd)
+        self.assertEqual(self.call(3, command=cmd), {})  # left as it is: no output, so auto mode needn't review it again
         # Following a file never ends: still killed at 120 s
         self.assertRegex(self.call(3, command="tail -f log")["updatedInput"]["command"], r"^g?timeout -k 5 120 tail -f log$")
 
