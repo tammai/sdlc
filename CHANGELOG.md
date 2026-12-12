@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **A review fix stays inside the request.** A finding whose fix would make the code reject, or return a different result for, input the request accepts is now a ticket with the reviewer's case, not a bug fixed without asking, unless someone following the request would get a wrong result, a crash, an unhandled error or an unsafe accept. An AC read as "for all inputs" no longer makes a high, and a fix that only adds or tightens a test is always made. The rule is in the reviewer brief, the `code-reviewer` agent and the orchestrator's rating step (which rates the built-in `/code-review`'s findings). In the 2026-12-11 audit, such hardening fixes made the worst attempts (one rejected a valid signature) and caused most second review rounds. ADR 0023 §6.
+
 ## 3.29.1 — 2026-12-11
 
 No migration: an unedited `sdlc-contract.yml` is replaced on `/sdlc:upgrade`; an edited one is left alone.
