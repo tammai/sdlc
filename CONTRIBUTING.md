@@ -37,7 +37,8 @@ sdlc/
 │   ├── memory_sync.py       a lesson written to Claude Code's auto-memory is copied into knowledge/memory/ and indexed (original)
 │   ├── stuck_turn.py        the same shell failure three times in one Build turn: one nudge to systematic-debugging (original, idea from TokenEconomizer)
 │   ├── user_answer.py       lets the user's AskUserQuestion answer lift those two gates; denies pre-filled answers (original)
-│   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored)
+│   ├── secrets_guard.py     denies reads and recursive searches that would print a local .env or .dev.vars into chat (original)
+│   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored; pretooluse.py also runs the sdlc guards)
 │   ├── hookify_run.py       the one hookify event run those three entry points share (patch on vendored)
 │   ├── sg-python.sh         the launcher that starts every hook with a working Python 3 (vendored from security-guidance, patched)
 │   ├── git_commands.py, reporesolve.py   which commands commit or push, and the directories a command works in (vendored from security-guidance, trimmed)
@@ -99,7 +100,7 @@ sdlc/
 ├── CHANGELOG.md  NOTICE.md  LICENSE  README.md
 ```
 
-Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `verify_freshness.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
+Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `verify_freshness.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `secrets_guard.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
 
 ## Dev loop
 

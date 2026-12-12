@@ -21,7 +21,7 @@ You describe the work; sdlc sizes it and asks you only at the decisions that mat
 - **Reviews picked from the diff.** Security, code, UI or none, depending on what the change touched.
 - **A record of every change.** Each change commits one file that says why it was made and how it was checked.
 - **A knowledge base that keeps up.** Before each ship, Learn distills what the change taught into the project's knowledge, so the next change starts from it.
-- **Guardrails.** Hooks warn or block in real time on secrets, focused tests and force-pushes to main.
+- **Guardrails.** Hooks warn or block in real time on secrets, focused tests and force-pushes to main, and a secrets guard keeps `grep -r`, `rg -uu`, `find -exec cat` or `cat .env` from printing a local `.env` or `.dev.vars` into the chat (best effort).
 - **Any stack, any repo shape.** Setup uses the commands your repo already runs, per package in a monorepo or per app repo in a workbench (one repo per app, an option beside the monorepo for new multi-app projects), and generates CI from them. Or keep sdlc out of the codebase entirely: a private workbench around it holds every sdlc file (separated setup).
 
 ## See it run

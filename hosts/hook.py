@@ -6,7 +6,7 @@ Claude Code's
 
 Turns the host's payload into Claude Code's, runs the hook scripts Claude Code runs for that event, unchanged, as child
 processes, and turns their output back into the host's:
-  - PreToolUse         hooks/pretooluse.py (hookify), hooks/review_rounds.py   a deny from any of them denies the call
+  - PreToolUse         hooks/pretooluse.py (hookify, secrets guard), hooks/review_rounds.py   a deny from any of them denies the call
   - PostToolUse(Failure) hooks/verify_freshness.py                      edits make Stage 3 results stale, full runs fresh
   - PreToolUse, PostToolUse(Failure), Stop: hooks/read_only_watch.py      a change in a workbench's read-only repo is
                        said (its first look before the first call)

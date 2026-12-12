@@ -17,6 +17,7 @@ Their only way out was "skip" on every change, recorded as a deviation, or not u
    - An unknown value, or a config that can't be read, counts as `full`.
    - **Advisory:** every sdlc hook returns silently, through one check at its entry (`sdlc_scopes.advisory`). That covers the hookify rules and the security warnings and reviews too. Exceptions:
      - a workbench's read-only guard and watch, which protect other teams' repos;
+     - the secrets guard (issue #207), which keeps a local `.env` or `.dev.vars` out of chat;
      - `SDLC_SECURITY_REVIEW=always`, which still forces the security reviews;
      - the session status line, which names the mode and gates nothing.
    - The orchestrator doesn't run its flow in advisory: it does what is asked with the skills and agents.

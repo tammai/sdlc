@@ -330,7 +330,7 @@ class WorkbenchGuards(WorkbenchGuardsCase):
         matchers = [e["matcher"] for e in pre if any("pretooluse.py" in h.get("command", "") for h in e["hooks"])]
         self.assertEqual(len(matchers), 1)
         self.assertEqual(set(matchers[0].split("|")),
-                         {"Bash", "PowerShell", "Monitor", "Edit", "Write", "MultiEdit", "NotebookEdit"})
+                         {"Bash", "PowerShell", "Monitor", "Edit", "Write", "MultiEdit", "NotebookEdit", "Read", "Grep"})
 
     def test_writes_into_a_read_only_repo_are_denied(self):
         specs = self.path("specs")

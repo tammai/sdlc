@@ -89,13 +89,29 @@ def _monitor_commit(input_data):
     return None
 
 
+def secrets_read(input_data):
+    """The secrets guard alone (hooks/secrets_guard.py): it holds in every mode and in repos without .sdlc/, since it
+    keeps secrets out of chat rather than enforcing the process; None on its own error."""
+    try:
+        import secrets_guard
+        return secrets_guard.problem(input_data)
+    except Exception:
+        return None
+
+
 def main():
     """Main entry point for PreToolUse hook."""
     try:
         # Read input from stdin
         input_data = json.load(sys.stdin)
+        if input_data.get("tool_name") in ("Read", "Grep"):  # routed here for the secrets guard alone
+            reason = secrets_read(input_data)
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                     "permissionDecisionReason": reason}} if reason else {}))
+            return
         import sdlc_scopes  # noqa: PLC0415
-        reason = role_guard_read_only(input_data)  # first: the read-only guard holds in every mode
+        # first: the read-only guard and the secrets guard hold in every mode
+        reason = role_guard_read_only(input_data) or secrets_read(input_data)
         # advisory: only a workbench's read-only guard still decides (it protects other teams' repos)
         advisory = not reason and sdlc_scopes.advisory_from(input_data.get("cwd"))
         reason = reason or (None if advisory else _unbranched_write(input_data)) or (
