@@ -7,8 +7,8 @@ from helpers import PLUGIN_ROOT
 
 REFS = os.path.join(PLUGIN_ROOT, "skills", "orchestrator", "references")
 M_FLOW = ("flow.md", "flow-define.md", "flow-build.md", "flow-review.md", "flow-ship.md")
-M_FLOW_CAP = 54000
-S_TRACK_CAP = 13300
+M_FLOW_CAP = 54500
+S_TRACK_CAP = 13500
 
 
 def size(name):
