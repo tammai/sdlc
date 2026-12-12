@@ -9,7 +9,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, run_hook
 
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
 sys.path.insert(0, HOOKS)
@@ -167,16 +167,8 @@ class HookFixesTest(Case):
     def test_approve_in_any_case_and_nothing_from_a_headless_session(self):
         run_hook(HOOK, {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "approve Q-001"},
                  self.root, {"PYTHONUTF8": "1", "SDLC_AUTOPILOT": "1"})
-        qs = [{"question": "Approve queue item Q-001?", "header": "Approve item",
-               "options": [{"label": "Approve"}, {"label": "Leave it"}]}]
-        headless = {"PYTHONUTF8": "1", "SDLC_AUTOPILOT": "1"}
-        run_hook([sys.executable, os.path.join(HOOKS, "user_answer.py")],
-                 {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "AskUserQuestion",
-                  "tool_use_id": "toolu_h", "tool_input": {"questions": qs}}, self.root, headless)
-        answers = {"Approve queue item Q-001?": "Approve"}
-        run_hook(HOOK, {"hook_event_name": "PostToolUse", "cwd": self.root, "tool_name": "AskUserQuestion",
-                        "tool_use_id": "toolu_h", "tool_input": {"questions": qs},
-                        "tool_response": {"questions": qs, "answers": answers}}, self.root, headless)
+        ask_user_question(self.root, "plan_approval.py", [("Approve queue item Q-001 (Fix export)?", "Approve")],
+                          "Approve item", ["Approve", "Leave it"], "toolu_h", env={"SDLC_AUTOPILOT": "1"})
         self.assertEqual(self.store(), {})
         self.approve("Q-001")
         run_hook(HOOK, {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "Approve Q-001"},

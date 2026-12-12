@@ -5,10 +5,11 @@ Usage: python3 observe.py [--root DIR] due              -> {"due": [{feature, ur
        python3 observe.py [--root DIR] run FEATURE [--timeout S]
                                                         -> {"feature", "verdict", "checks": [...], "queued": [...], "report"}
 A feature's PRs (feature_prs) are the ones its state file records (`## PRs`, `state.py pr`: a workbench's, one per
-repo), else this repo's PRs from a branch named after the feature; a fork's PR from a same-named branch never counts.
-`due`: features whose state says `Status: done`, whose PRs are merged (every recorded one; from the branch, one merged
-and none open; one `gh pr list --state merged` call for those with none recorded), and that have no `observed` event;
-newest merge first.
+repo, each read in its own repo's folder as `ship.py --status` reads them) and this repo's PRs from a branch named
+after the feature; a fork's PR from a same-named branch never counts.
+`due`: features whose state says `Status: done`, whose PRs are merged (every recorded one, at least one, and none
+open; one `gh pr list --state merged` call for those with none recorded), and that have no `observed` event; newest
+merge first.
 `run`: refused unless the default branch's head holds the merge commit (fetch first); then each check with its
 evidence, made one line, in <work>/observe.md:
   - CI on the merge commit and on the default branch's head (`gh run list --commit`);
@@ -95,43 +96,62 @@ def one_line(text, limit=400):
     return " ".join(str(text).split())[:limit]
 
 
-def shape(pr, recorded=False):
-    """{state, url, mergedAt, oid, recorded} of one gh PR object; oid None unless gh named a commit."""
+def shape(pr, recorded=False, here=True):
+    """{state, url, mergedAt, oid, recorded, here} of one gh PR object; oid None unless gh named a commit; `here`: the
+    PR is this repo's (its merge commit belongs in this clone)."""
     pr = pr if isinstance(pr, dict) else {}
     commit = pr.get("mergeCommit") if isinstance(pr.get("mergeCommit"), dict) else {}
     oid = commit.get("oid")
     return {"state": str(pr.get("state") or "UNKNOWN").upper(), "url": str(pr.get("url") or ""),
             "mergedAt": pr.get("mergedAt") if isinstance(pr.get("mergedAt"), str) else None,
             "oid": oid if isinstance(oid, str) and re.fullmatch(r"[0-9a-f]{7,40}", oid) else None,
-            "recorded": recorded}
+            "recorded": recorded, "here": here}
 
 
 def recorded_prs(root, feature):
-    import sdlc_scopes  # noqa: PLC0415  (hooks/: the one reader of a state file's `## PRs`)
+    """{name: url} of the feature's `## PRs` (sdlc_scopes.feature_prs, the one reader)."""
+    import sdlc_scopes  # noqa: PLC0415  (hooks/)
     where = sdlc_layout.features(root).get(feature)
-    return list(sdlc_scopes.feature_prs(state_text(root, where)).values()) if where else []
+    return sdlc_scopes.feature_prs(state_text(root, where)) if where else {}
+
+
+def pr_folder(root, name, url):
+    """Where gh reads a recorded PR, as `ship.py --status` does: the workbench at root, an app repo in its own folder
+    (a bare number names a PR only there), a full URL anywhere. Refused when that can't be told."""
+    import sdlc_scopes  # noqa: PLC0415
+    if name == sdlc_scopes.WORKBENCH_SCOPE:
+        return root
+    try:
+        where = sdlc_scopes.repo_dir(root, name)
+    except ValueError as e:
+        raise Refused(str(e))
+    if os.path.isdir(where):
+        return where
+    if url.isdigit():
+        raise Refused(f"{name}/ isn't cloned, and its recorded PR {url} is a bare number: can't tell which repo's")
+    return root
 
 
 def feature_prs(root, feature):
-    """The feature's PRs (shape()): each recorded one (`gh pr view`), else this repo's PRs from a branch named after
-    it, a fork's excluded (`isCrossRepository`); [] when there is none. Raises Refused when gh can't say."""
-    recorded = recorded_prs(root, feature)
-    if recorded:
-        return [shape(gh_json(root, "pr", "view", "--json", "state,url,mergeCommit,mergedAt", "--", url), True)
-                for url in recorded]
+    """The feature's PRs (shape()): each recorded one (`gh pr view`, in its repo's folder) and this repo's PRs from a
+    branch named after it, a fork's excluded (`isCrossRepository`), so an open one always counts; [] when there is
+    none. Raises Refused when gh can't say."""
+    import sdlc_scopes  # noqa: PLC0415
+    out = []
+    for name, url in recorded_prs(root, feature).items():
+        pr = gh_json(pr_folder(root, name, url), "pr", "view", "--json", "state,url,mergeCommit,mergedAt", "--", url)
+        out.append(shape(pr, True, name == sdlc_scopes.WORKBENCH_SCOPE))
     prs = gh_json(root, "pr", "list", "--head", feature, "--state", "all", "--limit", "50", "--json",
                   "state,url,mergeCommit,mergedAt,isCrossRepository")
-    return [shape(p) for p in prs if isinstance(p, dict) and not p.get("isCrossRepository")] \
-        if isinstance(prs, list) else []
+    seen = {p["url"] for p in out}
+    return out + [shape(p) for p in prs if isinstance(p, dict) and not p.get("isCrossRepository")
+                  and p.get("url") not in seen] if isinstance(prs, list) else out
 
 
 def is_merged(prs):
-    """Recorded PRs: every one merged. From the branch: one merged and none open."""
-    if not prs:
-        return False
-    if prs[0]["recorded"]:
-        return all(p["state"] == "MERGED" for p in prs)
-    return any(p["state"] == "MERGED" for p in prs) and not any(p["state"] == "OPEN" for p in prs)
+    """Every recorded PR merged, at least one PR merged, and none open."""
+    return any(p["state"] == "MERGED" for p in prs) and not any(p["state"] == "OPEN" for p in prs) \
+        and all(p["state"] == "MERGED" for p in prs if p["recorded"])
 
 
 def merged_prs(root):
@@ -186,8 +206,9 @@ def the_pr(root, feature):
         raise Refused(f"{feature}'s PR isn't merged ({', '.join(p['state'].lower() + ' ' + p['url'] for p in prs)}): "
                       "observe runs after the owner merges")
     merged = [p for p in prs if p["state"] == "MERGED"]
-    local = [p["oid"] for p in merged if p["oid"] and git(root, "cat-file", "-e", f"{p['oid']}^{{commit}}")[0] == 0]
-    if not local and not prs[0]["recorded"]:
+    local = [p["oid"] for p in merged if p["here"] and p["oid"]
+             and git(root, "cat-file", "-e", f"{p['oid']}^{{commit}}")[0] == 0]
+    if not local and any(p["here"] for p in merged):  # only a workbench whose PRs are all in other repos has none
         raise Refused(f"{feature}'s merge commit isn't in this clone: fetch the default branch first")
     pr = {"url": ", ".join(p["url"] for p in merged), "mergedAt": max((p["mergedAt"] or "" for p in merged)) or None}
     return pr, (local[0] if local else None)
@@ -314,7 +335,7 @@ def issue_check(root, feature, merged_at):
     note = f"; {len(later)} comment(s) after the merge" if later else ""
     if str(issue.get("state", "")).upper() == "OPEN":
         try:
-            events = gh_json(root, "api", f"repos/{{owner}}/{{repo}}/issues/{m.group(1)}/events")
+            events = gh_json(root, "api", f"repos/{{owner}}/{{repo}}/issues/{m.group(1)}/events?per_page=100")
         except Refused as e:
             return {"check": name, "result": "inconclusive", "evidence": f"open; its events couldn't be read: {e}{note}"}
         reopened = [e for e in events if isinstance(e, dict) and e.get("event") == "reopened" and merged_at

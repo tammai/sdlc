@@ -8,7 +8,7 @@ deleted row included. Status is `new`, `approved`, `started: <feature>`, `blocke
 Usage: python3 intake.py [--root DIR] add --rows FILE             -> {"ok": true, "ids": ["Q-004", ...]}
                                       add --request TEXT --source KEY --size S|M|L --priority high|normal|low
                                           [--reason TEXT]          -> {"ok": true, "id": "Q-004"}
-                                      set Q-<n> STATUS             -> {"ok": true, "id", "status"}
+                                      set Q-<n> STATUS             -> {"ok": true, "id", "status"}  (never blocked:)
                                       block Q-<n> FEATURE --reason-file FILE
                                                                    -> {"ok": true, "id", "status"}
                                       next                         -> {"next": {id, request, source, size, priority} | null}
@@ -28,7 +28,9 @@ owner's own answer (`Approve item`) or typed `approve Q-<n>`: `set Q-<n> approve
 queue.md is display only. The approval holds for the row as the owner saw it: the store keeps a digest of its
 Request and Source, and an edited row needs approving again. A row whose ID isn't exactly `Q-<n>`, or a queue with
 two rows of one ID, is refused.
-Every write holds a lock file (.sdlc/.work/queue.lock) from read to write, and is a temp file, fsync and rename
+Ship's `done` marks only the row whose status says the feature runs it (`started: <f>`, `blocked: <reason> (<f>)`,
+`done: <f>`); for a feature with no such row it takes no lock and refuses nothing.
+Every write holds a lock file (.sdlc/.work/queue.lock, holding its writer's token) from read to write, and is a temp file, fsync and rename
 (state.write_atomic); a link on the way to the queue is refused.
 Prints one JSON object. Exit 0 ok, 1 refused, 2 usage. Stdlib only, Python 3.9+.
 """
@@ -80,6 +82,33 @@ class locked:
 
     def __init__(self, root):
         self.path = os.path.join(root, LOCK)
+        self.token = f"{os.getpid()}-{os.urandom(8).hex()}"
+
+    def stale(self, path):
+        import time  # noqa: PLC0415
+        try:
+            return time.time() - os.path.getmtime(path) > self.STALE
+        except OSError:
+            return False
+
+    def steal(self):
+        """Take a crashed writer's lock aside by rename (atomic: one waiter wins); a fresh lock renamed by mistake
+        goes back with link, which never overwrites a newer one."""
+        aside = f"{self.path}.{self.token}"
+        try:
+            os.rename(self.path, aside)
+        except OSError:
+            return
+        try:
+            if not self.stale(aside):
+                os.link(aside, self.path)
+        except OSError:
+            pass
+        finally:
+            try:
+                os.remove(aside)
+            except OSError:
+                pass
 
     def __enter__(self):
         import time  # noqa: PLC0415
@@ -87,22 +116,26 @@ class locked:
         deadline = time.monotonic() + self.WAIT
         while True:
             try:
-                os.close(os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                try:
+                    os.write(fd, self.token.encode("ascii"))
+                finally:
+                    os.close(fd)
                 return self
             except FileExistsError:
-                try:
-                    if time.time() - os.path.getmtime(self.path) > self.STALE:
-                        os.remove(self.path)
-                        continue
-                except OSError:
+                if self.stale(self.path):
+                    self.steal()
                     continue
                 if time.monotonic() > deadline:
                     raise Refused(f"the queue is being written by another process ({LOCK}): try again")
                 time.sleep(0.05)
 
     def __exit__(self, *exc):
-        try:
-            os.remove(self.path)
+        try:  # only our own: a lock another writer took over after ours went stale stays theirs
+            with open(self.path, encoding="ascii", errors="replace") as f:
+                mine = f.read() == self.token
+            if mine:
+                os.remove(self.path)
         except OSError:
             pass
         return False
@@ -310,6 +343,9 @@ def set_status(root, qid, status):
     if not STATUS_RE.fullmatch(status or ""):
         raise Refused("status is new, approved, started: <feature>, blocked: <reason>, done: <feature> or "
                       f"dropped: <reason>, not {status!r}")
+    if status.startswith("blocked:"):
+        raise Refused("a row is blocked with `intake.py block Q-<n> <feature> --reason-file <file>`, which keeps the "
+                      "feature in the row (Ship finds it by that name) and reads the reason from a file")
     with locked(root):
         text = read_queue(root)
         if text is None:
@@ -381,21 +417,32 @@ def start(root, qid, feature):
     return {"ok": True, "id": row["id"], "status": status}
 
 
+def owns(status, feature):
+    """Whether a status says `feature` runs the row, by the status's own shape (a closed grammar): `started: <f>`,
+    `done: <f>` or `blocked: <reason> (<f>)`. Never a name inside a reason, and never `dropped:`, `new` or
+    `approved`."""
+    s = (status or "").strip()
+    return s in (f"started: {feature}", f"done: {feature}") or (s.startswith("blocked: ") and s.endswith(f" ({feature})"))
+
+
 def row_of(text, feature):
-    """The row a feature runs: the one whose status names it (`started: <f>`, `blocked: <reason> (<f>)`, `done: <f>`).
-    Never a row by number or source alone: a feature that only looks like a row's is someone else's work."""
-    named = [r for r in canonical(text)
-             if re.search(rf"(?<![a-z0-9-]){re.escape(feature)}(?![a-z0-9-])", r["status"])]
+    """The one row `feature` runs (owns()), or None; two rows it owns: Refused, never the first in file order."""
+    named = [r for r in rows(text) if owns(r["status"], feature)]
+    if len(named) > 1:
+        raise Refused(f"{feature} runs {', '.join(r['id'] for r in named)}: a feature runs one row; fix the queue")
     return named[0] if named else None
 
 
 def done(root, feature):
-    """Ship's step (CLP-FR-010): the feature's row reads `done: <feature>`. No queue, or no row: nothing written."""
-    if read_queue(root) is None:
+    """Ship's step (CLP-FR-010): the feature's row reads `done: <feature>`. No queue, or no row it owns: nothing
+    read beyond the queue, written or refused, whatever else the queue holds."""
+    text = read_queue(root)
+    if not text or not any(owns(r["status"], feature) for r in rows(text)):
         return {"ok": True, "id": None}
     with locked(root):
-        text = read_queue(root)
-        row = row_of(text, feature) if text else None
+        text = read_queue(root) or ""
+        canonical(text)  # a row is written for a feature only in a queue whose IDs are sound
+        row = row_of(text, feature)
         if row is None:
             return {"ok": True, "id": None}
         status = f"done: {feature}"

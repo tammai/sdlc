@@ -15,8 +15,9 @@ row of `<docs>/queue.md` (each question of a call read by its own text; any othe
 back), or a prompt that is exactly `approve Q-<n>` (`approve` in any case, `Q` upper case). The queue read is the one
 of the repo the session works in, the key `Q-<n>` there or `<nested path>/Q-<n>` for a repo nested in the store's
 (as key() names features), and the record keeps a digest of the row's Request and Source, so an approval holds only
-for the row the owner saw. A session autopilot.py started (SDLC_AUTOPILOT set: no one is at the keyboard) records no
-queue approval. Nothing about a queue runs, or is read, for a call or prompt that is neither, so plan approval is
+for the row the owner saw: an `Approve` counts only when the question shows the row's Request. A session
+autopilot.py --queue started (SDLC_AUTOPILOT set: no one is at the keyboard) records no queue approval and no dialog
+plan approval. Nothing about a queue runs, or is read, for a call or prompt that is neither, so plan approval is
 unchanged for anyone not using the queue.
 The record is .sdlc/.work/approvals.json, agent-writable like the other .sdlc/.work records (a notice-level
 protection, docs/wiki/Limitations.md). The track a plan is approved at lives in the state file (`Approval floor:`,
@@ -189,10 +190,18 @@ def queue_answers(project, root, data):
         if len(named) != 1 or not isinstance(answer, str) or not answer.strip() or next(iter(named)) not in found:
             continue
         qid = named.pop()
-        if is_approve(answer):
+        if is_approve(answer) and shows(q.get("question"), found[qid]):
             record_row(root, project, found[qid], "dialog")
-        else:
+        else:  # another answer, or a question that didn't show this row's request: nothing the owner approved
             forget_row(root, project, qid)
+
+
+def shows(question, row):
+    """Whether the question's text holds the row's Request (as the queue cell reads it, unescaped, whitespace
+    collapsed), so the approval is for what the owner read."""
+    flat = lambda s: " ".join(str(s or "").replace("\\|", "|").split()).lower()  # noqa: E731
+    request = flat(row.get("request"))
+    return bool(request) and request in flat(question)
 
 
 def main():
@@ -216,6 +225,8 @@ def main():
     if not names:
         return
     if event == "PostToolUse":
+        if headless:  # autopilot.py --queue's session: D2 has the owner approve the item, never the agent its plan
+            return
         answer = user_answer.answered(project, data, HEADER)
         if not answer:
             return

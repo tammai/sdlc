@@ -10,7 +10,7 @@ Started: 2026-12-12
 Base: 586d56a
 Owner: tammai.it@gmail.com
 Tool: claude-code
-Verified: 497825b tree 8b1ca53875c19bcb8dbb203418add88a0b9d0467
+Verified: 94a9625 tree 0875f99c0c03609921c77761376d8e14c40d2718
 Slice: B6   Slice base: bde10ec   Slice gates: none
 Current: Stage 2 – Build
 
@@ -65,6 +65,10 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 Stage 2: pass
 - 2026-12-12 review: ran code and security (Track: L, Risk: high, a Public Surface), self-chosen: L
 - 2026-12-12 Stage 3: fail — review r1: code H1-H3, M1-M2, L1-L3; security SEC-01, SEC-08, SEC-09; fixing those and the medium bugs
+- 2026-12-12 Stage 2: pass
+- 2026-12-12 review cap: asked the coordinator (msg_3e2ef5249dd4); it stopped without answering and told the worker to decide (msg_91c7f5fa1853); chose one more fix round (no waiver, no cut)
+- 2026-12-12 Stage 3: fail — review r2: code R2-H1 (row_of by status shape), plus R2-M1, R2-M2, R2-L1..L4, SEC2-01..04
+- 2026-12-12 review cap: the owner chose One more fix round (question tool, header Review cap, relayed by the coordinator, msg_c15a66e4d72b)
 
 ## Deviations
 - 2026-12-12 What: run with setup none (no .sdlc/config.json) and the legacy layout. Why: this plugin repo has always run its own features so; the brief names this worktree's branch. Effect: default config (approval high-risk, no skips).
@@ -86,6 +90,9 @@ parts in this session, one commit each (backlog.md); the session carries on afte
 - 2026-12-12 review round 1 plan_approval.py names forget_row intake_module queue_rows record_row What: the queue read in the session's repo, keyed as features are, with the row's digest; no queue approval from a headless session (SDLC_AUTOPILOT) Why: M3, SEC-07, SEC-02, SEC-06, L1, L7 Effect: plan approval unchanged for anyone not using the queue
 - 2026-12-12 review round 1 autopilot.py name no_pr_step What: a done row with no PR found stops the queue unless the repo has no PR step; --queue errors are a JSON stop Why: H1, M5 Effect: autopilot.py FEATURE unchanged (its errors raise as before)
 - 2026-12-12 test-change tests/test_closed_loop_autopilot.py What: the seeded approvals carry the row digest (intake.digest) Why: an approval now holds only for the row the owner saw (SEC-02) Effect: same expectations; AC-010 still red at Base
+- 2026-12-12 review round 2 fixes: tests/test_closed_loop_review_round3.py What: one test per class of round 2's findings (R2-H1, R2-M1, R2-M2, R2-L1, R2-L3, R2-L4, SEC2-01..04) Why: each fix test first; all 7 fail at 94a9625 Effect: AC-001..013 keep their tests
+- 2026-12-12 review round 2 intake.py name owns; plan_approval.py name shows; observe.py name pr_folder What: Ship's row by the status's closed grammar, done silent without a row, set refusing blocked:, a tokened lock taken over by rename; Approve counted only when the question shows the row's request, no dialog plan approval under SDLC_AUTOPILOT; recorded PRs read in their repo folder, this repo's open branch PR always counted, the workbench's own merge commit required here, events per_page=100 Why: R2-H1, R2-M1, R2-L4, R2-L3, SEC2-04, SEC2-01, SEC2-02, R2-M2, SEC2-03, R2-L1, R2-L2 Effect: non-queue users unchanged (SDLC_AUTOPILOT is set only by autopilot.py --queue)
+- 2026-12-12 review round 2 fixes: tests/helpers.py What: ask_user_question takes env= for both hooks Why: the round-2 tests run a headless (SDLC_AUTOPILOT) dialog through the shared helper (test_round2_b6 forbids a copied payload) Effect: every existing caller unchanged (env defaults to none)
 
 ## Open questions
 -

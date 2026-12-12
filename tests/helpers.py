@@ -167,12 +167,12 @@ def hook_cmd(name):
     return [sys.executable, os.path.join(HOOKS, name)]
 
 
-def ask_user_question(cwd, hook, pairs, header, options, use_id, record=True):
+def ask_user_question(cwd, hook, pairs, header, options, use_id, record=True, env=None):
     """One AskUserQuestion round trip as Claude Code makes it: user_answer.py records the questions (PreToolUse;
     skipped with `record` off, as when that hook never saw the call), then `hook` reads the answers (PostToolUse).
-    `pairs`: [(question, answer)], one entry per question."""
+    `pairs`: [(question, answer)], one entry per question; `env`: more environment for both hooks."""
     qs = [{"question": q, "header": header, "options": [{"label": o} for o in options]} for q, _ in pairs]
-    utf8 = {"PYTHONUTF8": "1"}
+    utf8 = {"PYTHONUTF8": "1", **(env or {})}
     if record:
         run_hook(hook_cmd("user_answer.py"), {"hook_event_name": "PreToolUse", "cwd": cwd,
                                               "tool_name": "AskUserQuestion", "tool_use_id": use_id,
