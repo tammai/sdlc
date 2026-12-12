@@ -19,6 +19,7 @@ Numbered in the order you meet them: setup first, then the lifecycle and its pha
 | 11 | [Claude Code, Codex, Cursor and Antigravity](11-multi-agent.md) | Install per agent, host detection, a second agent joining, one `AGENTS.md` block | Install, setup, upgrade, doctor |
 | 12 | [State changes and the control contract](12-control-contract.md) | `state.py`: one call per state change; `state.json`, `events.jsonl` and the reserved `commands/` inbox | Every phase move |
 | 13 | [The domain model](13-domain-model.md) | `objects.md` (opt-in): objects, names, states, `DR` rules; `objects.py check` | Define, its gate, Review, Learn, doctor |
+| 14 | [The closed loop](14-closed-loop.md) | Proposed, not built: `/sdlc:intake` and its queue, an unattended start per queue item, `/sdlc:observe` after merge | Before Define; after merge |
 
 Requirement IDs (`SET-FR-001`, `ORC-FR-001`, …) are stable: they don't change if a spec is renumbered.
 
