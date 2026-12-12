@@ -1,6 +1,7 @@
 """The report (BENCH-07 AC-010): every metric by arm per feature, the verdicts, outcome counts and the judging summary.
 
-Reads a run area's plan.json, runs.jsonl, scores.jsonl and judgments.jsonl (any may be missing: the report says so),
+Reads a run area's plan.json, runs.jsonl, scores.jsonl and judgments.jsonl (any may be missing: the report says so) and
+its setups.jsonl when there is one (each setup's outcome is listed: a failed one was never cached),
 writes results.json (every number the report shows) and report.md. The thresholds come from bench/thresholds.json,
 named in the report by its path and git blob hash so a reader can tell which rules made the calls.
 """
@@ -52,6 +53,13 @@ def prices_as_of(path):
         return None
 
 
+def setup_row(r):
+    """One setup line as the report shows it. `ok` is None for a line an older version wrote (no outcome recorded)."""
+    return {"key": r.get("key"), "ref": r.get("ref"), "commit": r.get("commit"), "ok": r.get("ok"),
+            "problem": r.get("problem"), "timed_out": r.get("timed_out"), "exit": r.get("exit"),
+            "wall_s": r.get("wall_s"), "cost": r.get("cost"), "cost_source": r.get("cost_source")}
+
+
 def _latest(rows):
     """The last record per id (a rerun line replaces the earlier one)."""
     by_id = {}
@@ -82,6 +90,15 @@ def outcomes(runs):
     return out
 
 
+def cost_sources(runs):
+    """How many runs' costs came from each source (transcripts, result, none); runs without the field aren't counted."""
+    out = {}
+    for r in runs:
+        if r.get("cost_source"):
+            out[r["cost_source"]] = out.get(r["cost_source"], 0) + 1
+    return out
+
+
 def arm_metrics(runs, scores):
     muts = stats.mutation_scores(scores)
     hidden = [s["hidden"] for s in scores if isinstance(s.get("hidden"), dict)
@@ -89,6 +106,8 @@ def arm_metrics(runs, scores):
     existing = [s.get("existing_green") for s in scores if s.get("existing_green") is not None]
     return {
         "runs": len(runs), "scored": len(scores),
+        "cost_sources": cost_sources(runs),
+        "unpriced_models": sorted({m for r in runs for m in r.get("unpriced_models") or []}),
         "cost_median": _median(r.get("cost") for r in runs), "cost_mean": _mean(r.get("cost") for r in runs),
         "wall_median": _median(r.get("wall_s") for r in runs),
         "mutation_mean": _mean(muts), "mutation_na": sum(1 for m in muts if m is None),
@@ -128,7 +147,9 @@ def build(out, seed=0, thresholds_path=THRESHOLDS, prices_path=PRICES):
     runs = _latest(read_jsonl(os.path.join(out, "runs.jsonl")))
     scores = _latest(read_jsonl(os.path.join(out, "scores.jsonl")))
     judgments = read_jsonl(os.path.join(out, "judgments.jsonl"))
+    setups = [setup_row(r) for r in read_jsonl(os.path.join(out, "setups.jsonl"))]
     refs = {"previous": plan.get("previous"), "candidate": plan.get("candidate"), "vanilla": None}
+    commits = plan.get("commits") if isinstance(plan.get("commits"), dict) else {}
     for r in runs:
         if r.get("arm") in ("previous", "candidate") and not refs[r["arm"]]:
             refs[r["arm"]] = r.get("ref")
@@ -148,7 +169,7 @@ def build(out, seed=0, thresholds_path=THRESHOLDS, prices_path=PRICES):
                                  side["candidate"][1], th["values"], seed=seed)
         features[name] = {"arms": arms, "verdicts": verdicts}
     return {"thresholds": th, "prices_as_of": prices_as_of(prices_path), "seed": seed, "missing": missing,
-            "tier": plan.get("tier"), "refs": refs, "features": features,
+            "tier": plan.get("tier"), "refs": refs, "commits": commits, "setups": setups, "features": features,
             "judging": judging(judgments, th["values"]) if "judgments.jsonl" not in missing else None}
 
 
@@ -160,15 +181,19 @@ def _counts(d):
     return ", ".join(f"{k} {v}" for k, v in sorted(d.items())) or "0"
 
 
+def _reason(v):
+    return f"; no call because {v['reason']}" if v.get("reason") and v["verdict"] == "no call" else ""
+
+
 def _verdict_line(label, v, unit):
     if v["change"] is None:
         why = f"{v['n_previous']} vs {v['n_candidate']} runs"
         if v["previous_median"] is not None:
             why += f", previous median {_num(v['previous_median'], unit)}"
-        return f"- {label}: {v['verdict']} ({why})"
+        return f"- {label}: {v['verdict']} ({why}){_reason(v)}"
     return (f"- {label}: {v['verdict']} (median {_num(v['previous_median'], unit)} → "
             f"{_num(v['candidate_median'], unit)}, {v['change'] * 100:+.1f}%; "
-            f"{v['n_previous']} vs {v['n_candidate']} runs)")
+            f"{v['n_previous']} vs {v['n_candidate']} runs){_reason(v)}")
 
 
 def render(res):
@@ -182,18 +207,35 @@ def render(res):
                  f"κ ≥ {tv['kappa_min']}, sign test p < {tv['sign_test_alpha']}.")
     lines.append(f"- Prices: `bench/prices.json` as of {res['prices_as_of'] or 'unknown'}.")
     refs = res["refs"]
-    lines.append(f"- Previous {refs.get('previous') or '?'}, candidate {refs.get('candidate') or '?'}"
+    commits = res.get("commits") or {}
+
+    def named(arm):
+        sha = commits.get(arm)
+        return f"{refs.get(arm) or '?'}{' (commit ' + sha[:10] + ')' if sha else ''}"
+    lines.append(f"- Previous {named('previous')}, candidate {named('candidate')}"
                  f"{', tier ' + res['tier'] if res.get('tier') else ''}.")
     for name in res["missing"]:
         lines.append(f"- no {name} in the run area")
     lines.append("")
+    if res.get("setups"):
+        lines += ["## Setups", "", "One headless `/sdlc:setup` per sdlc version and repo; a failed one is never cached, "
+                  "so its runs were not made from it.", "",
+                  "| setup | ref | outcome | wall s | cost $ |", "|---|---|---|---|---|"]
+        for st in res["setups"]:
+            sha = f" ({st['commit'][:10]})" if st.get("commit") else ""
+            outcome = "unknown (not recorded)" if st["ok"] is None else \
+                "ok" if st["ok"] else f"failed: {st['problem'] or 'unknown'}"
+            lines.append(f"| {st['key']} | {st['ref'] or '?'}{sha} | {outcome} | {_num(st['wall_s'], '{:.1f}')} | "
+                         f"{_num(st['cost'])} |")
+        lines.append("")
     if not res["features"]:
         lines += ["No runs to report.", ""]
     for name, f in res["features"].items():
         lines += [f"## {name}", "",
                   "| arm | runs | cost median $ | cost mean $ | wall median s | mutation mean | mutation n/a | "
-                  "hidden passed | existing green | lines outside request (mean) | finished | stopped | failed |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                  "hidden passed | existing green | lines outside request (mean) | finished | stopped | failed | "
+                  "cost source |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for arm, m in f["arms"].items():
             label = f"{arm} ({refs[arm]})" if refs.get(arm) else arm
             hidden = "–" if m["hidden_total"] is None else f"{m['hidden_passed']}/{m['hidden_total']}"
@@ -202,7 +244,11 @@ def render(res):
             lines.append(f"| {label} | {m['runs']} | {_num(m['cost_median'])} | {_num(m['cost_mean'])} | "
                          f"{_num(m['wall_median'], '{:.1f}')} | {_num(m['mutation_mean'], '{:.3f}')} | "
                          f"{m['mutation_na']} | {hidden} | {green} | {_num(m['lines_outside_mean'], '{:.1f}')} | "
-                         f"{o['finished']} | {_counts(o['stopped'])} | {_counts(o['failed'])} |")
+                         f"{o['finished']} | {_counts(o['stopped'])} | {_counts(o['failed'])} | "
+                         f"{_counts(m['cost_sources']) if m['cost_sources'] else '–'} |")
+        unpriced = {arm: m["unpriced_models"] for arm, m in f["arms"].items() if m["unpriced_models"]}
+        for arm, models in unpriced.items():
+            lines.append(f"\nUnpriced models in {arm} (priced at $0 in its costs): {', '.join(models)}")
         v = f["verdicts"]
         mv = v["mutation"]
         lines += ["", "Candidate against previous:", _verdict_line("cost", v["cost"], "${:.4f}"),

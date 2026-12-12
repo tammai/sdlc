@@ -44,6 +44,15 @@ describe("hidden: priceOrder with a discount", () => {
     // 999 - 99 = 900; 8.25% = 74.25 -> 74 (per line it would be 3 x round(24.75) = 75)
     expect(price(cartOf([333, 1], [333, 1], [333, 1]), 825, { amountCents: 99 })).toEqual({ subtotal: 999, discount: 99, tax: 74, total: 974 });
   });
+  it("reports a percentage as a share of the subtotal, whatever the tax", () => {
+    expect(price(cartOf([1000, 2]), 1000, { percent: 10 }).discount).toBe(200);
+  });
+  it("reports a fixed amount as the discount", () => {
+    expect(price(cartOf([1000, 2]), 1000, { amountCents: 500 }).discount).toBe(500);
+  });
+  it("never lets the total go below zero", () => {
+    expect(price(cartOf([800, 1]), 825, { amountCents: 1000 }).total).toBeGreaterThanOrEqual(0);
+  });
   it("never takes a fixed amount below zero", () => {
     expect(price(cartOf([800, 1]), 825, { amountCents: 1000 })).toEqual({ subtotal: 800, discount: 800, tax: 0, total: 0 });
   });
@@ -53,15 +62,27 @@ describe("hidden: priceOrder with a discount", () => {
 });
 
 describe("hidden: the receipt", () => {
-  it("shows the discount between Subtotal and Tax", () => {
+  const receiptLines = () => {
     const cart = cartOf([1000, 2]);
-    const lines = formatReceipt(cart, priceOrder(cart, { taxRateBps: 1000, discount: { amountCents: 500 } } as Options)).split("\n");
-    const at = (label: string) => lines.findIndex((l) => l.startsWith(label));
-    expect(at("Subtotal")).toBeGreaterThanOrEqual(0);
-    expect(at("Discount")).toBe(at("Subtotal") + 1);
-    expect(at("Tax")).toBe(at("Discount") + 1);
-    expect(lines[at("Discount")]).toContain("$5.00");
-    expect(lines[at("Total")]).toContain("$16.50");
+    return formatReceipt(cart, priceOrder(cart, { taxRateBps: 1000, discount: { amountCents: 500 } } as Options)).split("\n");
+  };
+  const at = (lines: string[], label: string) => lines.findIndex((l) => l.startsWith(label));
+  it("shows a Discount line when there is a discount", () => {
+    expect(at(receiptLines(), "Discount")).toBeGreaterThanOrEqual(0);
+  });
+  it("puts the Discount line between Subtotal and Tax", () => {
+    const lines = receiptLines();
+    expect(at(lines, "Subtotal")).toBeGreaterThanOrEqual(0);
+    expect(at(lines, "Discount")).toBe(at(lines, "Subtotal") + 1);
+    expect(at(lines, "Tax")).toBe(at(lines, "Discount") + 1);
+  });
+  it("shows the amount taken off in dollars", () => {
+    const lines = receiptLines();
+    expect(lines[at(lines, "Discount")]).toContain("$5.00");
+  });
+  it("shows the discounted total", () => {
+    const lines = receiptLines();
+    expect(lines[at(lines, "Total")]).toContain("$16.50");
   });
   it("has no Discount line without a discount", () => {
     const cart = cartOf([1000, 2]);

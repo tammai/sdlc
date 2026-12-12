@@ -12,6 +12,7 @@ A real run spends money: `run` prints the estimate and starts nothing without --
 import argparse
 import json
 import os
+import signal
 import sys
 import tempfile
 
@@ -24,8 +25,8 @@ elif ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from bench import features as features_mod  # noqa: E402
-from bench import schedule  # noqa: E402
-from bench.runner import Runner, RunError  # noqa: E402
+from bench import procs, schedule  # noqa: E402
+from bench.runner import Runner, RunError, plugin_warning, resolve_commit  # noqa: E402
 
 
 def say(*parts):
@@ -49,6 +50,37 @@ def build_plan(args):
     return feats, schedule.plan(feats, args.previous, args.candidate, args.tier, args.runs, args.seed)
 
 
+def pin_commits(args, plan):
+    """Resolve the plan's two refs to commits once, now, and store them in the plan and in each of its runs."""
+    commits = {"previous": resolve_commit(args.plugin_repo, args.previous),
+               "candidate": resolve_commit(args.plugin_repo, args.candidate)}
+    plan["commits"] = commits
+    for r in plan["runs"]:
+        r["commit"] = commits.get(r["arm"])
+    return plan
+
+
+def check_area_plan(out, plan):
+    """Refuse to resume into a run area whose plan was made for other commits: its records aren't this plan's."""
+    path = os.path.join(out, "plan.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f).get("commits")
+    except (OSError, ValueError, AttributeError):
+        return
+    if isinstance(old, dict) and old != plan["commits"]:
+        def short(c):
+            return ", ".join(f"{k} {str(v)[:10]}" for k, v in sorted(c.items()))
+        raise RunError(f"{out} holds a plan for other commits ({short(old)}); this plan is {short(plan['commits'])}. "
+                       f"Use another --out (or delete this run area) so the records and exports match the commits")
+
+
+def warn_user_plugin():
+    line = plugin_warning()
+    if line:
+        print(line, file=sys.stderr, flush=True)
+
+
 def cmd_plan(args):
     _, plan = build_plan(args)
     if args.json:
@@ -63,6 +95,8 @@ def cmd_plan(args):
 
 def cmd_run(args):
     feats, plan = build_plan(args)
+    pin_commits(args, plan)
+    warn_user_plugin()
     if not args.yes:
         say(f"estimate: ${plan['estimate_usd']:.2f} for {len(plan['runs'])} runs (plus one /sdlc:setup per "
             f"version and repo). Nothing started: pass --yes to run it.")
@@ -70,6 +104,7 @@ def cmd_run(args):
     out = args.out or os.path.join(tempfile.gettempdir(), "sdlc-bench",
                                    f"{schedule.safe(args.previous)}-vs-{schedule.safe(args.candidate)}")
     os.makedirs(out, exist_ok=True)
+    check_area_plan(out, plan)
     with open(os.path.join(out, "plan.json"), "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=1)
     say(f"run area: {out}")
@@ -102,6 +137,7 @@ def cmd_judge(args):
     judges = [j.strip() for j in args.judges.split(",") if j.strip()]
     if not judges:
         raise ValueError("--judges names no model")
+    warn_user_plugin()
     out = os.path.abspath(args.out)
     todo, _ = judge.pairs(judge.read_jsonl(os.path.join(out, "runs.jsonl")))
     names = sorted({p["feature"] for p in todo})
@@ -166,7 +202,28 @@ def cmd_check_features(args):
     return 0 if check_features.check(args.features_dir, only, args.jobs, log=say) else 1
 
 
+def on_signal(signum, frame):
+    """Stop like Ctrl-C. The flag is set before the raise, so a further signal while the cleanup runs (even inside the
+    first kill) must not cut it short (it would leave a child alive and a worker waiting on it): it does nothing."""
+    if procs.CANCEL.is_set():
+        return
+    procs.CANCEL.set()
+    raise KeyboardInterrupt
+
+
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):  # a Windows pipe encodes with cp1252; vitest's symbols, paths and
+        reconfigure = getattr(stream, "reconfigure", None)  # git's messages are not ASCII (windows-stdout-encoding)
+        if reconfigure:
+            reconfigure(encoding="utf-8", errors="replace")
+    procs.reset()
+    try:
+        # each stops like Ctrl-C: SIGHUP is a closed terminal (none on Windows), and a shell may start us with SIGINT ignored
+        for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGQUIT"):
+            if hasattr(signal, name):
+                signal.signal(getattr(signal, name), on_signal)
+    except ValueError:  # not the main thread (main() called from a test): the caller owns the signals
+        pass
     ap = argparse.ArgumentParser(prog="bench.py", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan", help="print the schedule and its cost estimate")
@@ -203,6 +260,14 @@ def main(argv=None):
     except (features_mod.FeatureError, RunError, ValueError) as e:
         print(f"bench: {e}", file=sys.stderr)
         return 2
+    except OSError as e:  # a failed copy, a folder something holds: a message, never a traceback
+        print(f"bench: {e}", file=sys.stderr)
+        return 2
+    except (KeyboardInterrupt, procs.Cancelled):
+        procs.cancel_all()
+        print("bench: interrupted: nothing further started, running commands killed; runs already recorded are "
+              "kept, rerun the same command to resume", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":

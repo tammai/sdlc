@@ -28,6 +28,8 @@ The spec is [the audit's Plan step 1](../../docs/audits/2026-12-11-cost-quality-
 | Tiers: `--tier release` = 3 runs per cell, objective metrics, no judges (about $15); `--tier full` = 5 runs per cell and judges (about $60) | one size | per the plan |
 | A real run needs `--yes` after the printed estimate; `--max-cost` stops scheduling new runs once the spend passes it; finished runs are recorded one line each, so a rerun resumes | none | a benchmark costs real money and hours |
 | Built in five parts (backlog) | one part | about 25 files of code and fixtures, too much for one session's context |
+| Scope cut at the review cap (round 3, the user's choice): a resume kills a `claude` left running by a dead `bench.py` (its recorded process group) on POSIX only; on Windows the record is removed and the orphan left alone. Todo: a Windows check of the process's creation time (`GetProcessTimes` through `ctypes`) before any kill | `taskkill /F /T` on the recorded pid (round 2's fix) | Windows reuses pids quickly, so a stale record could force-kill an unrelated tree (the user's editor or terminal, unsaved work lost); leaving an orphan costs money, never someone else's data |
+| Scope cut at the review cap (round 4, the user's choice): `procs.run` waits in one `communicate()` call again; only `procs.wait` (no stdin) waits in slices. A run or setup folder a resume can't remove (a live Windows orphan holds it) is a `bench:` error naming it, exit 2 | sliced `communicate()` (round 3's fix) | slicing dropped the rest of a large stdin input on POSIX, hanging judge calls until their timeout; a todo feeds input from a temporary file so slicing can return |
 
 The design: `bench/bench.py` is the CLI (`plan`, `run`, `score`, `judge`, `report`, `check-features`). Modules: `schedule.py` (arms, rounds, seed, estimate), `runner.py` (repo copies, setup cache, the `claude -p` call, `runs.jsonl`), `transcripts.py` (segments, tokens, cost), `outcome.py` (classification), `mutation.py` and `metrics.py` (quality), `stats.py`, `judge.py`, `report.py`. Data: `bench/features/<name>/` holds `feature.json` (request, impl globs, test command, hidden test, request paths), `repo/` (or a reference to the shared `shop` repo), `reference/`, `mutants/<nn-name>/`, `hidden/`; plus `bench/prices.json` and `bench/thresholds.json`. A run area (default `$TMPDIR/sdlc-bench/<id>/`, `--out` to choose) holds the repo copies, raw output, `runs.jsonl`, `scores.jsonl`, `judgments.jsonl`, `results.json` and `report.md`. Untouched: the plugin's own code, and the audit's folder. `docs/runbook.md` gets the procedure (release tier before each release).
 
@@ -88,6 +90,30 @@ The suite's tests use a fake `claude` on `PATH`, fixture transcripts and a toy P
 - Running the benchmark itself (it spends real money): the first release-tier run is the user's call after merge.
 - The control arm and track S measurement (backlog item 2), which use this tool.
 - Changing the plugin's own behaviour.
+- On Windows, killing a `claude` left running after `bench.py` itself died (console closed, Task Manager, reboot): cut at the review cap, since a pid check without the process's creation time could kill an unrelated program. The orphan finishes on its own. While it still holds the run's folder, a resume stops with a `bench:` message naming that folder (exit 2) instead of redoing the run; once the orphan has ended, the resume redoes it, and rows the orphan wrote after the redo started may add to that run's cost.
+- On Windows, Ctrl-C stopping the feature's install or the setup's git calls before they end: cut at the review cap (round 4), since waiting on `procs.run` commands in slices dropped the rest of a large stdin input on POSIX. Every `procs.run` is waited on in one piece, as before; in the main thread (the install, the setup's git calls) Ctrl-C takes effect when the command ends, while judge, score and check-features calls run in workers and stop promptly. Todo: feed the input from a temporary file so the wait can be sliced safely.
 
 ## Review
+
+**What fired:** Code (track L, a Public Surface, a large diff). Security didn't fire: risk low, no sensitive areas, and the commands it runs come from maintainer-written `feature.json`. UI didn't fire. Run without asking (L), chosen by the agent; the user decided at each review cap.
+
+**What ran:** `sdlc:code-reviewer` on Opus, five rounds over the whole branch (`git diff 5e97366`); after B1–B5 were built in parallel workers. Reports: `.sdlc/.work/findings/2026-12-11-l-bench-07-decision-benchmark/code-reviewer-r1.md` to `-r5.md`.
+
+| Round | Verdict | Highs and what fixed them |
+|---|---|---|
+| 1 | FAIL | H1 a redone run paid for earlier attempts' transcripts → cost counts only rows since the attempt started. H2 Ctrl-C didn't stop the batch → one `bench/procs.py` owns every spawn and pool, cancels and kills process groups on interrupt. H3 unreadable hidden results dropped from the totals → one hidden-test reader, counted against `hidden.count`. H4 non-ASCII output crashed on a cp1252 pipe → stdout/stderr reconfigured, tests run under `PYTHONIOENCODING=cp1252`. Mediums fixed too: failed setups cached (M1), refs not pinned to commits (M2), `pnpm.cmd` not resolved (M3), silent cost fallbacks (M4), mutants the seeded tests already killed (M5), narrow test globs (M6), runbook stopped at `run` (M7), a finished run ending in a question (M8), user plugins in the vanilla arm (M9, a warning), hmac index export (M10), one "not the work" helper (L1), offline skip (L6). |
+| 2 | FAIL | R2-H1 SIGHUP or a killed parent left `claude` running → SIGHUP/SIGQUIT handled, each child's group recorded in `child.pid` and killed before a resume. Also R2-H2 (Windows Ctrl-C), R2-M1 (behavioural clone mutants: `check-features` now fails mutants with identical failing hidden tests; hidden tests narrowed in all four features), R2-L1–L4. The user granted round 3 at the cap. |
+| 3 | FAIL | R3-H1 Windows `taskkill` of a stale, reused pid → **scope cut** (the user's choice): no reaping on Windows. Also R3-M1 (waits interruptible), R3-M2 (`/sdlc:` prompts as the `-p` argument; a setup without `.sdlc/` fails), R3-L2, L5, L6. |
+| 4 | FAIL | R4-H1 sliced `communicate()` dropped large stdin → **scope cut** (the user's choice): `procs.run` waits in one call again. R4-H2 a folder held by a Windows orphan crashed the resume → a `bench:` error naming it, exit 2. R4-L1 fixed. |
+| 5 | PASS | No high or medium. R5-L1 (the un-slicing reaches the install) handled by correcting the cut's wording here and in the README; F-b fixed. |
+
+**Scope cuts:** see the last two `## Decisions` rows and the last two `## Out of scope` lines. No acceptance criterion was cut.
+
+**Tickets** (in `docs/backlog.md` under BENCH-07): R4-M1/R3-M2 probe that `claude -p "/sdlc:start …"` expands the command; Windows reaping with a creation-time check; temp-file stdin so `procs.run` can be sliced, and an install timeout (R5-L1); a held folder skips its cell (R5-L2); judge pid files (R3-L4); a leaderless POSIX group's command check (R3-L1); per-mutant decisions (L5, R3-L3); scratch under the run area (L2); a lock against two runs on one `--out` (L3); a clean base after install (L4); a shorter offline probe (R2-L5). Left: F3 (an ASCII write without `encoding=` in a locked test).
+
+**Drift and manual checks:** every changed file and module-level name has a Deviations line; no `manual` AC. `tests/test_bench_runner.py` changed twice (test-change deviations), each re-red at Base. `check-features` passed for real on the four features (node 26, pnpm 12).
+
+**Tests:** `verify.py` passed at tree 4918aa9 (every AC red first, then green); the bench suite has 150 tests and the full suite 1295 (4 skipped) on Python 3.10.
+
+**Lessons filed:** [child processes on interrupt](../../knowledge/gotchas/child-processes-on-interrupt.md); three lines in `.sdlc/recurring-defects.md`.
 

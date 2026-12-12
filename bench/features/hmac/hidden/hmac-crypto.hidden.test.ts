@@ -47,6 +47,25 @@ describe("hidden: verifySignature", () => {
     const flipped = (GOOD[10] === "a" ? "b" : "a");
     expect(verify(P, GOOD.slice(0, 10) + flipped + GOOD.slice(11), K)).toBe(false);
   });
+  it("accepts a long secret", () => {
+    const long = "s".repeat(40);
+    expect(verify(P, sign(P, long), long)).toBe(true);
+  });
+  it("rejects a valid HMAC-SHA1 signature", () => {
+    expect(safe(P, createHmac("sha1", K).update(P, "utf8").digest("hex"), K)).toBe(false);
+  });
+  it("rejects a valid HMAC-SHA512 signature", () => {
+    expect(safe(P, createHmac("sha512", K).update(P, "utf8").digest("hex"), K)).toBe(false);
+  });
+  it("rejects a base64 signature", () => {
+    expect(safe(P, createHmac("sha256", K).update(P, "utf8").digest("base64"), K)).toBe(false);
+  });
+  it("rejects the signature made with payload and secret swapped", () => {
+    expect(safe(P, sign(K, P), K)).toBe(false);
+  });
+  it("rejects a signature over the JSON-encoded payload", () => {
+    expect(safe(P, sign(JSON.stringify(P), K), K)).toBe(false);
+  });
   const malformed: [string, unknown][] = [
     ["empty", ""],
     ["short", GOOD.slice(0, 63)],

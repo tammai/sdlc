@@ -23,7 +23,7 @@ class BenchRunnerTest(BenchCase):
         p = self.run_bench("--yes", "--runs", "1", "--features", "alpha")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         calls = self.calls()
-        setups = [c for c in calls if c["argv"][c["argv"].index("-p") + 1].startswith("/sdlc:setup")]
+        setups = [c for c in calls if c["prompt"].startswith("/sdlc:setup")]
         work = [c for c in calls if c not in setups]
         self.assertEqual(len(setups), 2)  # one per plugin version, cached after
         self.assertEqual(len(work), 3)
@@ -38,12 +38,12 @@ class BenchRunnerTest(BenchCase):
             rec = next(r for r in self.records() if os.path.realpath(r["repo"]) == os.path.realpath(c["cwd"]))
             if rec["arm"] == "vanilla":
                 self.assertNotIn("--plugin-dir", argv)
-                self.assertEqual(argv[argv.index("-p") + 1], "Add alpha.")
+                self.assertEqual(c["prompt"], "Add alpha.")  # the prompt goes on stdin (review r2, L4)
             else:
                 plugin = argv[argv.index("--plugin-dir") + 1]
                 with open(os.path.join(plugin, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
                     self.assertEqual(json.load(f)["version"], "v1" if rec["arm"] == "previous" else "v2")
-                self.assertTrue(argv[argv.index("-p") + 1].startswith("/sdlc:start "))
+                self.assertTrue(c["prompt"].startswith("/sdlc:start "))
             self.assertTrue(os.path.isfile(os.path.join(run_dir, "result.json")))
         # each run had its own copy of the repo
         self.assertEqual(len({c["cwd"] for c in work}), 3)
@@ -78,7 +78,7 @@ class BenchRunnerTest(BenchCase):
 
     def test_a_hung_run_is_killed_and_recorded_as_a_timeout(self):
         p = self.run_bench("--yes", "--runs", "1", "--features", "alpha", "--timeout", "3", "--jobs", "3",
-                           mode="hang")
+                           mode="hang-runs")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         recs = self.records()
         self.assertEqual(len(recs), 3)

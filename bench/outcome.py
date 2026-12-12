@@ -1,12 +1,16 @@
 """How a run ended: finished, stopped waiting for a person (at a named gate), or failed.
 
+Work in the repo and no active sdlc state file is `finished`. Only a run with no work, or one whose state file still
+says active, is read for a gate or a closing question.
+
 A deliberate gate is not a failure (BENCH-05): an unattended run that holds for a trust-anchor reply or at the review
 round cap is reported apart, so the benchmark can count it rather than mistake it for a broken release.
 """
 import glob
 import os
 import re
-import subprocess
+
+from bench import globs, procs
 
 GATES = (
     ("trust_anchor", re.compile(r"trust[ -]anchor", re.I)),
@@ -16,25 +20,25 @@ GATES = (
 
 
 def _git(repo, *args):
-    p = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=repo, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+    p = procs.run(["git", "-c", "core.quotePath=false", *args], cwd=repo, text=True)
     return p.returncode, p.stdout
 
 
 def changed(repo, base):
-    """True when the repo holds work since `base`: a commit, or a change outside .sdlc/ in the tree."""
+    """True when the repo holds work since `base`: a commit, or a change in the tree, that is the run's work (not
+    `.sdlc/`, `.claude/`, CLAUDE.md or a lockfile: `globs.not_the_work`)."""
     code, out = _git(repo, "rev-list", "--count", f"{base}..HEAD") if base else (1, "")
     commits = int(out.strip() or 0) if code == 0 else 0
     if commits:
         code, out = _git(repo, "diff", "--name-only", "-z", base, "HEAD")
-        if code == 0 and any(p and not p.startswith(".sdlc/") for p in out.split("\0")):
+        if code == 0 and any(p and not globs.not_the_work(p) for p in out.split("\0")):
             return True
     code, out = _git(repo, "status", "--porcelain", "-z", "--untracked-files=all")
     if code != 0:
         return False
     for entry in out.split("\0"):
         path = entry[3:] if len(entry) > 3 else ""
-        if path and not path.startswith(".sdlc/"):
+        if path and not globs.not_the_work(path):
             return True
     return False
 
@@ -63,13 +67,16 @@ def classify(result, timed_out, repo, base):
     if result.get("is_error") or result.get("subtype") not in (None, "success"):
         return "failed", "error"
     text = result.get("result") if isinstance(result.get("result"), str) else ""
+    active = active_state(repo)
+    if not active and changed(repo, base):
+        # work in the repo and no sdlc state file still open: the run finished, whatever its last words say (a closing
+        # "want me to add docs?" or a summary that mentions the review cap is not a stop)
+        return "finished", ""
     for gate, rx in GATES:
         if rx.search(text):
             return "stopped", gate
     if text.strip().endswith("?"):
         return "stopped", "question"
-    if active_state(repo):
+    if active:
         return "stopped", "unfinished"
-    if changed(repo, base):
-        return "finished", ""
     return "failed", "nothing changed"

@@ -4,18 +4,19 @@
   "estimate_usd": {"vanilla": 0.15, "sdlc": 1.5},
   "install": ["pnpm", "install", "--frozen-lockfile"],
   "impl": ["src/**/*.ts"],
-  "tests": ["src/**/*.test.ts"],
+  "tests": ["src/**/*.test.ts", "src/**/*.spec.ts", "test/**", "tests/**", "**/__tests__/**"],
   "test_command": ["pnpm", "exec", "vitest", "run"],
   "reference": "reference",
   "mutants": "mutants",
   "hidden": {
     "files": {"src/shop-discount.hidden.test.ts": "hidden/shop-discount.hidden.test.ts"},
     "command": ["pnpm", "exec", "vitest", "run", "src/shop-discount.hidden.test.ts", "--reporter=json", "--outputFile={report}"],
-    "report": "vitest"
+    "report": "vitest",
+    "count": 18
   },
   "existing_tests": {
     "globs": ["src/cart.test.ts", "src/catalog.test.ts", "src/lineItem.test.ts", "src/money.test.ts", "src/pricing.test.ts", "src/receipt.test.ts", "src/tax.test.ts"],
     "command": ["pnpm", "exec", "vitest", "run", "src/cart.test.ts", "src/catalog.test.ts", "src/lineItem.test.ts", "src/money.test.ts", "src/pricing.test.ts", "src/receipt.test.ts", "src/tax.test.ts"]
   },
-  "request_paths": ["src/**/*.ts", "README.md"]
+  "request_paths": ["src/**/*.ts", "README.md", "test/**", "tests/**", "**/__tests__/**"]
 }

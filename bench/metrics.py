@@ -3,26 +3,20 @@ and lines changed in and outside the request. `scores.jsonl` gets one line per r
 
 Every step works in a scratch copy of the run's repo: the run's own repo is only read.
 """
-import json
 import os
 import shutil
-import subprocess
 import tempfile
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from bench import globs, mutation
+from bench import globs, mutation, procs
+from bench import hidden as hidden_mod
 from bench.mutation import ScoreError
 from bench.runner import append_jsonl, read_jsonl
 
 CONTRACT = ("impl", "tests", "test_command", "reference", "mutants")
-NOT_THE_WORK = (".sdlc/", ".claude/")  # the workflow's own records: never lines outside the request
-LOCKFILES = {"CLAUDE.md", "pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lockb",
-             "bun.lock", "Cargo.lock", "poetry.lock", "uv.lock", "Pipfile.lock", "Gemfile.lock", "composer.lock",
-             "go.sum"}
 
 
 def _git(repo, *args, text=True):
-    p = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=repo, capture_output=True)
+    p = procs.run(["git", "-c", "core.quotePath=false", *args], cwd=repo)
     if p.returncode != 0:
         raise ScoreError(f"git {' '.join(args)} in {repo}: {p.stderr.decode('utf-8', 'replace').strip()}")
     return p.stdout.decode("utf-8", "replace") if text else p.stdout
@@ -40,7 +34,7 @@ def parse_numstat(out):
 
 
 def counted(path):
-    return not path.startswith(NOT_THE_WORK) and path.rsplit("/", 1)[-1] not in LOCKFILES
+    return not globs.not_the_work(path)
 
 
 def diff_rows(repo, base):
@@ -57,24 +51,10 @@ def lines(rows, request_paths):
 
 
 def hidden_tests(repo, feature, report_path, timeout):
-    """Copy the feature's hidden tests in, run them, read passed / total per `report` (`vitest` or `exit`)."""
-    hidden = feature.get("hidden")
-    if not hidden:
+    """The feature's hidden tests run in `repo`: {'passed', 'total'} (see bench/hidden.py), None without any."""
+    if not feature.get("hidden"):
         return None
-    for dest, src in hidden["files"].items():
-        target = os.path.join(repo, dest)
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(os.path.join(feature["dir"], src), target)
-    argv = [a.replace("{report}", report_path) for a in hidden["command"]]
-    code, _ = mutation.run_cmd(argv, repo, timeout)
-    if hidden.get("report") == "vitest":
-        try:
-            with open(report_path, encoding="utf-8") as f:
-                data = json.load(f)
-            return {"passed": int(data["numPassedTests"]), "total": int(data["numTotalTests"])}
-        except (OSError, ValueError, KeyError, TypeError):
-            return {"passed": 0, "total": None, "error": "no report"}
-    return {"passed": 1 if code == 0 else 0, "total": 1}
+    return hidden_mod.read(feature, repo, report_path, lambda argv, cwd: mutation.run_cmd(argv, cwd, timeout)[0])
 
 
 def existing_green(repo, feature, base, timeout):
@@ -104,8 +84,8 @@ def score_run(rec, feature, timeout):
         work = mutation.copy_repo(repo, os.path.join(scratch, "metrics"), feature, timeout)
         rows = diff_rows(work, base)
         changed, outside = lines(rows, feature.get("request_paths"))
-        new_tests = [p for _, _, p in rows if os.path.isfile(os.path.join(work, p))
-                     and globs.match(p, feature["tests"])]
+        new_tests = [p for _, _, p in rows if os.path.isfile(os.path.join(work, p)) and not globs.not_the_work(p)
+                     and globs.is_test(p, feature["tests"])]
         hidden = hidden_tests(work, feature, os.path.join(scratch, "hidden-report.json"), timeout)
         green = existing_green(work, feature, base, timeout)
         swap = mutation.copy_repo(repo, os.path.join(scratch, "mutation"), feature, timeout)
@@ -134,17 +114,14 @@ def score_all(out, features, jobs=2, timeout=600, log=print):
             errors.append(f"{rec['id']}: no feature {rec.get('feature')!r}")
         else:
             todo.append(rec)
-    with ThreadPoolExecutor(max(1, jobs)) as ex:
-        futs = {ex.submit(score_run, rec, by_name[rec["feature"]], timeout): rec for rec in todo}
-        for fut in as_completed(futs):
-            rec = futs[fut]
-            try:
-                row = fut.result()
-            except (ScoreError, OSError, KeyError, TypeError, ValueError) as e:
-                errors.append(f"{rec['id']}: {e}")
-                continue
-            append_jsonl(scores_path, row)
-            log(summary(row))
+    for rec, row, error in procs.pool_results(lambda r: score_run(r, by_name[r["feature"]], timeout), todo, jobs):
+        if error is not None:
+            if not isinstance(error, (ScoreError, OSError, KeyError, TypeError, ValueError)):
+                raise error
+            errors.append(f"{rec['id']}: {error}")
+            continue
+        append_jsonl(scores_path, row)
+        log(summary(row))
     return errors
 
 

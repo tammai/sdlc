@@ -75,12 +75,43 @@ def mutation_scores(scores):
     return [(s.get("mutation") or {}).get("score") for s in scores]
 
 
+def cost_problems(runs):
+    """What makes these runs' costs not comparable: a cost that didn't come from the transcripts (the result JSON
+    covers only the last segment, none at all for a hung run) or a model priced at $0. [] when sound; a run record
+    without `cost_source` (not written by `run`) is taken as sound."""
+    sources = {}
+    for r in runs:
+        src = r.get("cost_source", "transcripts")
+        if src != "transcripts":
+            sources[src] = sources.get(src, 0) + 1
+    unpriced = sorted({m for r in runs for m in r.get("unpriced_models") or []})
+    out = []
+    if sources:
+        out.append("cost not from transcripts: " + ", ".join(f"{n} from {src}" for src, n in sorted(sources.items())))
+    if unpriced:
+        out.append(f"unpriced model(s) {', '.join(unpriced)}")
+    return out
+
+
+def cost_verdict(prev_runs, cand_runs, threshold):
+    """The cost median verdict, or `no call` (with a `reason`) when either side's costs aren't from transcripts or
+    include an unpriced model."""
+    v = median_verdict([r.get("cost") for r in prev_runs], [r.get("cost") for r in cand_runs], threshold)
+    why = [f"{side}: {p}" for side, runs in (("previous", prev_runs), ("candidate", cand_runs))
+           for p in cost_problems(runs)]
+    if why and v["verdict"] != "no call":
+        v["verdict"] = "no call"
+        v["reason"] = "; ".join(why)
+    elif why:
+        v["reason"] = "; ".join(why)
+    return v
+
+
 def compare(prev_runs, cand_runs, prev_scores, cand_scores, thresholds, seed=0):
     """{cost, wall, mutation}: the three verdicts for one feature, from its runs.jsonl and scores.jsonl records."""
     boot = thresholds["bootstrap"]
     return {
-        "cost": median_verdict([r.get("cost") for r in prev_runs], [r.get("cost") for r in cand_runs],
-                               thresholds["cost_median_change"]),
+        "cost": cost_verdict(prev_runs, cand_runs, thresholds["cost_median_change"]),
         "wall": median_verdict([r.get("wall_s") for r in prev_runs], [r.get("wall_s") for r in cand_runs],
                                thresholds["wall_median_change"]),
         "mutation": mean_verdict(mutation_scores(prev_scores), mutation_scores(cand_scores), seed,

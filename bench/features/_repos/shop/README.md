@@ -6,6 +6,6 @@ The pricing core of a small web shop: a catalog, a cart, tax and the order recei
 - `Cart` holds line items (a product and a quantity).
 - `priceOrder(cart, { taxRateBps })` gives the order's `subtotal`, `tax` and `total` in cents. Tax is charged on
   the subtotal and rounded once to the nearest cent, half a cent up; rates are in basis points (825 = 8.25%).
-- `formatReceipt(order)` prints the order summary customers see at checkout.
+- `formatReceipt(cart, order)` prints the order summary customers see at checkout: one line per item in the cart, then the `order` totals from `priceOrder`.
 
 `pnpm test` runs the tests (vitest), `pnpm typecheck` checks the types.

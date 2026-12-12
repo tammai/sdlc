@@ -8,6 +8,7 @@ run has its own repo folder, so every transcript under that folder is the run's.
 import json
 import os
 import re
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRICES = os.path.join(HERE, "prices.json")
@@ -65,11 +66,27 @@ def _usage(u):
             "cache_read": u.get("cache_read_input_tokens") or 0, "cache_write_5m": w5, "cache_write_1h": w1}
 
 
-def run_cost(root, cwd, session_id, result, prices):
-    """{'cost', 'cost_source', 'by_model', 'segments', 'api_calls', 'unpriced_models', 'result_cost'}."""
+def _epoch(stamp):
+    """Seconds since the epoch of a transcript row's ISO timestamp; None when it has none or can't be read."""
+    if not isinstance(stamp, str):
+        return None
+    try:
+        when = datetime.fromisoformat(stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp)
+    except ValueError:
+        return None
+    return (when if when.tzinfo else when.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def run_cost(root, cwd, session_id, result, prices, since=None):
+    """{'cost', 'cost_source', 'by_model', 'segments', 'api_calls', 'unpriced_models', 'result_cost'}.
+
+    `since` (epoch seconds): count only rows written after the attempt started. A run redone in the same folder, or
+    a rerun into a deleted run area, finds the earlier attempts' transcripts under the same project folder; a row
+    without a readable timestamp is counted.
+    """
     result_cost = (result or {}).get("total_cost_usd") if isinstance(result, dict) else None
     files = _segments(root, cwd, session_id)
-    messages = {}
+    messages, used = {}, set()
     for path in files:
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
@@ -80,13 +97,19 @@ def run_cost(root, cwd, session_id, result, prices):
                         continue
                     if not isinstance(row, dict) or row.get("type") != "assistant":
                         continue
+                    when = _epoch(row.get("timestamp")) if since is not None else None
+                    if when is not None and when < since:
+                        continue
                     msg = row.get("message")
                     if not isinstance(msg, dict) or not isinstance(msg.get("usage"), dict):
                         continue
                     key = msg.get("id") or f"{path}:{len(messages)}"
+                    used.add(path)
                     messages[key] = (msg.get("model") or "unknown", _usage(msg["usage"]))
         except OSError:
             continue
+    if since is not None:
+        files = sorted(used)
     if not messages:
         cost = result_cost if isinstance(result_cost, (int, float)) else None
         return {"cost": cost, "cost_source": "result" if cost is not None else "none", "by_model": {},

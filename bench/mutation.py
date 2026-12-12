@@ -5,10 +5,9 @@ Every step works in a scratch copy of the run's repo, never in the repo itself.
 """
 import os
 import shutil
-import signal
 import subprocess
 
-from bench import globs
+from bench import globs, procs
 
 INSTALL_OUTPUT = "node_modules"  # feature.json's `install` runs in a copy that has no such folder yet
 
@@ -19,26 +18,15 @@ class ScoreError(Exception):
 
 def run_cmd(argv, cwd, timeout):
     """Run a command, output discarded. Returns (exit code, timed_out); a timeout kills its whole process group."""
-    kw = {"start_new_session": True} if os.name == "posix" else {}
     try:
         # no bytecode cache: a mutant the same size as the file it replaces, swapped in the same second, would run
         # the cached bytecode of the code before it
-        proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                stderr=subprocess.DEVNULL, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), **kw)
+        proc = procs.popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
     except OSError as e:
         raise ScoreError(f"can't run {argv[0]!r} in {cwd}: {e}") from None
-    try:
-        return proc.wait(timeout=timeout), False
-    except subprocess.TimeoutExpired:
-        if os.name == "posix":
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except OSError:
-                proc.kill()
-        else:
-            proc.kill()
-        proc.wait()
-        return None, True
+    code, timed_out = procs.wait(proc, timeout)
+    return (None, True) if timed_out else (code, False)
 
 
 def copy_repo(src, dest, feature, timeout):
@@ -72,9 +60,10 @@ def overlay(src, dest):
 
 
 def impl_swap(repo, feature, mutant=None):
-    """Replace the run's code in a scratch copy: delete `impl` minus `tests`, copy the reference, then the mutant."""
+    """Replace the run's code in a scratch copy: delete `impl` minus the test files (`globs.is_test`: the shared
+    convention and the feature's `tests` globs), copy the reference, then the mutant."""
     for rel in globs.files(repo, feature["impl"]):
-        if not globs.match(rel, feature["tests"]):
+        if not globs.is_test(rel, feature["tests"]):
             os.remove(os.path.join(repo, rel))
     written = overlay(os.path.join(feature["dir"], feature["reference"]), repo)
     if mutant:

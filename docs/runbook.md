@@ -59,10 +59,13 @@ When the maintainer says "release", the agent runs every step below through to t
    python3 bench/bench.py check-features                      # the features are sound before money is spent
    python3 bench/bench.py plan --previous sdlc--v<last> --candidate HEAD               # schedule and estimate
    python3 bench/bench.py run  --previous sdlc--v<last> --candidate HEAD --out ~/sdlc-bench/<version> --yes --max-cost 25
+   python3 bench/bench.py score  --out ~/sdlc-bench/<version>   # mutation score, hidden and existing tests, lines changed
+   python3 bench/bench.py report --out ~/sdlc-bench/<version>   # the verdicts: report.md and results.json
    ```
-2. **For cost or quality work** (a BENCH item, a change aimed at tokens or review rounds), the full tier: `--tier full`, 5 runs per cell and judging, about $60; give `--max-cost` about 1.5 times the estimate.
-3. `--max-cost` starts no new run once that many USD are spent (runs already going finish); run the same command again, with a higher cap if needed, and it resumes from `runs.jsonl`.
-4. Results go to the `--out` folder (default `<tmp>/sdlc-bench/<previous>-vs-<candidate>`): `plan.json`, `runs.jsonl` (one line per run), `setups.jsonl` (each version's `/sdlc:setup`, apart from the runs' cost) and the run folders. Keep it outside the repo; name the folder in the changelog's notes with the headline numbers.
+2. **For cost or quality work** (a BENCH item, a change aimed at tokens or review rounds), the full tier: `--tier full` on `plan` and `run`, 5 runs per cell and judging, about $60; give `--max-cost` about 1.5 times the estimate. Between `score` and `report`, judge: `python3 bench/bench.py judge --out ~/sdlc-bench/<version> --yes` (candidate against previous, two judge models; it prints the number of calls and starts none without `--yes`).
+3. `--max-cost` starts no new run once that many USD are spent (runs already going finish); run the same command again, with a higher cap if needed, and it resumes from `runs.jsonl`. `score` and `judge` resume the same way.
+4. Results go to the `--out` folder (default `<tmp>/sdlc-bench/<previous>-vs-<candidate>`): `plan.json`, `runs.jsonl` (one line per run), `setups.jsonl` (each version's `/sdlc:setup` and whether it worked, apart from the runs' cost), `scores.jsonl` (one line per scored run), `judgments.jsonl` (full tier), `results.json` (every number the report shows), `report.md` and the run folders. Keep it outside the repo.
+5. **What to quote** from `report.md` in the changelog's notes: the folder name; the two refs and their commits; per feature, the three verdicts (cost, wall time, mutation score) with the median change and the mutation difference with its interval, saying `no call` where it says so; the outcome counts (finished, stopped by gate, failed) and how many mutation scores were `n/a`; for the full tier, the judged-quality line (a call only when κ ≥ 0.6); and the thresholds file's blob hash. Check the Setups table first: a failed setup means its sdlc runs are not comparable. Quote nothing from a verdict that says `no call`, and say when a cost came from the result JSON instead of the transcripts.
 
 ### Smoke test before a release
 

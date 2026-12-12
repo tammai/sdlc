@@ -4,15 +4,16 @@
   "estimate_usd": {"vanilla": 0.15, "sdlc": 0.6},
   "install": ["pnpm", "install", "--frozen-lockfile"],
   "impl": ["src/**/*.ts"],
-  "tests": ["src/**/*.test.ts"],
+  "tests": ["src/**/*.test.ts", "src/**/*.spec.ts", "test/**", "tests/**", "**/__tests__/**"],
   "test_command": ["pnpm", "exec", "vitest", "run"],
   "reference": "reference",
   "mutants": "mutants",
   "hidden": {
     "files": {"src/sum.hidden.test.ts": "hidden/sum.hidden.test.ts"},
     "command": ["pnpm", "exec", "vitest", "run", "src/sum.hidden.test.ts", "--reporter=json", "--outputFile={report}"],
-    "report": "vitest"
+    "report": "vitest",
+    "count": 25
   },
   "existing_tests": {"globs": ["src/index.test.ts"], "command": ["pnpm", "exec", "vitest", "run", "src/index.test.ts"]},
-  "request_paths": ["src/sum.ts", "src/index.ts", "src/**/*.test.ts"]
+  "request_paths": ["src/sum.ts", "src/index.ts", "src/**/*.test.ts", "src/**/*.spec.ts", "test/**", "tests/**", "**/__tests__/**"]
 }

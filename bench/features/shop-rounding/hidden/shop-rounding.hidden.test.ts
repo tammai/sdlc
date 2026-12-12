@@ -10,6 +10,8 @@ describe("hidden: catalog prices in cents", () => {
     ["8.20", 820],
     ["1.1", 110],
     ["4.5", 450],
+    ["8.2", 820],
+    ["4.1", 410],
     ["0.07", 7],
     ["2.50", 250],
     ["12", 1200],
@@ -61,14 +63,31 @@ describe("hidden: order totals", () => {
     // 1000 at 8.25% = 82.5 -> 83
     expect(priceOrder(cart, { taxRateBps: 825 })).toEqual({ subtotal: 1000, tax: 83, total: 1083 });
   });
-  it("shows the right total on the receipt", () => {
+  it("rounds tax once on the whole order, not on each line", () => {
     const cart = new Cart();
-    cart.add(product("CAP"), 3);
-    cart.add(product("PIN"));
-    const receipt = formatReceipt(cart, priceOrder(cart, { taxRateBps: 825 }));
-    expect(receipt).toContain("3 x Cap: $59.97");
-    expect(receipt).toContain("Subtotal: $64.32");
-    expect(receipt).toContain("Tax: $5.31");
-    expect(receipt).toContain("Total: $69.63");
+    for (const sku of ["a", "b", "c"]) cart.add({ sku, name: sku, priceCents: 333 });
+    // 999 at 8.25% = 82.4175 -> 82 (three lines of 27.4725 -> 27 would add up to 81)
+    expect(priceOrder(cart, { taxRateBps: 825 })).toEqual({ subtotal: 999, tax: 82, total: 1081 });
+  });
+  describe("on the receipt", () => {
+    const receipt = () => {
+      const cart = new Cart();
+      cart.add(product("CAP"), 3);
+      cart.add(product("PIN"));
+      return formatReceipt(cart, priceOrder(cart, { taxRateBps: 825 }));
+    };
+    it("shows each line's total", () => {
+      expect(receipt()).toContain("3 x Cap: $59.97");
+      expect(receipt()).toContain("1 x Pin: $4.35");
+    });
+    it("shows the subtotal", () => {
+      expect(receipt()).toContain("Subtotal: $64.32");
+    });
+    it("shows the tax", () => {
+      expect(receipt()).toContain("Tax: $5.31");
+    });
+    it("shows the total", () => {
+      expect(receipt()).toContain("Total: $69.63");
+    });
   });
 });

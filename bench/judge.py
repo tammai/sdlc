@@ -17,21 +17,15 @@ import subprocess
 import sys
 import tempfile
 import threading
-from concurrent.futures import ThreadPoolExecutor
 
+from bench import globs, procs
 from bench.runner import append_jsonl, read_jsonl
 
 KAPPA_MIN = 0.6
 ALPHA = 0.05
-SKIP_DIRS = (".sdlc", ".claude")
-SKIP_NAMES = {"CLAUDE.md", "pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lock",
-              "bun.lockb", "poetry.lock", "Pipfile.lock", "uv.lock", "Cargo.lock", "go.sum", "composer.lock",
-              "Gemfile.lock"}
 SLASH_COMMENTS = {"ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "java", "c", "h", "cc", "cpp", "hpp", "cs",
                   "go", "rs", "swift", "kt", "scala", "dart", "php", "css", "scss", "less"}
 HASH_COMMENTS = {"py", "sh", "bash", "zsh", "rb", "pl", "r", "yaml", "yml", "toml", "ps1"}
-TEST_DIRS = {"test", "tests", "__tests__", "spec"}
-TEST_NAME = re.compile(r"^test_.+|.+_test\.[^.]+$|.+\.(test|spec)\.[^.]+$")
 SCRUB = [
     re.compile(r"\b\d{4}-\d{2}-\d{2}-[A-Za-z0-9][A-Za-z0-9-]*"),   # dated feature slugs
     re.compile(r"\bAC-\d+\b"),                                       # acceptance criteria
@@ -68,15 +62,14 @@ class JudgeError(ValueError):
 
 
 def _git(repo, *args, env=None):
-    p = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=repo, capture_output=True, env=env)
+    p = procs.run(["git", "-c", "core.quotePath=false", *args], cwd=repo, env=env)
     if p.returncode != 0:
         raise JudgeError(f"git {' '.join(args)} in {repo}: {p.stderr.decode('utf-8', 'replace').strip()}")
     return p.stdout
 
 
 def _skipped(path):
-    parts = path.split("/")
-    return parts[0] in SKIP_DIRS or parts[-1] in SKIP_NAMES
+    return globs.not_the_work(path)
 
 
 def changed_files(repo, base):
@@ -96,7 +89,7 @@ def changed_files(repo, base):
     for path in sorted(p for p in out.decode("utf-8", "replace").split("\0") if p):
         if _skipped(path):
             continue
-        old = subprocess.run(["git", "show", f"{base}:{path}"], cwd=repo, capture_output=True)
+        old = procs.run(["git", "show", f"{base}:{path}"], cwd=repo)
         old = old.stdout if old.returncode == 0 else None
         full = os.path.join(repo, *path.split("/"))
         new = None
@@ -111,8 +104,7 @@ def changed_files(repo, base):
 
 
 def is_test(path):
-    parts = path.split("/")
-    return bool(TEST_NAME.match(parts[-1])) or any(p in TEST_DIRS for p in parts[:-1])
+    return globs.is_test(path)
 
 
 def _ext(path):
@@ -255,7 +247,7 @@ def ask(claude, model, prompt, cwd, timeout):
     argv = ([sys.executable, claude] if claude.endswith(".py") else [claude]) + \
         ["-p", "--model", model, "--output-format", "json"]
     try:
-        p = subprocess.run(argv, input=prompt.encode("utf-8"), cwd=cwd, capture_output=True, timeout=timeout)
+        p = procs.run(argv, input=prompt.encode("utf-8"), cwd=cwd, timeout=timeout)
     except subprocess.TimeoutExpired:
         return None, None, None, "timeout"
     except OSError as e:
@@ -316,8 +308,9 @@ def judge_area(out, requests, judges, seed=0, claude="claude", yes=False, jobs=2
             append_jsonl(path, row)
         log(f"{p['pair']} {j}: " + (f"{winner} ({row['winner_arm']})" if winner else f"no verdict, {error}"))
 
-    with ThreadPoolExecutor(max(1, jobs)) as ex:
-        list(ex.map(one, calls))
+    for _, _, error in procs.pool_results(one, calls, jobs):
+        if error is not None:
+            raise error
     return len(calls)
 
 

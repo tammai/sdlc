@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **A benchmark for the maintainer, `bench/` (BENCH-07), never shipped.** `bench.py plan|run|score|judge|report|check-features` compares the previous release, a candidate and vanilla Claude Code on four seeded features: cost summed over every transcript segment, runs classified finished, stopped at a named gate or failed, the mutation score of each run's own tests against about 15 wrong implementations per feature, hidden tests, and pairwise judging by two models with Cohen's κ. Calls past pre-declared thresholds (`bench/thresholds.json`), else `no call`. Release tier: 3 runs per cell, about $15; full tier: 5 runs and judges, about $60. Procedure: [Benchmark a release](docs/runbook.md#benchmark-a-release).
+
 ## 3.29.1 — 2026-12-11
 
 No migration: an unedited `sdlc-contract.yml` is replaced on `/sdlc:upgrade`; an edited one is left alone.

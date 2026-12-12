@@ -19,6 +19,7 @@ One line per doc: path — what it answers (≤12 words). Keep this file under ~
 - [gotchas/windows-stdout-encoding.md](gotchas/windows-stdout-encoding.md) — why scripts crash printing non-ASCII on Windows; write UTF-8
 - [gotchas/windows-bash-is-wsl.md](gotchas/windows-bash-is-wsl.md) — why a bare "bash" subprocess runs WSL on Windows
 - [gotchas/ci-checkout-has-one-commit.md](gotchas/ci-checkout-has-one-commit.md) — CI checks out one commit: a test or check reading Base or older commits must skip or fetch
+- [gotchas/child-processes-on-interrupt.md](gotchas/child-processes-on-interrupt.md) — children outlive Ctrl-C, SIGHUP and kills; communicate() drops input when sliced; Windows pid reuse
 - [gotchas/windows-refused-loopback-waits-2s.md](gotchas/windows-refused-loopback-waits-2s.md) — a closed local port takes 2 s to refuse on Windows; probe briefly
 - [gotchas/windows-file-writes.md](gotchas/windows-file-writes.md) — os.access ignores ACLs, atomic replace drops owner/ACL/links, OS locks don't cross WSL
 - [gotchas/hook-inputs.md](gotchas/hook-inputs.md) — failed Bash is PostToolUseFailure; agent_type; CLAUDE_PROJECT_DIR isn't the repo
