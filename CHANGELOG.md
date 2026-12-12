@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **Review's command budget no longer costs a retry on every call.** The `prove-budget` hook returned a rewritten command even when it changed nothing, so in auto mode every quick read and bookkeeping call in Review was sent twice; a command it leaves as it is now gets no output. The plugin's own `state.py`, `review_report.py` and `diff_stats.py`, `grep` and `sed -n <lines>p` now count as quick and chain freely, and a step already under `timeout -k 5 <n>` within the budget isn't wrapped again. A slow command is still killed at the budget.
+
 ## 3.29.1 — 2026-12-11
 
 No migration: an unedited `sdlc-contract.yml` is replaced on `/sdlc:upgrade`; an edited one is left alone.
