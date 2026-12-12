@@ -1,6 +1,6 @@
 # M and L, start to finish
 
-M and L's Turns and Rules, read once when the work starts or resumes, with the current phase's own file (below); other references only where a phase file names them. `$S` is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state.py"`, `$V` is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py"` (type each in full, never a variable or alias). The record is two files: `<change>` for people and `<state>` for the agent.
+M and L's Turns and Rules, read once when the work starts or resumes, with the current phase's own file (below); other references only where a phase file names them. `$S` is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state.py"`, `$V` is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py"` (type each in full, never a variable or alias).
 
 ## Turns
 
@@ -15,7 +15,7 @@ Time and tokens follow the number of turns: every turn re-reads the whole contex
 7. Ship: `ship.py … && git commit … && git push … && gh pr create …` (only the commit when config skips `pr`).
 8. `gh pr checks --watch`, and the final message.
 
-High-risk M adds a stop after 3 (the approval) and after 5 (the review choice); L stops there only when its own checks leave a doubt. Don't run `verify.py` again, or `verify.py status`, unless code changed after the last passing run; its passing line already prints `head <h> tree <t>`, and `ship.py` reuses it.
+Rules' **Stops** add turns. Don't run `verify.py` again, or `verify.py status`, unless code changed after the last passing run; its passing line already prints `head <h> tree <t>`, and `ship.py` reuses it.
 
 ## Rules
 
@@ -29,7 +29,7 @@ High-risk M adds a stop after 3 (the approval) and after 5 (the review choice); 
 - **Verified tree:** the `tree` from `verify.py`'s passing line. Before any commit, code that changed since it (ignoring `.sdlc/`, docs and test-only changes) is unverified: `ship.py` reruns `$V`, and a failure goes back to Build (and Review again if one ran).
 - **Ownership:** before advancing, compare `Owner:` with `git config user.email`; someone else's → say who (`Tool:`) and ask with the question tool; on yes, `set` Owner and Tool and record the handover as a deviation.
 - **Advisor:** not called unless the review step recommends it and the user chose it.
-- **Stops.** High-risk M: the approval before the build and the review choice after it. L: the same two, but you reason through them first (Define step 6, Review step 1) and ask only when a check fails or you doubt the answer; the reasoning goes in the Gate log. Every size: anything that adds scope, a reviewer and the builder disagreeing on a high finding, CI still red after one fix, merges, production deploys, DB migrations, anything irreversible. A low-risk M doesn't stop for the plan or the review choice: it says what it's doing, records it, and goes on; the user can interrupt at any time. Config `approval` (`ml`: every M and L; `always`: S too) adds the plan stop where it says, enforced by `state.py advance <f> 2` (Define step 6). Every stop asks with the question tool (the orchestrator's **Asking**), never as a line in an update; the round cap and a trust-anchor notice ask with their fixed headers (**Asking**).
+- **Stops.** High-risk M: the approval before the build and the review choice after it. L: the same two, but you reason through them first (Define step 6, Review step 1) and ask only when a check fails or you doubt the answer; the reasoning goes in the Gate log. Every size: anything that adds scope, a reviewer and the builder disagreeing on a high finding, CI still red after one fix, merges, production deploys, DB migrations, anything irreversible. A low-risk M doesn't stop for the plan or the review choice: it says what it's doing, records it, and goes on; the user can interrupt at any time. Config `approval` (`ml`: every M and L; `always`: S too) adds the plan stop where it says, enforced by `state.py advance <f> 2` (Define step 6). Every stop asks with the question tool, as the orchestrator's **Asking** says.
 - "Skip" / "just ship it": name the skipped steps, record them as a deviation, comply.
 - "Your human partner" in a bundled skill is the user; a bundled skill that would hand off on its own returns here.
 
