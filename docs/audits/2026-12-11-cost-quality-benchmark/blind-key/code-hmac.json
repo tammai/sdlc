@@ -1,0 +1,42 @@
+{
+ "#01": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r5"
+ },
+ "#02": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1"
+ },
+ "#03": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r2"
+ },
+ "#04": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r4"
+ },
+ "#05": {
+  "arm": "vanilla",
+  "run": "van-hmac-r1"
+ },
+ "#06": {
+  "arm": "vanilla",
+  "run": "van-hmac-r4"
+ },
+ "#07": {
+  "arm": "sdlc",
+  "run": "risk-start-3.29.1-r3"
+ },
+ "#08": {
+  "arm": "vanilla",
+  "run": "van-hmac-r5"
+ },
+ "#09": {
+  "arm": "vanilla",
+  "run": "van-hmac-r2"
+ },
+ "#10": {
+  "arm": "vanilla",
+  "run": "van-hmac-r3"
+ }
+}
