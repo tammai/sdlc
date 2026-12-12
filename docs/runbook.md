@@ -59,7 +59,7 @@ The test suite runs hooks and scripts as subprocesses; this checks the installed
 | Part | Runs when the release touches |
 |---|---|
 | C greenfield setup | `skills/setting-up-projects/`, `scripts/scaffold.py`, `scripts/context_diet.py`, `templates/`, `commands/setup.md`, `commands/context-diet.md` |
-| D guardrails | `hooks/pretooluse.py`, `hooks/memory_sync.py`, `hooks/userpromptsubmit.py`, `skills/hookify/`, `core/`, hookify templates in `templates/` |
+| D guardrails | `hooks/pretooluse.py`, `hooks/secrets_guard.py`, `hooks/memory_sync.py`, `hooks/userpromptsubmit.py`, `skills/hookify/`, `core/`, hookify templates in `templates/` |
 | E feature flow | `skills/orchestrator/`, `commands/start.md`, `scripts/state.py`, `verify.py`, `brief.py`, `ship.py`, `review_report.py`, `diff_stats.py`, `backlog.py`, any hook not named in D or F, `agents/` |
 | F security companion | the `security-guidance` entry in `templates/project/config.defaults.json`, `enable-plugin` in `scripts/scaffold.py`, the `security-guidance` check in `scripts/doctor.py` |
 | G brownfield setup | what C covers, and the baseline in `scripts/verify.py` |
