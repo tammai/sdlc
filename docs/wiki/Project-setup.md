@@ -64,7 +64,7 @@ myproj-workbench/          private repo; every session starts here
   myproj/                  the team's repo, untouched
 ```
 
-The codebase gets no sdlc file, hook, rule, CI or lint import. `scaffold.py separated myproj --url <url> [--branch-pattern feat/{slug}]` records it. Its commands live in the workbench's config and run in `myproj/`. A feature branches the codebase under your pattern (`{feature}`, the default, or `{slug}`), commits there with the title alone, and `ship.py` opens its PR with a body of what changed and how it was verified, with nothing about sdlc. It refuses a codebase change that holds a plugin file, and doctor reports one. The codebase's own `.claude/settings.json` (your teammates' hooks) doesn't load in these sessions. Procedure: `skills/setting-up-projects/references/separated.md`.
+The codebase gets no sdlc file, hook, rule, CI or lint import. `scaffold.py separated myproj --url <url> [--branch-pattern feat/{slug}]` records it. Its commands live in the workbench's config and run in `myproj/`. A feature branches the codebase under your pattern (`{feature}`, the default, or `{slug}`), commits there with the title alone, and `ship.py` opens its PR with a body of what changed and how it was verified, with nothing about sdlc. It refuses a codebase change that holds a plugin file at any depth, and doctor reports one by the same rule. The codebase's own `.claude/settings.json` (your teammates' hooks) doesn't load in these sessions. Procedure: `skills/setting-up-projects/references/separated.md`.
 
 ## Common steps (both modes)
 

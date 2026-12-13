@@ -3000,14 +3000,7 @@ def _add_repo(p, data, entry):
     (checked entry, cloned)."""
     checked = check_new_entry(p, data, entry)
     name = checked["name"]
-    added = _ignore(p, name)  # before the clone: a crash after it leaves an ignored folder, never a repo git commits
-    try:
-        cloned = _clone_into(p, name, entry["url"], read_only=not checked["write"])
-    except (ValueError, OSError):
-        if added:  # a refused clone leaves the .gitignore as it was
-            lines = [x for x in _gitignore_lines(p) if sdlc_scopes.ignored_name(x) != name]
-            _write_atomic(fixed_target(p, GITIGNORE), "\n".join(lines) + ("\n" if lines else ""), "surrogateescape")
-        raise
+    cloned = _ignored_clone(p, name, entry["url"], read_only=not checked["write"])
     data["repos"].append(entry)
     _write_atomic(p.path(sdlc_scopes.WORKBENCH_FILE), json.dumps(data, indent=2) + "\n")
     return checked, cloned
@@ -3057,8 +3050,7 @@ def cmd_separated(p, a):
         dest = sdlc_scopes.repo_dir(p.root, name)  # never a link out of the workbench (S-1)
         if os.path.lexists(dest) and not os.path.isdir(os.path.join(dest, ".git")):
             raise ValueError(f"{name}/ exists and isn't a git repo: move it away")
-        _ignore(p, name)
-        cloned = _clone_into(p, name, listed["url"])  # a fresh clone of the workbench gets its codebase back
+        cloned = _ignored_clone(p, name, listed["url"])  # a fresh clone of the workbench gets its codebase back
     p.config["workbench"] = True
     p.config["separated"] = name
     if a.branch_pattern is not None:
@@ -3066,6 +3058,19 @@ def cmd_separated(p, a):
     p.save()
     return {"separated": name, "branch_pattern": p.config.get("branch_pattern") or sdlc_scopes.BRANCH_PATTERN_DEFAULT,
             "added": added, "cloned": cloned}
+
+
+def _ignored_clone(p, name, url, read_only=False):
+    """_clone_into with /<name>/ in .gitignore first (a crash after the clone leaves an ignored folder, never a repo
+    git commits); a failed clone takes out the line it added, so the .gitignore is as it was (CR2-04)."""
+    added = _ignore(p, name)
+    try:
+        return _clone_into(p, name, url, read_only=read_only)
+    except (ValueError, OSError):
+        if added:
+            lines = [x for x in _gitignore_lines(p) if sdlc_scopes.ignored_name(x) != name]
+            _write_atomic(fixed_target(p, GITIGNORE), "\n".join(lines) + ("\n" if lines else ""), "surrogateescape")
+        raise
 
 
 def _clone_into(p, name, url, read_only=False):

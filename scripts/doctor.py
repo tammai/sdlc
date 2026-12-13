@@ -411,7 +411,10 @@ def check_repo(r, root):
             if status["setup"] == "complete" and unrun:
                 r.add(g, "commands run", "warn", "never run successfully since recorded: " + ", ".join(unrun),
                       f"python3 scripts/scaffold.py run-commands · {RUNBOOK} R13")
-        accept_keys(r, root, scaffold.scopes(p.config))
+        try:
+            accept_keys(r, root, scaffold.scopes(p.config))
+        except ValueError:
+            pass  # scopes config can't give (a package path out of a separated codebase): the commands row names it
         try:
             agents, cut = scaffold.agents_state(p), scaffold.codex_cut(p)
             recorded = ((p.lock or {}).get("merged") or {}).get(scaffold.AGENTS_MERGE)
