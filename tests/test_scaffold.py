@@ -452,6 +452,16 @@ class ScaffoldTest(ProjectTestCase):
             "enabledPlugins.other@sdlc"]))
         self.assertEqual(self.read_json(".claude/settings.json"), {"permissions": {"allow": ["Bash(make:*)"]}})
 
+    def test_enable_plugin_team_after_a_local_run_lists_each_owned_key_once(self):
+        self.template("templates/project/config.defaults.json", json.dumps({
+            "companions": [{"id": "sdlc-extras@sdlc", "marketplace": "sdlc", "why": "extras", "default": True}]}))
+        self.init()
+        self.installed()
+        self.sc("enable-plugin")  # this machine first, then the team's file (3.30.0 smoke: every key listed twice)
+        owned = self.sc("enable-plugin", "--team")["owned"]
+        self.assertEqual(sorted(owned), ["enabledPlugins.sdlc-extras@sdlc", "enabledPlugins.sdlc@sdlc",
+                                         "extraKnownMarketplaces.sdlc"])
+
     def test_enable_plugin_lists_a_skill_companion_without_installing_it(self):
         self.template("templates/project/config.defaults.json", json.dumps({"companions": [
             {"skill": "security-audit", "install": "npx skills add x --skill security-audit", "why": "audits"}]}))
