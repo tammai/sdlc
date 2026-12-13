@@ -14,6 +14,7 @@ Stdlib only, Python 3.9+.
 """
 import argparse
 import copy
+import fnmatch
 import functools
 import glob
 import hashlib
@@ -3000,14 +3001,7 @@ def _add_repo(p, data, entry):
     (checked entry, cloned)."""
     checked = check_new_entry(p, data, entry)
     name = checked["name"]
-    added = _ignore(p, name)  # before the clone: a crash after it leaves an ignored folder, never a repo git commits
-    try:
-        cloned = _clone_into(p, name, entry["url"], read_only=not checked["write"])
-    except (ValueError, OSError):
-        if added:  # a refused clone leaves the .gitignore as it was
-            lines = [x for x in _gitignore_lines(p) if sdlc_scopes.ignored_name(x) != name]
-            _write_atomic(fixed_target(p, GITIGNORE), "\n".join(lines) + ("\n" if lines else ""), "surrogateescape")
-        raise
+    cloned = _ignored_clone(p, name, entry["url"], read_only=not checked["write"])
     data["repos"].append(entry)
     _write_atomic(p.path(sdlc_scopes.WORKBENCH_FILE), json.dumps(data, indent=2) + "\n")
     return checked, cloned
@@ -3057,8 +3051,7 @@ def cmd_separated(p, a):
         dest = sdlc_scopes.repo_dir(p.root, name)  # never a link out of the workbench (S-1)
         if os.path.lexists(dest) and not os.path.isdir(os.path.join(dest, ".git")):
             raise ValueError(f"{name}/ exists and isn't a git repo: move it away")
-        _ignore(p, name)
-        cloned = _clone_into(p, name, listed["url"])  # a fresh clone of the workbench gets its codebase back
+        cloned = _ignored_clone(p, name, listed["url"])  # a fresh clone of the workbench gets its codebase back
     p.config["workbench"] = True
     p.config["separated"] = name
     if a.branch_pattern is not None:
@@ -3066,6 +3059,19 @@ def cmd_separated(p, a):
     p.save()
     return {"separated": name, "branch_pattern": p.config.get("branch_pattern") or sdlc_scopes.BRANCH_PATTERN_DEFAULT,
             "added": added, "cloned": cloned}
+
+
+def _ignored_clone(p, name, url, read_only=False):
+    """_clone_into with /<name>/ in .gitignore first (a crash after the clone leaves an ignored folder, never a repo
+    git commits); a failed clone takes out the line it added, so the .gitignore is as it was (CR2-04)."""
+    added = _ignore(p, name)
+    try:
+        return _clone_into(p, name, url, read_only=read_only)
+    except (ValueError, OSError):
+        if added:
+            lines = [x for x in _gitignore_lines(p) if sdlc_scopes.ignored_name(x) != name]
+            _write_atomic(fixed_target(p, GITIGNORE), "\n".join(lines) + ("\n" if lines else ""), "surrogateescape")
+        raise
 
 
 def _clone_into(p, name, url, read_only=False):
@@ -3660,24 +3666,70 @@ def stored_secrets(p):
 SECRET_OPTIONS = ("env-file", "bitwarden", "platform", "none")  # after the proposal, in this order: bitwarden always one click
 
 
+SECRETS_HEADER = "Secrets"  # the dialog's header; user_answer.py denies a call that bundles it with another question
+
+
 def cmd_secrets(p, a):
     """Where the project's secrets live (config `secrets.store`). With --store, records it. With --propose, also the
-    setup dialog's four options, the proposal first: left to the agent, a run offered three and dropped bitwarden."""
+    setup dialog's four options, the proposal first: left to the agent, a run offered three and dropped bitwarden.
+    In a setup still running, both wait for the deploy step; once setup is complete, --store commits on its own
+    branch and merges it (3.30.3 smoke C10: asked as a tab beside the PRD, and committed straight to main)."""
     if a.propose is not None and a.propose not in SECRET_STORES:
         raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.propose!r}")
+    if a.store is not None and a.store not in SECRET_STORES:
+        raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.store!r}")
+    setup = (p.lock or {}).get("setup") or {}
+    if (a.propose is not None or a.store is not None) and p.lock and not setup.get("complete") \
+            and "deploy" not in (setup.get("completed_steps") or []):
+        raise Refused("the secrets step comes after deploy: finish the deploy step (step-done deploy) first, then "
+                      "ask the secrets store in a dialog of its own")
+    out = {}
     if a.store is not None:
-        if a.store not in SECRET_STORES:
-            raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.store!r}")
-        p.config = p.config or {}
-        p.config["secrets"] = {"store": a.store}
-        p.save()
+        def record():
+            p.config = p.config or {}
+            p.config["secrets"] = {"store": a.store}
+            p.save()
+        out.update(on_own_branch(p, "secrets", a.store, record) if setup.get("complete") else record() or {})
     secrets, invalid = stored_secrets(p)
-    out = {"secrets": secrets}
+    out["secrets"] = secrets
     if invalid:
         out["invalid"] = invalid
     if a.propose is not None:
         out["options"] = ([a.propose] + [o for o in SECRET_OPTIONS if o != a.propose])[:4]
+        out["header"] = SECRETS_HEADER
     return out
+
+
+def on_own_branch(p, step, value, record):
+    """`/sdlc:setup <step>` in a set-up repo: record() on branch sdlc/<step>, one commit, merged locally into the
+    branch it was made from and deleted, as finalize does. Left to the agent, a run committed on main."""
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    branch = f"sdlc/{step}"
+    code, base, _ = gitq.run(p.root, "symbolic-ref", "--short", "-q", "HEAD")
+    base = base.strip()
+    if code != 0 or not base:
+        raise Refused(f"HEAD is detached: switch to a branch, then run it again (it commits on {branch})")
+    if base == branch:
+        raise Refused(f"switch back to the branch {branch} was made from: this command makes {branch} itself")
+    if gitq.run(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] == 0:
+        raise Refused(f"branch {branch} already exists: merge or delete it first")
+    code, status, _ = gitq.run(p.root, "status", "--porcelain", "--untracked-files=no")
+    if code != 0 or status.strip():
+        raise Refused(f"commit or stash your changes first: {step} is one commit on its own branch")
+    code, _, err = gitq.run(p.root, "switch", "-q", "-c", branch)
+    if code != 0:
+        raise Refused(f"can't make branch {branch}: {err.strip()[-200:]}")
+    record()
+    msg = f"chore(sdlc): {step} – {value}"
+    steps = [("add", "--", CONFIG, LOCK), ("commit", "-q", "-m", msg), ("switch", "-q", base),
+             ("merge", "-q", "--no-ff", "-m", f"Merge {branch}", branch), ("branch", "-q", "-d", branch)]
+    for args in steps:
+        if args[0] == "add":
+            args = ("add", "--") + tuple(x for x in args[2:] if os.path.exists(p.path(x)))
+        code, _, err = gitq.run(p.root, *args)
+        if code != 0:
+            return {"git_error": f"git {args[0]} failed on {branch}: {err.strip()[-300:]}"}
+    return {"committed": msg, "merged": f"{branch} into {base}"}
 
 
 OBJECT_INPUTS_MAX = 40
@@ -3952,6 +4004,50 @@ def eject_summary(plan):
     return "\n".join(lines)
 
 
+# The control contract's runtime files (spec 12 CTL-FR-004), derived from the state file the feature's record keeps
+RUNTIME_IGNORES = (".sdlc/state/*.json", ".sdlc/state/*.events.jsonl", ".sdlc/state/*.commands/")
+
+
+def remove_runtime_files(p, lines):
+    """Removes what the runtime ignore `lines` eject just took back covered, as it removes `.sdlc/.work/`: once the
+    line is gone the files would show as untracked (3.18.0 smoke test H5). Never through a link out of the repo, and
+    never a file git tracks (a team that committed one keeps it). The paths removed, a folder with its `/`."""
+    if not lines:
+        return []
+    folder = p.path(".sdlc/state")
+    if _is_link(folder) or not os.path.isdir(folder) or not inside_repo(p.root, ".sdlc/state"):
+        return []
+    found = []
+    for line in lines:
+        name = line.rsplit("/", 2)[-2] if line.endswith("/") else line.rsplit("/", 1)[-1]
+        found += [f".sdlc/state/{x}" for x in sorted(os.listdir(folder)) if fnmatch.fnmatchcase(x, name)
+                  and os.path.isdir(os.path.join(folder, x)) == line.endswith("/")]
+    import gitq  # hooks/: the one way to run git
+    code, out, _ = gitq.run(p.root, "ls-files", "-z", "--", *(f":(literal){x}" for x in found)) if found else (1, "", "")
+    tracked = {x for x in out.split("\0") if x} if code == 0 else set()
+    removed = []
+    for path in found:
+        full = p.path(path)
+        if _is_link(full):  # the link itself, never what it points to
+            if path in tracked:
+                continue
+            try:
+                os.unlink(full)
+            except OSError:  # a Windows directory link or junction
+                os.rmdir(full)
+        elif os.path.isdir(full):
+            if any(t.startswith(path + "/") for t in tracked):
+                continue
+            shutil.rmtree(full)
+            path += "/"
+        elif path in tracked:
+            continue
+        else:
+            os.remove(full)
+        removed.append(path)
+    return removed
+
+
 def cmd_eject(p, a):
     plan = eject_plan(p)
     if not a.apply:
@@ -3977,6 +4073,7 @@ def cmd_eject(p, a):
     ignore = [] if GITIGNORE in skip else list(plan["unmerge"].get(GITIGNORE, []))
     if ignore:
         cmd_gitignore(p, argparse.Namespace(add=[], remove=list(ignore)))
+    runtime = remove_runtime_files(p, [x for x in ignore if x in RUNTIME_IGNORES])
     agents = AGENTS not in skip and plan["unmerge"].get(AGENTS_MERGE) and write_agents(p, None) == "removed"
     os.remove(p.path(LOCK))
     p.lock = None
@@ -3992,7 +4089,7 @@ def cmd_eject(p, a):
         shutil.rmtree(work)
     out = {"deleted": deleted, "kept_edited": [x for x in plan["ask"] if x not in extra], "scratch_removed": scratch_removed,
            "unmerged": {SETTINGS: allow + team_keys, LOCAL_SETTINGS: plugin_keys, GITIGNORE: ignore, AGENTS: ["sdlc block"] if agents else []},
-           "lock_removed": True, "outside": plan["outside"]}
+           "lock_removed": True, "outside": plan["outside"], "runtime_removed": runtime}
     kept = {path: keys for path, keys in ((LOCAL_SETTINGS, plugin_kept), (SETTINGS, team_kept)) if keys}
     if kept:
         out["kept"] = kept  # plugin keys sdlc wrote that the user has since changed

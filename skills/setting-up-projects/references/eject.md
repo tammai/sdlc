@@ -7,7 +7,7 @@ Paths: `<change>` is the feature's change file (its record for people), `<state>
 Removes what the plugin owns from the project and keeps everything the team made with it.
 
 ```bash
-$S eject           # dry run: delete / ask / already_gone / unmerge / keep
+$S eject           # dry run: delete / ask / already_gone / unmerge / keep, and summary
 ```
 
 Show the plan: the go-ahead question's own text is its `summary`, pasted whole (every file by folder, what it asks about, takes back and keeps), then the ask; text before a dialog can be hidden behind it, and a count or a retelling in your words is not this step (3.30.1 smoke: the user saw "24 files" and nothing else). **Keeps:** the plan's `keep` list, which names only what exists here (any of `.sdlc/config.json` with the commands, the PRD, constitution, design system, `knowledge/`, baseline, and every feature's record: its change file (`<docs>/changes/`; older features: `<docs>/intents/`) and state (`.sdlc/state/`, or `.sdlc/<feature>/` in the old layout)), plus area rules and the stack conventions Define rendered (`.claude/rules/<stack>-<area>.md`, user-owned from the start); never name one the list leaves out. **Removes:** what the plan's `delete` and `unmerge` lists name, and only that (never name one they leave out, here or in the final report), which can be: generated rules, unedited seeded files (guardrails, CI workflow, lint snippets), the allowlist, plugin-enablement and `.gitignore` entries the plugin added, the sdlc block in `AGENTS.md` (the file too if the plugin created it), and the lock.
@@ -21,4 +21,4 @@ Clean working tree, branch `sdlc/eject`, then:
 3. Run the verify commands (`$S commands` before ejecting, or from `.sdlc/config.json`) to confirm the project still builds.
 4. Commit, then merge the branch locally as in setup's `finalize`, without asking.
 
-Report what was removed, what was kept (including any plugin key under the result's `kept`: one sdlc wrote that the user has since changed, so it stays), and that the plugin can be uninstalled (`/plugin uninstall sdlc`) or set up again later with `/sdlc:setup`.
+Report what was removed (with the result's `runtime_removed`: the control contract's runtime files, `.sdlc/state/*.json` and the like, which its ignore lines hid), what was kept (including any plugin key under the result's `kept`: one sdlc wrote that the user has since changed, so it stays), and that the plugin can be uninstalled (`/plugin uninstall sdlc`) or set up again later with `/sdlc:setup`.

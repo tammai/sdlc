@@ -26,6 +26,7 @@ STATE = os.path.join(".sdlc", ".work", "asked.json")
 KEEP = 50  # recorded ids; a PostToolUse follows its PreToolUse within the same turn
 TOOL = "AskUserQuestion"
 QUEUE_HEADER = "Approve item"  # plan_approval.py's queue question (spec 14, CLP-FR-005)
+SECRETS_HEADER = "Secrets"  # setup's secrets question: a dialog of its own (scaffold.py SECRETS_HEADER; 3.30.3 C10)
 
 
 def asks_queue_item(tool_input):
@@ -78,6 +79,15 @@ def main():
     root = vf.project_root(data.get("cwd"))
     import sdlc_scopes  # noqa: PLC0415
     if not root or sdlc_scopes.advisory_from(root):
+        return
+    questions = [q for q in (data.get("tool_input") or {}).get("questions") or [] if isinstance(q, dict)]
+    if len(questions) > 1 and any((q.get("header") or "").strip().lower() == SECRETS_HEADER.lower()
+                                  for q in questions):
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": "sdlc: ask the secrets store in a dialog of its own, its question alone with "
+                                        "the four options `scaffold.py secrets --propose` printed, after the deploy "
+                                        "step; ask the other questions in their own call."}}))
         return
     gate = sdlc_scopes.gate_root(root) or root  # a workbench's app repo: its features wait at the workbench
     if not list(sdlc_layout.active(root)) and not (os.path.realpath(gate) != os.path.realpath(root)

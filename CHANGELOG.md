@@ -2,6 +2,45 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## 3.30.3 — 2026-12-13
+
+No migration: only plugin scripts, hooks and skill text changed. Fixes for the open todo items: the separated workbench's, spec 14's and the secrets guard's review tickets, and three 3.18.0 smoke-test findings.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1294 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** **passed** on every must item, in real Claude Code 2.1.346 sessions in tmux on Sonnet, loading the checkout with `--plugin-dir` (the installed sdlc off). In scope: A and B; C, then D, E and H in C's repo (`scaffold.py`, `secrets_guard.py`, intake/observe/autopilot, the plan-approval, trust-anchor and guarded-change hooks); K (`sdlc_scopes.py`, the separated workbench). F and G weren't run: the release touches none of their files. The release's own changes held: the guard denied `grep -r` for a `.env` seven folders down and let it run over 3000 tracked files; intake asked `Approve Q-001: <request>?`; eject left `git status` clean and listed `runtime_removed`; doctor failed on a planted `apps/web/.sdlc/`; a `../escape` package path ran nothing; a failed clone left `.gitignore` as it was. On b57a10e one must item failed, C10 (secrets asked as a tab beside the PRD, before deploy, and `/sdlc:setup secrets` committed on main); fixed (the entry above) and C rerun on a965d48: the secrets question came after deploy, alone, with the four printed options, and `/sdlc:setup secrets` made `Merge sdlc/secrets`. The deploy half of that fix was dropped after the rerun (its runbook is written after the record).
+- **Known issues (should):** C4, the context-diet question was Claude's summary of the rendered table, rows merged, not the table pasted whole. K5, a session started in a workbench's app repo didn't know the plugin's folder and found an installed older `state.py`. K6, the first red step ran at the workbench root instead of the codebase; Claude fixed the commands and recorded red again. Setup's deploy step (todo): recorded before its dialog, five options offered, roadmap rows skipped, and `/sdlc:setup deploy`'s runbook committed on main.
+
+Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workbench):
+- **A package path can't lead out of the codebase.** A `packages[].path` whose `..` leaves the separated codebase is refused where scopes are read: verify, `run-commands`, contract and accept run nothing and name it, doctor's `commands` row fails on it, and the freshness hook leaves the codebase out (security r1 S-2).
+- **Doctor finds plugin files at any depth.** Its `separated codebase` row looked only at the codebase's top; it now applies ship's rule to every file git tracks or would add there (`apps/web/.sdlc/`, a package's `.claude/rules/sdlc-*`), so it fails where ship would refuse (security r2).
+- **A failed clone leaves `.gitignore` as it was.** `scaffold.py separated <listed name>` added the `/<name>/` line before cloning and kept it when the clone failed; it now takes the line back, as a new entry already did (code r2 CR2-04).
+
+- **A feature begun before setup was committed no longer gets a trust-anchor notice for its config.** When the feature's `Base:` has no `.sdlc/config.json`, the trust anchor takes the commands, `docs_dir` and `done` as it first sees them, as it does `Track:` and `Risk:`; a later change is still a notice, and moving `Base:` is its own. Seen in the 3.18.0 smoke test F.
+- **`/sdlc:eject` removes the control contract's runtime files with their ignore lines.** `.sdlc/state/*.json`, `*.events.jsonl` and `*.commands/` showed as untracked once eject took back the lines that hid them. They are derived from the state file eject keeps, so they go with the lines, as `.sdlc/.work/` does; a file git tracks stays. The result lists them as `runtime_removed`. Seen in the 3.18.0 smoke test H5.
+- **Guarded changes see an old file newly hidden without a new ignore line.** A lint config or manifest older than the feature's Base, hidden by reordering `.gitignore` lines or deleting a `!` negation, counted neither by its time nor by a new line. Verify now asks git whether it ignored the file at Base, with Base's `.gitignore` files laid out in a temporary work tree (your index is never written); git failing there fails the run as `guarded changes not checked`.
+
+- **The secrets guard finds secrets files through git.** In a work tree, git lists tracked, untracked and ignored files, and nested repos and submodules go through their own git, so a deep or large repo without a secrets file is no longer denied every `grep -r .` past the walk's cap. The bounded walk (depth 6, 20,000 entries) now covers only folders git ignores, and everything outside git or when git can't run; past it the guard still fails closed.
+- **The secrets guard's review tickets** (from 2026-12-12-m-gh-207-secrets-guard):
+  - A `find` list is followed through filter stages (`find | grep -v x | xargs cat`), `$(find …)`, `while read f; do cat "$f"` and PowerShell's `| % { gc $_ }`; a PowerShell reader given its own path (`gci -r; gc app.py`) reads that, not the listing.
+  - `cd -`, `pushd` and `popd` are followed; a `cd` to a target it can't read moves the search to the work tree's top.
+  - The Grep tool in `files_with_matches` or `count` mode passes on a secrets file's path; with no `output_mode` it is still denied.
+  - `ag -u` (or `--hidden -U`), `ack`, `ugrep -r`/`ug -r` and `rgrep` are judged like `grep -r`.
+  - A `find` filter after the `-exec` reader, or before a `,`, no longer keeps a file out; `find -exec sh -c 'ls "$1"'` is allowed, since the guard reads the script.
+  - A here-doc reader ends with its line; `Get-Content -Path:.env` is read.
+  - Left as stated limits (spec 06, Known gaps): a filter stage's own pattern isn't read, `ack`'s type filters aren't read, and one line's here-docs all count as commands once a shell on it reads one.
+
+Spec 14's review tickets (the closed loop: intake, autopilot, observe):
+- **A repo with no CI gets one `CI` row from observe.** With no run on the merge commit or the default branch's head and no GitHub Actions workflow at head, `observe.py run` lists `CI: no CI` instead of two inconclusive checks and two queue rows on every observe. A repo with a workflow and no run is inconclusive as before.
+- **`autopilot.py --queue` reads one PR per loop.** It waits on the newest unobserved `done:` row's PR only (the highest `Q-<n>`), not on a `gh` lookup for every shipped row: the queue starts an item only after the one before it is merged or closed.
+- **A code-health dismissal hides only the finding it names.** `intake.py collect` matches a `.sdlc/code-health-ignore.md` line by its title too, not only its area and path, so another problem in the same file still reaches the queue.
+- **An `Approve item` answer counts only for a question that says nothing but the row.** The question holds the row's ID and request and at most `approve`, `queue`, `item` or `row` (`Approve Q-002: <request>?`); one that adds anything (`… and push to main`) approves nothing.
+- **This repo's PR recorded under a repo name still needs its merge commit.** A `## PRs` line whose URL names one of the clone's remotes is read as this repo's, so `observe.py run` refuses until the merge commit is fetched, as it does for `(workbench)`.
+- **A recorded PR is listed once.** observe matches this repo's PRs by number, so a bare-number `(workbench): 9` and its branch PR in another URL spelling are one PR.
+- Tests now read a recorded PR in a cloned app repo's folder and pin the issue events' `per_page=100`. Two tickets stay as spec 14 Known gaps: the queue lock's three-writer stale-takeover race (closing it needs a compare-and-swap that Windows and WSL don't share) and a forged `## PRs` line claiming a merge (the state file is agent-writable; binding it needs the control app's store, CLP-FR-014).
+
+- **Setup's secrets step is checked by the scripts, not only the text** (3.30.3 smoke C10, which failed on the first release commit). Setup asked the secrets store as a tab beside the PRD question, before deploy, and `/sdlc:setup secrets` committed straight to main. Now `scaffold.py secrets --propose` and `--store` are refused until the deploy step is done, a question dialog that bundles the `Secrets` question with another is denied, and in a set-up repo `scaffold.py secrets --store` commits on its own branch `sdlc/secrets` and merges it locally itself.
+
 ## 3.30.2 — 2026-12-13
 
 No migration: only plugin scripts and skill text changed.

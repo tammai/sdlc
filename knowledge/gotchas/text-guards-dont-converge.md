@@ -28,6 +28,7 @@ Round 7 passed once the change was back to that core.
 
 ## Again in 2026-11-29-l-code-health-round-2
 Guarded changes had to see a `.gitignore` change that hides a watched folder. Matching the new ignore line by its text failed three review rounds. The misses were a folder hidden whole, a project below the git top level, a leading or escaped space, `.git/info/exclude`, and a reordered line. What converged was deciding by what the folder holds: a watched file written since Base, whatever rule hides it. A new committed line now counts only when found by git's own line number. Prefer facts git or the filesystem state to text you parse.
+The last gap, an old file hidden by a reordered line or a deleted `!` negation (round-3 L3), closed the same way: git's own ignore decision with Base's `.gitignore` files laid out in a temporary work tree, not a diff of the lines.
 
 
 ## Again in 3.30.0

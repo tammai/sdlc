@@ -6,13 +6,16 @@ Usage: python3 observe.py [--root DIR] due              -> {"due": [{feature, ur
                                                         -> {"feature", "verdict", "checks": [...], "queued": [...], "report"}
 A feature's PRs (feature_prs) are the ones its state file records (`## PRs`, `state.py pr`: a workbench's, one per
 repo, each read in its own repo's folder as `ship.py --status` reads them) and, when the repo has a remote, this repo's
-PRs from a branch named after the feature; a fork's PR from a same-named branch never counts.
+PRs from a branch named after the feature; a fork's PR from a same-named branch never counts. Each PR is listed once
+(by repo and number), and a recorded one is this repo's when it is under `(workbench)` or its URL names one of this
+clone's remotes: then its merge commit must be here too.
 `due`: features whose state says `Status: done`, whose PRs are merged (every recorded one, at least one, and none
 open; one `gh pr list --state merged` call for those with none recorded), and that have no `observed` event; newest
 merge first.
 `run`: refused unless the default branch's head holds the merge commit (fetch first); then each check with its
 evidence, made one line, in <work>/observe.md:
-  - CI on the merge commit and on the default branch's head (`gh run list --commit`);
+  - CI on the merge commit and on the default branch's head (`gh run list --commit`); a repo with no CI (no run on
+    either and no `.github/workflows/*.yml` at head) gets one `CI` row, `listed`, not two inconclusive ones;
   - each acceptance test's Run command from the change file as merged (`git show <merge>:<change>`), run on the
     default branch's head in a detached temporary worktree (`git worktree add --detach` in a private temporary
     folder, removed after, also on failure), never in the owner's checkout, each under config `review_budget` (or
@@ -138,15 +141,42 @@ def no_remote(root):
     return code == 0 and not out.strip()
 
 
+def remote_repos(root):
+    """{"<host>/<owner>/<repo>"} of this clone's remotes (lower case), from `git remote -v`: a PR whose URL names one
+    of them is this repo's, so its merge commit belongs here, whatever name its `## PRs` line uses."""
+    code, out, _ = git(root, "remote", "-v")
+    found = set()
+    for line in out.splitlines() if code == 0 else []:
+        parts = line.split()
+        m = re.match(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)[:/]+(?:\d+/)?([^/]+)/([^/]+?)(?:\.git)?/?$",
+                     parts[1]) if len(parts) > 1 else None
+        if m:
+            found.add("/".join(g.lower() for g in m.groups()))
+    return found
+
+
+def pr_repo(url):
+    """("<host>/<owner>/<repo>", number) of a PR URL (lower case), or (None, None)."""
+    m = re.match(r"^https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)/?$", url or "", re.I)
+    return ("/".join(g.lower() for g in m.groups()[:3]), int(m.group(4))) if m else (None, None)
+
+
 def feature_prs(root, feature):
     """The feature's PRs (shape()): each recorded one (`gh pr view`, in its repo's folder) and this repo's PRs from a
-    branch named after it (none in a repo with no remote, whose lookup gh refuses), a fork's excluded (`isCrossRepository`), so an open one always
-    counts; [] when there is none. Raises Refused when gh can't say."""
+    branch named after it (none in a repo with no remote, whose lookup gh refuses), a fork's excluded
+    (`isCrossRepository`), so an open one always counts; each PR once, matched by its repo and number; [] when there
+    is none. A recorded PR is this repo's (`here`) under `(workbench)` or when its URL names one of this clone's
+    remotes. Raises Refused when gh can't say."""
     import sdlc_scopes  # noqa: PLC0415
-    out = []
+    out, mine = [], None
     for name, url in recorded_prs(root, feature).items():
-        pr = gh_json(pr_folder(root, name, url), "pr", "view", "--json", "state,url,mergeCommit,mergedAt", "--", url)
-        out.append(shape(pr, True, name == sdlc_scopes.WORKBENCH_SCOPE))
+        pr = shape(gh_json(pr_folder(root, name, url), "pr", "view", "--json", "state,url,mergeCommit,mergedAt", "--",
+                           url))
+        here = name == sdlc_scopes.WORKBENCH_SCOPE
+        if not here:
+            mine = remote_repos(root) if mine is None else mine
+            here = pr_repo(pr["url"] or url)[0] in mine
+        out.append(dict(pr, here=here))
     try:
         prs = gh_json(root, "pr", "list", "--head", feature, "--state", "all", "--limit", "50", "--json",
                       "state,url,mergeCommit,mergedAt,isCrossRepository")
@@ -154,9 +184,16 @@ def feature_prs(root, feature):
         if no_remote(root):  # a workbench with no remote of its own: only its recorded PRs
             return out
         raise
-    seen = {p["url"] for p in out}
-    return out + [shape(p) for p in prs if isinstance(p, dict) and not p.get("isCrossRepository")
-                  and p.get("url") not in seen] if isinstance(prs, list) else out
+    # this repo's PRs already read: by number (a bare `9` recorded, gh's URL in another spelling), and by URL
+    numbers = {pr_repo(p["url"])[1] for p in out if p["here"]} - {None}
+    numbers |= {int(u) for n, u in recorded_prs(root, feature).items() if n == sdlc_scopes.WORKBENCH_SCOPE and u.isdigit()}
+    seen = {p["url"].lower() for p in out}
+    for p in prs if isinstance(prs, list) else []:
+        if isinstance(p, dict) and not p.get("isCrossRepository") and str(p.get("url") or "").lower() not in seen \
+                and pr_repo(str(p.get("url") or ""))[1] not in numbers:
+            out.append(shape(p))
+            seen.add(out[-1]["url"].lower())
+    return out
 
 
 def is_merged(prs):
@@ -256,6 +293,21 @@ def ci_check(root, name, sha):
         return {"check": name, "result": "inconclusive", "evidence": "; ".join(bad)}
     return {"check": name, "result": "regressed" if bad else "pass",
             "evidence": "; ".join(bad) if bad else f"{len(runs)} run(s) green on {sha[:9]}"}
+
+
+def ci_checks(root, merge, head_name, head):
+    """CI on the merge commit and on the default branch's head; one `CI` row, `listed`, when the repo has no CI:
+    neither commit has a run and the head holds no GitHub Actions workflow (`.github/workflows/*.yml`), so a repo
+    without CI isn't two inconclusive checks and two queue rows on every observe."""
+    checks = ([ci_check(root, "CI on the merge commit", merge)] if merge else []) + [ci_check(root, f"CI on {head_name}", head)]
+    if not all(c["evidence"].startswith("no CI run on ") for c in checks):
+        return checks
+    code, out, _ = git(root, "ls-tree", "--name-only", head, ".github/workflows/")
+    if code != 0 or any(re.search(r"\.ya?ml$", n, re.I) for n in out.splitlines()):
+        return checks
+    return [{"check": "CI", "result": "listed",
+             "evidence": f"no CI: no GitHub Actions workflow at {head_name} {head[:9]} and no run on "
+                         + (f"the merge commit {merge[:9]} or " if merge else "") + "the head"}]
 
 
 def test_checks(root, feature, where, head, merge, timeout):
@@ -393,7 +445,7 @@ def run(root, feature, timeout=None):
     holds_merge(root, head_name, head, merge)
     import sdlc_scopes  # noqa: PLC0415
     budget = timeout or sdlc_scopes.review_budget(sdlc_scopes.gate_root(root) or root)
-    checks = ([ci_check(root, "CI on the merge commit", merge)] if merge else []) + [ci_check(root, f"CI on {head_name}", head)]
+    checks = ci_checks(root, merge, head_name, head)
     checks += test_checks(root, feature, where, head, merge, budget)
     checks += [c for c in (release_check(root, where), issue_check(root, feature, pr.get("mergedAt"))) if c]
     checks = [{**c, "check": one_line(c["check"], 120), "evidence": one_line(c["evidence"])} for c in checks]

@@ -44,8 +44,11 @@ def scopes(config):
         return norm(f"{code}/{path}") if code else path
     if pkgs:
         out = []
-        for pk in pkgs:
+        for i, pk in enumerate(pkgs):
             path = norm(pk.get("path"))
+            if code and (path == ".." or path.startswith("../")):  # config is untrusted: never a scope out of it
+                raise ValueError(f"packages[{i}].path {pk.get('path')!r} in .sdlc/config.json leads out of the "
+                                 f"separated codebase {code}/")
             name = pk.get("name") if isinstance(pk.get("name"), str) and pk.get("name") else None
             out.append({"name": name or path, "path": at(path), "stack": pk.get("stack"),
                         "commands": _dict(pk.get("commands")), "accept": pk.get("accept", {}), "named": bool(name)})
@@ -933,7 +936,10 @@ def workbench_scopes(root):
         except ValueError:
             continue  # links outside the workbench: never a scope sdlc reads or runs in
         if repo["name"] == code:
-            out += [dict(sc, repo=repo, configured=True) for sc in scopes(own)]
+            try:
+                out += [dict(sc, repo=repo, configured=True) for sc in scopes(own)]
+            except ValueError:
+                pass  # a package path out of the codebase (S-2): never a scope (codebase_problem refuses to run)
             continue
         try:
             cfg = read_repo_json(folder, ".sdlc/config.json")
@@ -965,8 +971,9 @@ def separated(root):
 
 def codebase_problem(root, config):
     """None, or why the commands config names can't run: config names a separated codebase (code_root) that
-    separated(root) doesn't confirm (unlisted, read-only, or a link out of the workbench). The one check every
-    caller that runs commands makes, so config alone never decides where they run."""
+    separated(root) doesn't confirm (unlisted, read-only, or a link out of the workbench), or whose packages lead
+    out of it (a `..` path). The one check every caller that runs commands makes, so config alone never decides
+    where they run."""
     import os
     code = code_root(config)
     if code and separated(root) != code:
@@ -974,6 +981,11 @@ def codebase_problem(root, config):
                 f"plain folder in the workbench, not a link): fix it with scaffold.py separated {code}")
     if code and not os.path.isdir(os.path.join(root, code, ".git")):  # a fresh clone of the workbench (CR2-02)
         return f"not run: the separated codebase {code}/ is not cloned: run scaffold.py separated {code}"
+    if code:
+        try:
+            scopes(config)  # a package path out of the codebase (S-2)
+        except ValueError as e:
+            return f"not run: {e}"
     return None
 
 
@@ -1012,16 +1024,27 @@ def plugin_owned(rel):
 
 
 def plugin_files(folder):
-    """The plugin-owned paths present in `folder` (a separated codebase), `.sdlc/` as one entry."""
+    """The plugin-owned paths present in `folder` (a separated codebase) at any depth, by plugin_owned, the rule ship
+    refuses them by: its top-level ones on disk, and every file git tracks or would add (not gitignored). Each
+    `.sdlc/` folder is one entry (`apps/web/.sdlc/`)."""
     import os
-    found = [".sdlc/"] if os.path.lexists(os.path.join(folder, ".sdlc")) else []
+    import re
+    import gitq
+    found = set([".sdlc/"] if os.path.lexists(os.path.join(folder, ".sdlc")) else [])
     for sub in (".claude/rules", ".claude/hookify", ".github/workflows"):
         try:
-            names = sorted(os.listdir(os.path.join(folder, sub)))
+            names = os.listdir(os.path.join(folder, sub))
         except OSError:
             continue
-        found += [f"{sub}/{n}" for n in names if plugin_owned(f"{sub}/{n}")]
-    return found
+        found |= {f"{sub}/{n}" for n in names if plugin_owned(f"{sub}/{n}")}
+    code, out = 1, ""
+    if os.path.exists(os.path.join(folder, ".git")):  # its own repo, never the workbench's around it
+        code, out, _ = gitq.run(folder, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    for rel in (out.split("\0") if code == 0 else []):
+        if rel and plugin_owned(rel):
+            m = re.search(r"(?:^|/)\.sdlc(?:/|$)", rel, re.I)
+            found.add(rel[:m.end()].rstrip("/") + "/" if m else rel)
+    return sorted(found)
 
 
 REPOS_HEADING = "Repos"

@@ -15,7 +15,8 @@ row of `<docs>/queue.md` (each question of a call read by its own text; any othe
 back), or a prompt that is exactly `approve Q-<n>` (`approve` in any case, `Q` upper case). The queue read is the one
 of the repo the session works in, the key `Q-<n>` there or `<nested path>/Q-<n>` for a repo nested in the store's
 (as key() names features), and the record keeps a digest of the row's Request and Source, so an approval holds only
-for the row the owner saw: an `Approve` counts only when the question shows the row's Request. A session
+for the row the owner saw: an `Approve` counts only when the question says the row's Request and nothing else but its ID
+and the words `approve`, `queue`, `item` or `row` (shows()). A session
 autopilot.py --queue started (SDLC_AUTOPILOT set: no one is at the keyboard) records no queue approval and no dialog
 plan approval. Nothing about a queue runs, or is read, for a call or prompt that is neither, so plan approval is
 unchanged for anyone not using the queue.
@@ -196,12 +197,19 @@ def queue_answers(project, root, data):
             forget_row(root, project, qid)
 
 
-def shows(question, row):
-    """Whether the question's text holds the row's Request (as the queue cell reads it, unescaped, whitespace
-    collapsed), so the approval is for what the owner read."""
+FRAMING = frozenset(("approve", "queue", "item", "row"))  # the only words an `Approve item` question adds to the row
+
+
+def shows(question, row, qid=None):
+    """Whether the question says the row's Request (as the queue cell reads it, unescaped, whitespace collapsed) and
+    nothing else but its ID, the words in FRAMING and punctuation (`Approve Q-002: <request>?`), so the approval is
+    for exactly what the owner read: a question that also says "and push to main" approves nothing."""
     flat = lambda s: " ".join(str(s or "").replace("\\|", "|").split()).lower()  # noqa: E731
-    request = flat(row.get("request"))
-    return bool(request) and request in flat(question)
+    request, asked = flat(row.get("request")), flat(question)
+    if not request or request not in asked:
+        return False
+    rest = asked.replace(request, " ", 1).replace(flat(qid or row.get("id")), " ")
+    return set(re.findall(r"\w+", rest)) <= FRAMING
 
 
 def main():

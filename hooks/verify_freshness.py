@@ -189,6 +189,11 @@ def load_scopes(root, state_test_cmd):
                     for sc in sdlc_scopes.workbench_scopes(root)], [root_test] if root_test else []
         except ValueError:
             pass  # a manifest it can't read: the workbench alone, as before (doctor reports the manifest)
+    if sdlc_scopes.code_root(config):
+        try:
+            sdlc_scopes.scopes(config)
+        except ValueError:  # a package path out of the codebase (S-2): the workbench alone, never a scope out of it
+            return [{"name": ROOT, "path": ".", "tests": [t for t in [state_test_cmd] if t]}], []
     if sdlc_scopes.packages(config):
         scopes = [{"name": sc["name"], "path": sc["path"], "tests": [t for t in [sc["commands"].get("test")] if t]}
                   for sc in sdlc_scopes.scopes(config)]
