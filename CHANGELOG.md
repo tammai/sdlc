@@ -2,7 +2,22 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.30.0 — 2026-12-13
+
+No migration: the closed loop is opt-in and the secrets guard ships with the plugin; the managed `sdlc.md` rule is regenerated on `/sdlc:upgrade`.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1255 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, parts A, B, C, D, E, G and H**, in four parallel groups (A+B; C then D and H in C's repo; E; G), in real Claude Code 2.1.346 sessions in tmux on Sonnet, loading the checkout with `--plugin-dir`, the installed sdlc plugin switched off, at commit 157437e. F and K were not run: the release touches neither the security companion nor the workbench scopes. Every **must** item passed, D5 (secrets guard) and E18 (closed loop, opt-in) included, except E17: a session threw `advance 3`'s `steps` away and read `flow-review.md` and `flow-ship.md` again, because this release had moved the "work from it" line out of `flow-build.md`. Build's `advance 3` step now says it (c40a8fb), and E17 then passed in two fresh sessions.
+- **Known issues from the smoke test** (should items):
+  - Claude Code 2.1.346 has no Grep tool, so the secrets guard's reason names one the session lacks; `rg` and `git grep`, named beside it, work.
+  - E12: a session wrote a test file before asking `Approve plan`. The hook still refused `advance 2` until the answer, so nothing was built unapproved.
+  - C4: context diet's plugin table went into a question's `preview`, which the client refused, and the retry dropped the table.
+  - C6: the first bare `/sdlc:setup` after an interrupted setup opened the settings menu instead of resuming (a second session resumed), and a `(pending)` commit appeared beside the step's own.
+  - `scaffold.py enable-plugin --team` lists each key twice in `owned`.
+  - In one setup the Secrets question showed Vietnamese text as UTF-8 read as Mac Roman; C10 itself passed in another run.
+  - G2's audit batches weren't seen: the sample repo was small enough that setup skipped the audit, as `brownfield.md` allows.
+- **Known gap:** `docs/diagrams/sdlc_plugin_layers.svg` is still the 3.1.0 layer map (16 commands, no secrets guard, intake or observe); it needs a relayout, not a text edit.
 
 - **A guard keeps local secrets files out of chat, recursive searches included** ([#207](https://github.com/tammai/sdlc/issues/207)). A new PreToolUse check in `hooks/pretooluse.py` (`hooks/secrets_guard.py`), on in every repo and mode, denies a call that would print a `.env*` or `.dev.vars*` file (never `*.example` or `*.sample`): a read that names it (`cat .env`, `grep KEY .dev.vars`, `< .env`, `git show HEAD:.env`, the Read and Grep tools on its path) and, when one exists under what is searched, a search that never names it: `grep -r` without a covering `--exclude`, `rg -uu` or `--hidden --no-ignore`, a positive `rg -g` or Grep-tool `glob` that matches one, `git grep --no-index`, `find … -exec cat` or `| xargs grep`, PowerShell `gci -Recurse | sls`, `cat .*`. It looks through `sudo`, `timeout`, `bash -lc` and here-docs. A search too large to walk (past depth 6 or 20,000 entries) with no secrets file found is denied as if one were there. `ls`, `stat`, `test -f`, `git check-ignore`, names-only searches (`grep -l`, `rg --files`) and `sed -i` pass. The reason points to the Grep tool, `rg` and `git grep`. The managed `sdlc.md` rule (full and advisory) now says to search that way. Best effort: it reads command text and fails open; the Hooks page recommends separate dev and production credentials as the defence that holds. `hooks.json` now also sends Read and Grep calls to `pretooluse.py`, for this check alone. Regenerated on `/sdlc:upgrade`.
 
