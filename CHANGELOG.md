@@ -2,6 +2,17 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Fixes for the should-level issues the 3.30.0 smoke test found:
+- **The secrets guard names `rg` and `git grep` first.** Its reason, and the managed `sdlc.md` rule, offered the Grep tool first, which a Claude Code 2.1.346 session doesn't have; it now comes last, "where the session has one". Regenerated on `/sdlc:upgrade`.
+- **Context diet's plugin table goes in the question's text.** Setup put it in an option's `preview`, which Claude Code 2.1.346 refuses, and the retry dropped it; the table now goes in the question itself, or the message when the tool refuses that.
+- **A bare `/sdlc:setup` resumes an interrupted setup.** One session opened the settings menu instead; the command now says up front that no arguments means Setup, never the menu.
+- **No test before the plan is approved.** Define's approval stop now says no test or code is written before the answer; the hook already refused `advance 2` until then.
+- **`enable-plugin --team` lists each owned key once.** After a local run, `owned` listed every key twice.
+
+Not changed: the `(pending)` setup commit beside a step's own is by design (a held step runs again on resume); the garbled Secrets question was the session's own text (nothing it read was garbled); G2's audit batches still need a repo large enough not to skip the audit.
+
 ## 3.30.0 — 2026-12-13
 
 No migration: the closed loop is opt-in and the secrets guard ships with the plugin; the managed `sdlc.md` rule is regenerated on `/sdlc:upgrade`.

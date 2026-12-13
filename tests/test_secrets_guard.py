@@ -75,6 +75,9 @@ class RecursiveSearch(GuardCase):
         reason = out["hookSpecificOutput"]["permissionDecisionReason"]
         for word in ("Grep tool", "rg", "git grep"):
             self.assertIn(word, reason)
+        # rg and git grep come first: a session may have no Grep tool (Claude Code 2.1.346, 3.30.0 smoke)
+        self.assertLess(reason.index("`git grep`"), reason.index("Grep tool"))
+        self.assertIn("where the session has one", reason)
         self.assertTrue(raw.isascii(), raw)
 
 

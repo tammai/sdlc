@@ -43,7 +43,7 @@ Then show:
 - **Personal skills, commands and agents** that look unrelated to this project, with their tokens. Remedy: move them into `.claude/skills/` of the projects that use them. They can't be switched off per project. Don't move them.
 - **Synced plugins and claude.ai skills**, with their tokens. These are managed in claude.ai and can't be switched here. Report only.
 
-Ask: write the file (all, some, none)? Text written before a question dialog can be hidden behind it, so the table and the proposed file go inside the dialog: in each option's `preview` where the question tool takes one (Claude Code), else in the question itself. A one-line summary instead of them is not this step.
+Ask: write the file (all, some, none)? Text written before a question dialog can be hidden behind it, so the table and the proposed file go inside the dialog, in the question's own text, never in an option's `preview` (Claude Code 2.1.346 refuses a `preview` it can't show, and a retry then dropped the table: 3.30.0 smoke). If the question tool still refuses it, end the message with the table and ask as plain text instead. A one-line summary instead of them is not this step.
 
 ## 4. Apply, only on approval
 
