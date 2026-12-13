@@ -2,7 +2,14 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.31.0 — 2026-12-13
+
+No migration: `control_app` is a new, optional config key, and nothing changes for a repo without it. A control app (SDLC Loop) can now hold plan and queue approvals in a store outside the repo.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1301 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** **passed** on every must item, in real Claude Code 2.1.346 sessions in tmux on Sonnet, loading 9734378 with `--plugin-dir` (the installed sdlc off). In scope: A and B; E in a repo set up with `/sdlc:setup` (`state.py`, `intake.py`, the trust anchor, `control_app.py`), with the new E19; K (`sdlc_scopes.py`). C, D, F, G and H weren't run: the release touches none of their files. E19 ran against a fake app on a unix socket: the trust anchor showed `control_app: none → …`, the session's own `Approve plan` counted until the reply and not after it (nor a typed `approve <feature>`), the app's record of the plan's digest let `advance 2` pass with `(app)`, an edited plan was refused again, and a stopped app was named as not answering. Before the smoke, SDLC Loop's own build ran the same flow end to end (it denies the session's question, shows the plan, records the click, messages the session).
+- **Known issues (should):** with a control app registered, Claude still asked the session's `Approve plan` once (SDLC Loop denies that question; without it the answer just doesn't count). The not-answering refusal ends in `?.`. `control_app` has no row in `/sdlc:setup settings` and no setup command: add it to `.sdlc/config.json` by hand.
 
 - **A control app can hold the approvals (CLP-FR-014).** Config `"control_app": {"endpoint_file": "<path>"}` registers one, through the trust anchor (added, changed or removed, it counts once you reply). Then leaving Define (`state.py advance <f> 2`) and an approved queue row (`intake.py set … approved`, `next`, `start`) count only when the app says, over its unix socket (`kind: approval`, `hooks/control_app.py`), that you clicked Approve for that plan file or row as it reads now; your answer in the session no longer does. A closed, slow (2 s) or off-script app approves nothing, and the refusal says why. `intake.py list` prints each row with the digest the app records. SDLC Loop's side (the reply and the Approve button) is its own work. Spec 14, wiki Configuration and Limitations.
 
