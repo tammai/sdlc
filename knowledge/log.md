@@ -64,3 +64,4 @@
 - 2026-12-11 update .claude/rules/skills.md — a phase's steps are printed by advance, not only named (from 3.29.0 release distill)
 - 2026-12-11 update .claude/rules/hooks.md — a loosening setting is measured against the accepted value (from 3.29.0 release distill)
 - 2026-12-11 add knowledge/gotchas/a-project-pin-keeps-old-hooks-running.md — rustkey's 3.26.1 pin made doctor warn in every 3.29.0 repo (from 3.29.1 release distill)
+- 2026-12-13 update knowledge/gotchas/text-guards-dont-converge.md — the secrets guard and the queue owner match converged on structure, not text (from 3.30.0 release distill)
