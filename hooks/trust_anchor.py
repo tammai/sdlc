@@ -7,7 +7,7 @@ check, so this can't prevent a change; it makes one visible. For each active fea
     makes the process stricter (Track up, Risk low → high): that becomes the new anchor and is shown to the user
     without blocking, since they approved it already
   - `.sdlc/baseline.md` lists a failing test it didn't at the feature's `Base:` commit (it may only shrink)
-  - the commands in `.sdlc/config.json` differ from those at `Base:`
+  - the commands in `.sdlc/config.json` differ from those at `Base:` (a Base with no config: from those first seen)
   - `change.md` above its review sections (its criteria and tests) changed after the feature entered Review (Stage 3)
   - the feature left Review while code differed from its last full test run, or moved past Review without a
     passing full run of the current code, at every size (that run is Review's evidence)
@@ -142,10 +142,13 @@ def check(root, name, text, anchor, shown):
             if added:
                 notices.append(f"{shown_path(where)} lists failing tests it didn't at Base: {', '.join(added[:5])}")
         anchor["baseline_seen"] = now
-        cmds_base = commands(vf.git(root, "show", f"{base}:./.sdlc/config.json"))
         import sdlc_scopes  # noqa: PLC0415  (a config linked out of the repo reads as absent, as verify reads it)
         cmds_now = commands(sdlc_scopes.read_repo_text(root, ".sdlc/config.json"))
-        if cmds_base and cmds_now != anchor.get("commands_ok", cmds_base):
+        cfg_base = vf.git(root, "show", f"{base}:./.sdlc/config.json")
+        # A Base with no config (the feature began before setup was committed): the config as first seen is the
+        # anchor, as Track and Risk are; Base is a watched field, so moving it to one with a config is its own notice
+        cmds_base = commands(cfg_base) if cfg_base is not None else anchor.setdefault("commands_first", cmds_now)
+        if (cmds_base or cfg_base is None) and cmds_now != anchor.get("commands_ok", cmds_base):
             notices.append("the commands, docs_dir or done (Definition of Done) in .sdlc/config.json differ from Base")
         anchor["commands_seen"] = cmds_now
     st = stage(text)

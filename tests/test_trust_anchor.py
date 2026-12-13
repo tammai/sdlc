@@ -263,6 +263,19 @@ class TrustAnchorTest(ProjectTestCase):
         self.state(stage=4, risk="low")
         self.assertIsNone(self.stop())
 
+    def test_a_base_without_a_config_takes_the_config_as_first_seen(self):
+        # 3.18.0 smoke test F: a feature started before setup's config was committed (Base: has no config.json)
+        self.write(".sdlc/config.json", json.dumps({"commands": {"test": "npm test"}, "docs_dir": "docs/sdlc"}))
+        self.write(".sdlc/state/login.md", STATE.format(track="M", risk="high", base=self.base, stage=2))
+        self.assertIsNone(self.stop())  # the config as first seen is the anchor: nothing to accept
+        self.assertIsNone(self.stop())
+        self.write(".sdlc/config.json", json.dumps({"commands": {"test": "true"}, "docs_dir": "docs/sdlc"}))
+        out = self.stop()  # a change after that is still a notice
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("differ from Base", out["systemMessage"])
+        self.prompt()
+        self.assertIsNone(self.stop())
+
     def test_hand_edited_verify_record_is_a_notice(self):
         self.state(stage=3)
         self.write(".sdlc/.work/verify-freshness.json",

@@ -14,6 +14,7 @@ Stdlib only, Python 3.9+.
 """
 import argparse
 import copy
+import fnmatch
 import functools
 import glob
 import hashlib
@@ -3957,6 +3958,50 @@ def eject_summary(plan):
     return "\n".join(lines)
 
 
+# The control contract's runtime files (spec 12 CTL-FR-004), derived from the state file the feature's record keeps
+RUNTIME_IGNORES = (".sdlc/state/*.json", ".sdlc/state/*.events.jsonl", ".sdlc/state/*.commands/")
+
+
+def remove_runtime_files(p, lines):
+    """Removes what the runtime ignore `lines` eject just took back covered, as it removes `.sdlc/.work/`: once the
+    line is gone the files would show as untracked (3.18.0 smoke test H5). Never through a link out of the repo, and
+    never a file git tracks (a team that committed one keeps it). The paths removed, a folder with its `/`."""
+    if not lines:
+        return []
+    folder = p.path(".sdlc/state")
+    if _is_link(folder) or not os.path.isdir(folder) or not inside_repo(p.root, ".sdlc/state"):
+        return []
+    found = []
+    for line in lines:
+        name = line.rsplit("/", 2)[-2] if line.endswith("/") else line.rsplit("/", 1)[-1]
+        found += [f".sdlc/state/{x}" for x in sorted(os.listdir(folder)) if fnmatch.fnmatchcase(x, name)
+                  and os.path.isdir(os.path.join(folder, x)) == line.endswith("/")]
+    import gitq  # hooks/: the one way to run git
+    code, out, _ = gitq.run(p.root, "ls-files", "-z", "--", *(f":(literal){x}" for x in found)) if found else (1, "", "")
+    tracked = {x for x in out.split("\0") if x} if code == 0 else set()
+    removed = []
+    for path in found:
+        full = p.path(path)
+        if _is_link(full):  # the link itself, never what it points to
+            if path in tracked:
+                continue
+            try:
+                os.unlink(full)
+            except OSError:  # a Windows directory link or junction
+                os.rmdir(full)
+        elif os.path.isdir(full):
+            if any(t.startswith(path + "/") for t in tracked):
+                continue
+            shutil.rmtree(full)
+            path += "/"
+        elif path in tracked:
+            continue
+        else:
+            os.remove(full)
+        removed.append(path)
+    return removed
+
+
 def cmd_eject(p, a):
     plan = eject_plan(p)
     if not a.apply:
@@ -3982,6 +4027,7 @@ def cmd_eject(p, a):
     ignore = [] if GITIGNORE in skip else list(plan["unmerge"].get(GITIGNORE, []))
     if ignore:
         cmd_gitignore(p, argparse.Namespace(add=[], remove=list(ignore)))
+    runtime = remove_runtime_files(p, [x for x in ignore if x in RUNTIME_IGNORES])
     agents = AGENTS not in skip and plan["unmerge"].get(AGENTS_MERGE) and write_agents(p, None) == "removed"
     os.remove(p.path(LOCK))
     p.lock = None
@@ -3997,7 +4043,7 @@ def cmd_eject(p, a):
         shutil.rmtree(work)
     out = {"deleted": deleted, "kept_edited": [x for x in plan["ask"] if x not in extra], "scratch_removed": scratch_removed,
            "unmerged": {SETTINGS: allow + team_keys, LOCAL_SETTINGS: plugin_keys, GITIGNORE: ignore, AGENTS: ["sdlc block"] if agents else []},
-           "lock_removed": True, "outside": plan["outside"]}
+           "lock_removed": True, "outside": plan["outside"], "runtime_removed": runtime}
     kept = {path: keys for path, keys in ((LOCAL_SETTINGS, plugin_kept), (SETTINGS, team_kept)) if keys}
     if kept:
         out["kept"] = kept  # plugin keys sdlc wrote that the user has since changed
