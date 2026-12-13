@@ -2,7 +2,14 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.30.3 — 2026-12-13
+
+No migration: only plugin scripts, hooks and skill text changed. Fixes for the open todo items: the separated workbench's, spec 14's and the secrets guard's review tickets, and three 3.18.0 smoke-test findings.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1294 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** **passed** on every must item, in real Claude Code 2.1.346 sessions in tmux on Sonnet, loading the checkout with `--plugin-dir` (the installed sdlc off). In scope: A and B; C, then D, E and H in C's repo (`scaffold.py`, `secrets_guard.py`, intake/observe/autopilot, the plan-approval, trust-anchor and guarded-change hooks); K (`sdlc_scopes.py`, the separated workbench). F and G weren't run: the release touches none of their files. The release's own changes held: the guard denied `grep -r` for a `.env` seven folders down and let it run over 3000 tracked files; intake asked `Approve Q-001: <request>?`; eject left `git status` clean and listed `runtime_removed`; doctor failed on a planted `apps/web/.sdlc/`; a `../escape` package path ran nothing; a failed clone left `.gitignore` as it was. On b57a10e one must item failed, C10 (secrets asked as a tab beside the PRD, before deploy, and `/sdlc:setup secrets` committed on main); fixed (the entry above) and C rerun on a965d48: the secrets question came after deploy, alone, with the four printed options, and `/sdlc:setup secrets` made `Merge sdlc/secrets`. The deploy half of that fix was dropped after the rerun (its runbook is written after the record).
+- **Known issues (should):** C4, the context-diet question was Claude's summary of the rendered table, rows merged, not the table pasted whole. K5, a session started in a workbench's app repo didn't know the plugin's folder and found an installed older `state.py`. K6, the first red step ran at the workbench root instead of the codebase; Claude fixed the commands and recorded red again. Setup's deploy step (todo): recorded before its dialog, five options offered, roadmap rows skipped, and `/sdlc:setup deploy`'s runbook committed on main.
 
 Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workbench):
 - **A package path can't lead out of the codebase.** A `packages[].path` whose `..` leaves the separated codebase is refused where scopes are read: verify, `run-commands`, contract and accept run nothing and name it, doctor's `commands` row fails on it, and the freshness hook leaves the codebase out (security r1 S-2).
@@ -31,6 +38,8 @@ Spec 14's review tickets (the closed loop: intake, autopilot, observe):
 - **This repo's PR recorded under a repo name still needs its merge commit.** A `## PRs` line whose URL names one of the clone's remotes is read as this repo's, so `observe.py run` refuses until the merge commit is fetched, as it does for `(workbench)`.
 - **A recorded PR is listed once.** observe matches this repo's PRs by number, so a bare-number `(workbench): 9` and its branch PR in another URL spelling are one PR.
 - Tests now read a recorded PR in a cloned app repo's folder and pin the issue events' `per_page=100`. Two tickets stay as spec 14 Known gaps: the queue lock's three-writer stale-takeover race (closing it needs a compare-and-swap that Windows and WSL don't share) and a forged `## PRs` line claiming a merge (the state file is agent-writable; binding it needs the control app's store, CLP-FR-014).
+
+- **Setup's secrets step is checked by the scripts, not only the text** (3.30.3 smoke C10, which failed on the first release commit). Setup asked the secrets store as a tab beside the PRD question, before deploy, and `/sdlc:setup secrets` committed straight to main. Now `scaffold.py secrets --propose` and `--store` are refused until the deploy step is done, a question dialog that bundles the `Secrets` question with another is denied, and in a set-up repo `scaffold.py secrets --store` commits on its own branch `sdlc/secrets` and merges it locally itself.
 
 ## 3.30.2 — 2026-12-13
 

@@ -1136,6 +1136,7 @@ class ScaffoldTest(ProjectTestCase):
 
     def test_secrets_records_the_store_and_checks_the_stored_one(self):
         self.init()
+        self.sc("step-done", "deploy")
         self.assertEqual(self.sc("secrets"), {"secrets": {"store": None}})  # nothing recorded yet
         self.assertEqual(self.sc("secrets", "--store", "bitwarden")["secrets"], {"store": "bitwarden"})
         self.assertEqual(self.read_json(".sdlc/config.json")["secrets"], {"store": "bitwarden"})
@@ -1150,6 +1151,7 @@ class ScaffoldTest(ProjectTestCase):
     def test_secrets_propose_gives_the_dialog_four_options_bitwarden_always_among_them(self):
         """The secrets dialog's options come from the script: Sonnet built three and left bitwarden out (3.28.1 C10)."""
         self.init()
+        self.sc("step-done", "deploy")
         opts = lambda store: self.sc("secrets", "--propose", store)["options"]
         self.assertEqual(opts("none"), ["none", "env-file", "bitwarden", "platform"])
         self.assertEqual(opts("env-file"), ["env-file", "bitwarden", "platform", "none"])
@@ -1157,6 +1159,51 @@ class ScaffoldTest(ProjectTestCase):
         self.assertEqual(opts("doppler"), ["doppler", "env-file", "bitwarden", "platform"])
         self.assertIn("bitwarden", self.sc("secrets", "--propose", "keepass", expect=2)["refused"])
         self.assertNotIn("secrets", self.read_json(".sdlc/config.json"))  # proposing records nothing
+
+    def test_the_secrets_step_waits_for_deploy(self):
+        """3.30.3 smoke C10: setup asked the secrets store as a tab beside the PRD, before deploy."""
+        self.init()
+        for args in (("--propose", "none"), ("--store", "env-file")):
+            self.assertIn("after deploy", self.sc("secrets", *args, expect=2)["refused"])
+        self.assertEqual(self.sc("secrets"), {"secrets": {"store": None}})  # printing it is never refused
+        self.assertNotIn("secrets", self.read_json(".sdlc/config.json"))
+        self.sc("step-done", "deploy")
+        out = self.sc("secrets", "--propose", "none")
+        self.assertEqual(out["header"], "Secrets")
+        self.assertEqual(self.sc("secrets", "--store", "env-file")["secrets"], {"store": "env-file"})
+
+    def test_setup_secrets_in_a_set_up_repo_commits_on_its_own_branch_and_merges(self):
+        """3.30.3 smoke C10: `/sdlc:setup secrets` committed straight to main; the script now makes the branch."""
+        self.init()
+        lock = self.lock()
+        lock["setup"]["complete"] = True
+        self.write(".sdlc/scaffold.lock.json", json.dumps(lock))
+        self.git("init", "-q", "-b", "main")
+        self.addCleanup(rmtree, self.path(".git"))
+        self.git("add", "-A")
+        self.git("commit", "-qm", "setup")
+        out = self.sc("secrets", "--store", "bitwarden")
+        self.assertEqual(out["secrets"], {"store": "bitwarden"})
+        self.assertEqual(out["committed"], "chore(sdlc): secrets – bitwarden")
+        self.assertEqual(out["merged"], "sdlc/secrets into main")
+        subject = lambda rev: subprocess.run(["git", "log", "--format=%s", "-1", rev], cwd=self.root,  # noqa: E731
+                                             capture_output=True, encoding="utf-8").stdout.strip()
+        self.assertEqual([subject("HEAD"), subject("HEAD^2")], ["Merge sdlc/secrets", "chore(sdlc): secrets – bitwarden"])
+        branches = subprocess.run(["git", "branch", "--format=%(refname:short)"], cwd=self.root,
+                                  capture_output=True, encoding="utf-8").stdout.split()
+        self.assertEqual(branches, ["main"])
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=self.root,
+                                capture_output=True, encoding="utf-8").stdout
+        self.assertEqual(status, "")
+        # a tree with uncommitted changes, an existing branch, or a start on the branch itself: refused, unrecorded
+        self.write(".sdlc/config.json", json.dumps(dict(self.config(), note=1)))
+        self.assertIn("commit or stash", self.sc("secrets", "--store", "none", expect=2)["refused"])
+        self.git("commit", "-qam", "note")
+        self.git("branch", "sdlc/secrets")
+        self.assertIn("already exists", self.sc("secrets", "--store", "none", expect=2)["refused"])
+        self.git("switch", "-q", "sdlc/secrets")
+        self.assertIn("switch back", self.sc("secrets", "--store", "none", expect=2)["refused"])
+        self.assertEqual(self.config()["secrets"], {"store": "bitwarden"})
 
     def test_deploy_never_marks_production_routine(self):
         # a committed config is untrusted: it must never let /sdlc:deploy skip production's go-ahead (review r1 S-001)

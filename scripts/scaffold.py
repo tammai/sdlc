@@ -3666,24 +3666,70 @@ def stored_secrets(p):
 SECRET_OPTIONS = ("env-file", "bitwarden", "platform", "none")  # after the proposal, in this order: bitwarden always one click
 
 
+SECRETS_HEADER = "Secrets"  # the dialog's header; user_answer.py denies a call that bundles it with another question
+
+
 def cmd_secrets(p, a):
     """Where the project's secrets live (config `secrets.store`). With --store, records it. With --propose, also the
-    setup dialog's four options, the proposal first: left to the agent, a run offered three and dropped bitwarden."""
+    setup dialog's four options, the proposal first: left to the agent, a run offered three and dropped bitwarden.
+    In a setup still running, both wait for the deploy step; once setup is complete, --store commits on its own
+    branch and merges it (3.30.3 smoke C10: asked as a tab beside the PRD, and committed straight to main)."""
     if a.propose is not None and a.propose not in SECRET_STORES:
         raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.propose!r}")
+    if a.store is not None and a.store not in SECRET_STORES:
+        raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.store!r}")
+    setup = (p.lock or {}).get("setup") or {}
+    if (a.propose is not None or a.store is not None) and p.lock and not setup.get("complete") \
+            and "deploy" not in (setup.get("completed_steps") or []):
+        raise Refused("the secrets step comes after deploy: finish the deploy step (step-done deploy) first, then "
+                      "ask the secrets store in a dialog of its own")
+    out = {}
     if a.store is not None:
-        if a.store not in SECRET_STORES:
-            raise Refused(f"secrets store is one of {', '.join(SECRET_STORES)}, not {a.store!r}")
-        p.config = p.config or {}
-        p.config["secrets"] = {"store": a.store}
-        p.save()
+        def record():
+            p.config = p.config or {}
+            p.config["secrets"] = {"store": a.store}
+            p.save()
+        out.update(on_own_branch(p, "secrets", a.store, record) if setup.get("complete") else record() or {})
     secrets, invalid = stored_secrets(p)
-    out = {"secrets": secrets}
+    out["secrets"] = secrets
     if invalid:
         out["invalid"] = invalid
     if a.propose is not None:
         out["options"] = ([a.propose] + [o for o in SECRET_OPTIONS if o != a.propose])[:4]
+        out["header"] = SECRETS_HEADER
     return out
+
+
+def on_own_branch(p, step, value, record):
+    """`/sdlc:setup <step>` in a set-up repo: record() on branch sdlc/<step>, one commit, merged locally into the
+    branch it was made from and deleted, as finalize does. Left to the agent, a run committed on main."""
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    branch = f"sdlc/{step}"
+    code, base, _ = gitq.run(p.root, "symbolic-ref", "--short", "-q", "HEAD")
+    base = base.strip()
+    if code != 0 or not base:
+        raise Refused(f"HEAD is detached: switch to a branch, then run it again (it commits on {branch})")
+    if base == branch:
+        raise Refused(f"switch back to the branch {branch} was made from: this command makes {branch} itself")
+    if gitq.run(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")[0] == 0:
+        raise Refused(f"branch {branch} already exists: merge or delete it first")
+    code, status, _ = gitq.run(p.root, "status", "--porcelain", "--untracked-files=no")
+    if code != 0 or status.strip():
+        raise Refused(f"commit or stash your changes first: {step} is one commit on its own branch")
+    code, _, err = gitq.run(p.root, "switch", "-q", "-c", branch)
+    if code != 0:
+        raise Refused(f"can't make branch {branch}: {err.strip()[-200:]}")
+    record()
+    msg = f"chore(sdlc): {step} – {value}"
+    steps = [("add", "--", CONFIG, LOCK), ("commit", "-q", "-m", msg), ("switch", "-q", base),
+             ("merge", "-q", "--no-ff", "-m", f"Merge {branch}", branch), ("branch", "-q", "-d", branch)]
+    for args in steps:
+        if args[0] == "add":
+            args = ("add", "--") + tuple(x for x in args[2:] if os.path.exists(p.path(x)))
+        code, _, err = gitq.run(p.root, *args)
+        if code != 0:
+            return {"git_error": f"git {args[0]} failed on {branch}: {err.strip()[-300:]}"}
+    return {"committed": msg, "merged": f"{branch} into {base}"}
 
 
 OBJECT_INPUTS_MAX = 40
