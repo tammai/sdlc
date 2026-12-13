@@ -32,16 +32,10 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/context_diet.py" --root .`. It print
 
 Always show this step once the user asked for the diet, even when nothing would be turned off (say so under the table). A plugin with an `off` or `duplicate` verdict is proposed whatever its `tokens`: an LSP lists no names, so it counts 0, yet it starts a language server in every session.
 
-One table, plugins first and then the rest, sorted by tokens:
-
-| Source | Est. tokens/call | Verdict | Reason |
-|---|---|---|---|
-
-Then show:
-- The proposed `.claude/settings.local.json`. It is the file's current content with each "off" plugin added under `enabledPlugins` as `"<key>": false`. Keep every key already there, the user's own `true`s included, and every other setting. Never add a `true` yourself, the sdlc plugin's own key included: a session that loaded sdlc with `--plugin-dir` would then load a second, installed copy.
-- The estimated saving per call: the sum of the "off" plugins' `tokens`, plus "and N MCP servers".
-- **Personal skills, commands and agents** that look unrelated to this project, with their tokens. Remedy: move them into `.claude/skills/` of the projects that use them. They can't be switched off per project. Don't move them.
-- **Synced plugins and claude.ai skills**, with their tokens. These are managed in claude.ai and can't be switched here. Report only.
+What the user sees, all printed by the script (below):
+- One table: a row per enabled plugin, sorted by tokens, then one row for the plugins already off, one for **personal skills, commands and agents** (remedy: move them into `.claude/skills/` of the projects that use them; they can't be switched off per project, and you don't move them) and one for **synced plugins and claude.ai skills** (managed in claude.ai; report only).
+- The estimated saving per call: the "off" plugins' `tokens`, MCP servers and language servers that stop.
+- The change to `.claude/settings.local.json`: each "off" plugin added under `enabledPlugins` as `"<key>": false`, every key already there kept, the user's own `true`s included. Never add a `true` yourself, the sdlc plugin's own key included: a session that loaded sdlc with `--plugin-dir` would then load a second, installed copy.
 
 The script prints the table, the saving and the change to the file (the keys it adds; the whole file is its `proposed_settings`, which step 4 writes): write your verdicts with the Write tool to `.sdlc/.work/diet-verdicts.json` (in a repo without `.sdlc/`, a file in your temp or scratch folder instead, never one left in the repo) (`{"<plugin key>": {"verdict": "keep" | "off", "reason": "<one line>"}}`, one entry for each enabled plugin without a script `verdict`), then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/context_diet.py" --render .sdlc/.work/diet-verdicts.json`. It refuses, naming them, while a plugin has no verdict. Personal and synced sources come in the same table as `report` rows; say under it which personal ones look unrelated.
 
