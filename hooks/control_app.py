@@ -73,7 +73,7 @@ def ask(app, subject, repo, key, digest, plan=None):
                     break
                 data += chunk
     except Exception as e:  # noqa: BLE001  (no app, no socket, too slow: not approved)
-        return False, f"the control app didn't answer ({type(e).__name__}: {e}); is it running?"
+        return False, f"the control app didn't answer ({type(e).__name__}: {e}); is it running"
     try:
         reply = json.loads(data.split(b"\n", 1)[0].decode("utf-8"))
         answer = json.loads(reply["stdout"]) if reply.get("ok") is True else None
