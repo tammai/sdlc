@@ -36,13 +36,16 @@ sdlc/
 │   ├── review_rounds.py     when the last review round (config's `review_rounds`, default 2) still fails on a high, holds every edit and command until the user replies (original)
 │   ├── memory_sync.py       a lesson written to Claude Code's auto-memory is copied into knowledge/memory/ and indexed (original)
 │   ├── stuck_turn.py        the same shell failure three times in one Build turn: one nudge to systematic-debugging (original, idea from TokenEconomizer)
-│   ├── user_answer.py       lets the user's AskUserQuestion answer lift those two gates; denies pre-filled answers (original)
+│   ├── user_answer.py       records the user's AskUserQuestion answer, which lifts the trust-anchor, review-cap, plan-approval and allow-change gates; denies pre-filled answers (original)
+│   ├── plan_approval.py     Define's stop before Build: `advance 2` waits for the user's `Approve plan` answer or typed phrase; also records `approve Q-<n>` for the queue (original, ADR 0031)
+│   ├── guarded_changes.py   holds an edit to a guarded file until the user's `Allow change` answer (original, ADR 0032)
 │   ├── secrets_guard.py     denies reads and recursive searches that would print a local .env or .dev.vars into chat (original)
 │   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored; pretooluse.py also runs the sdlc guards)
 │   ├── hookify_run.py       the one hookify event run those three entry points share (patch on vendored)
 │   ├── sg-python.sh         the launcher that starts every hook with a working Python 3 (vendored from security-guidance, patched)
 │   ├── git_commands.py, reporesolve.py   which commands commit or push, and the directories a command works in (vendored from security-guidance, trimmed)
 │   ├── sdlc_scopes.py       the project's scopes, read one way by scripts and hooks; the workbench manifest, ## Repos and ## PRs (original)
+│   ├── sdlc_layout.py       where a feature's state lives, new layout or old, read one way by hooks and scripts (original)
 │   ├── gitq.py              the one way hooks and scripts run git: `core.fsmonitor=false`, UTF-8, never raises (original)
 │   └── globmatch.py         committed globs (security areas, rule paths) matched in bounded time (original)
 ├── core/                    hookify rule loader and engine (vendored, patched; see NOTICE.md)
@@ -60,7 +63,7 @@ sdlc/
 │   ├── ship.py              Ship's one command: reuses or reruns verify, advances to Stage 4, branches, stages the change, writes the commit message; in a workbench each repo in merge order, and `--status` for the PRs
 │   ├── review_report.py     writes a review report from rated findings (the built-in code review, the dependency audit) with the VERDICT line their ratings give
 │   ├── autopilot.py         runs a backlog one fresh headless claude session per part, or (`--queue`) approved queue items one at a time (opt-in)
-│   ├── intake.py            the closed loop's queue (spec 14): collect, add, set, next, start, done
+│   ├── intake.py            the closed loop's queue (spec 14): collect, add, set, block, next, start, done
 │   ├── observe.py           checks a merged feature against its record (spec 14): due, run
 │   ├── capabilities.py      the living spec (#73): checks and merges a change's ## Capabilities at Ship
 │   ├── objects.py           the domain model (spec 13): checks objects.md, and a change's ACs against its Avoid list
@@ -79,31 +82,34 @@ sdlc/
 │   ├── queue-template.md    the closed loop's queue (intake.py)
 │   ├── design-system-template.md   setup's design-system step (UI projects)
 │   ├── knowledge/           OKF templates for tier 2/3 knowledge
-│   └── project/             what setup places in a repo: config defaults, rules/, hookify/, lint/, agents/ (the AGENTS.md workflow section), baseline.md, conventions/<stack>/<area>.md (rendered by Define on first touch)
+│   └── project/             what setup places in a repo: config defaults, rules/, advisory/ (advisory mode's rule), hookify/, lint/, ci/ (contract check, invariants), monorepo/, agents/ (the AGENTS.md workflow section), baseline.md, conventions/<stack>/<area>.md (rendered by Define on first touch)
 ├── migrations/              <version>-<slug>.md steps that /sdlc:upgrade applies to project-owned files
 ├── examples/hookify/        sample rules
-├── plugins/sdlc-stepper/    the optional stepper bar (a Claude Code hooks module in TypeScript: hooks/register.tsx and
-│                            hooks/sdlc.ts, types/, tests/ for `claude plugin test`), version bumped with sdlc's
+├── plugins/sdlc-stepper/    the optional stepper bar (a Claude Code hooks module in TypeScript: hooks/register.tsx,
+│                            hooks/sdlc.ts, hooks/desktop.ts, hooks/hooks.json, types/, tests/ for `claude plugin test`), version bumped with sdlc's
 ├── plugins/sdlc-extras/     the optional companion plugin, same marketplace, version bumped with sdlc's (vendored):
 │                            commands/ ralph-loop, cancel-ralph, ralph-help, hookify-list, hookify-configure, hookify-help;
-│                            agents/ conversation-analyzer, type-design-analyzer, comment-analyzer, code-simplifier;
-│                            hooks/stop-hook.sh (the Ralph Stop hook) and scripts/setup-ralph-loop.sh
+│                            agents/ conversation-analyzer, type-design-analyzer, comment-analyzer, code-simplifier, feature-reviewer;
+│                            hooks/hooks.json and hooks/stop-hook.sh (the Ralph Stop hook) and scripts/setup-ralph-loop.sh
 ├── tests/                   stdlib unittest suite (helpers.py + one file per hook or script)
-├── .github/workflows/ci.yml the suite on Linux, plus `claude plugin validate`, on push and PR
+├── .github/workflows/ci.yml the suite on Linux, plus `claude plugin validate` (for sdlc and sdlc-stepper) and `claude plugin test plugins/sdlc-stepper`, on push and PR
 ├── .github/workflows/wiki.yml, .github/scripts/wiki_sync.py   publish docs/wiki/ to the GitHub wiki on push to main; `wiki_sync.py check` finds broken links
-├── .github/workflows/dist.yml, .github/scripts/dist_build.py, .github/dist-allowlist.txt   the `dist` branch: on each `sdlc--v*` tag, the files the three plugins need to run (about 320 of 870), committed on top of it; on PRs and main, `dist_build.py check` fails when a kept file names a dropped one
+├── .github/workflows/dist.yml, .github/scripts/dist_build.py, .github/dist-allowlist.txt   the `dist` branch: on each `sdlc--v*` tag, the files the three plugins need to run (about a third of the tracked files), committed on top of it; on PRs and main, `dist_build.py check` fails when a kept file names a dropped one
 ├── docs/
 │   ├── wiki/                the user docs, one file per wiki page (wiki.yml publishes them; guidebook.md and playbook.md point there)
 │   ├── runbook.md           maintainer procedures; track-matrix.md (which step runs on which track)
 │   ├── prd.md               product requirements
 │   ├── specs/               one spec per capability, requirements tagged [enforced]/[instructed]/[vendored]
 │   ├── adr/                 architecture decision records
+│   ├── sdlc/                this repo's own sdlc records (it runs sdlc on itself, state in .sdlc/); backlog.md
+│   ├── audits/              dated reviews and benchmarks of the pipeline
+│   ├── assets/              banner, cover and social images
 │   └── diagrams/
 ├── licenses/                third-party license texts
 ├── CHANGELOG.md  NOTICE.md  LICENSE  README.md
 ```
 
-Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `commands/intake.md`, `commands/observe.md`, `templates/queue-template.md`, `verify_freshness.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `secrets_guard.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
+Vendored: what `NOTICE.md` lists under each upstream, with the changes it names. Everything else is original to this plugin (MIT, `LICENSE`): among them the orchestrator, setting-up-projects and managing-knowledge skills, the hooks marked (original) above, every script in `scripts/`, `templates/project/`, `migrations/`, `plugins/sdlc-stepper/`, `tests/` and `docs/`.
 
 ## Dev loop
 

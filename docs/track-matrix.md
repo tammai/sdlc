@@ -75,8 +75,8 @@ The step numbers are for talking about the matrix; they aren't in the flow files
 | 1.12 (L) | one of the four self-checks leaves a doubt (check 1 includes `verify.py trace` when the ACs cite a spec); otherwise L approves its own plan and records why |
 | 2.4 | the build departs from the plan; Build never stops for it |
 | 3.2 (M low) | a review fires; otherwise Build goes straight to Ship |
-| 3.3 | `Risk: high`, or the diff touches `areas.sensitive` or `areas.migrations`, or untrusted input reaches a shell, file path or database. Always on M high, because it is `Risk: high` |
-| 3.4 | `## Public Surface` isn't `- none`, the diff is large (over 5 source files or 300 added code lines), `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode; always on L and M high |
+| 3.3 | `Risk: high`, or the diff touches `areas.sensitive` or `areas.migrations`, or untrusted input reaches a shell, file path or database (on S: only `Risk: high`, `areas.sensitive` or `areas.migrations`). Always on M high, because it is `Risk: high` |
+| 3.4 | `## Public Surface` isn't `- none`, the diff is large (over 5 source files or 300 added code lines), `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode (on S: only a `## Public Surface` that isn't `- none`); always on L and M high |
 | 3.5 | whenever 3.4 runs: no confidence-80 cut-off or length limit, unsure findings `unconfirmed` (never failing), each with every instance of its cause |
 | 3.6 | the diff touches `areas.ui`; it runs on S, and on M and L you can decline it |
 | 3.7 | an open judgement call the reviews can't settle, and only on an agent that has an advisor |
@@ -85,6 +85,8 @@ The step numbers are for talking about the matrix; they aren't in the flow files
 | 4.1 | the change taught something not obvious from the code or the commit |
 | 4.2 | a high finding fixed in Review that a reviewer could check next time |
 | 4.6 | there is a remote and CI reports checks; one fix if red because of the code |
+
+4.5 to 4.7 need a remote: without one, Ship ends after the local commit. With config `done` set, `ship.py` first checks that the Definition of Done is ticked.
 
 A low-risk M doesn't stop for the plan or the review choice: it says what it's doing, records it and goes on. On any track, "skip" or "just ship it" skips steps: they are named and recorded as a deviation.
 
@@ -104,7 +106,7 @@ sdlc doesn't pick a track from a label like "bugfix" or "MVP". It counts the fil
 | New product, MVP or a project with several distinct parts | L, in parts when it won't fit one session | the brainstorming interview, the full change file, the backlog |
 | PoC or spike | sized like any change | there is no throwaway mode: every track keeps the record and the tests |
 
-A repo's config can change this matrix ([ADR 0030](adr/0030-modes-and-skips.md)): `skip` turns off the security, code or UI review row, or 4.5–4.7 (`pr`: Ship ends after the local commit); advisory mode runs none of the tracks, only the skills and agents you ask for.
+A repo's config can change this matrix ([ADR 0030](adr/0030-modes-and-skips.md)): `skip` turns off the security, code or UI review row, or 4.5–4.7 (`pr`: Ship ends after the local commit); `approval` moves 1.12: `ml` stops every M and L for the plan (L no longer approves its own), `always` stops S too; `checks shared` sets approval and every guard at once; advisory mode runs none of the tracks, only the skills and agents you ask for.
 
 ## Outside the tracks
 

@@ -11,7 +11,7 @@
 | Record | the change file for people and the state file for the agent, both kept for good |
 | `Process: 3` | The state-file line that marks a current feature; the hooks act only on those |
 | Public Surface | Declared list of everything new that callers or users can see |
-| Deviation | A step you chose to skip, or another departure, recorded in `state.md` with `state.py deviation` (Build's drift too) |
+| Deviation | A step you chose to skip, or another departure, recorded in the feature's state file (`.sdlc/state/<feature>.md`) with `state.py deviation` (Build's drift too) |
 | Trust anchor | The hook that shows you changes to what verification trusts |
 | Constitution | Project principles in `docs/sdlc/constitution.md`; breaking a MUST rule is a high review finding |
 | Design system | `docs/sdlc/design-system.md`: the library, tokens, components and patterns UI work must use; checked by `ui-reviewer`. In impeccable mode (`design` in `.sdlc/config.json`, chosen at setup) it points at impeccable's `DESIGN.md`, Define plans UI with `/impeccable shape`, impeccable builds it, and `ui-reviewer` adds impeccable's `detect` and `audit` as evidence |

@@ -13,8 +13,8 @@ Numbered in the order you meet them: setup first, then the lifecycle and its pha
 | 05 | [Security](05-security.md) | Security-guidance hooks, and a security review in Review and at commit only on a security-touched change | Always on; Review |
 | 06 | [Guardrails and conventions](06-guardrails-and-conventions.md) | Policy rules, hookify engine and guardrails, lint snippets | Always on |
 | 07 | [Knowledge](07-knowledge.md) | Three-tier knowledge, promotion, audit | Define; Learn on every feature |
-| 08 | [Health and status](08-health-and-status.md) | `/sdlc:doctor` and `/sdlc:status` | Any time |
-| 09 | [Autonomous loop](09-autonomous-loop.md) | `/sdlc-extras:ralph-loop` (the `sdlc-extras` plugin) | Optional, Build |
+| 08 | [Health and status](08-health-and-status.md) | `/sdlc:doctor`, `/sdlc:status`, `/sdlc:code-health`, `/sdlc:prune`, `/sdlc:context-diet` | Any time |
+| 09 | [Autonomous loop](09-autonomous-loop.md) | `/sdlc-extras:ralph-loop` (the `sdlc-extras` plugin) | Optional, any time |
 | 10 | [UI and the design system](10-ui-design-system.md) | Design system recorded at setup; UI rule, guardrail and reviewer | Setup; Define and Review for UI work |
 | 11 | [Claude Code, Codex, Cursor and Antigravity](11-multi-agent.md) | Install per agent, host detection, a second agent joining, one `AGENTS.md` block | Install, setup, upgrade, doctor |
 | 12 | [State changes and the control contract](12-control-contract.md) | `state.py`: one call per state change; `state.json`, `events.jsonl` and the reserved `commands/` inbox | Every phase move |
@@ -32,5 +32,6 @@ Each requirement says how it's guaranteed:
 | `[enforced]` | Code or a hook does it, and a test in `tests/` proves it (cited as `file › test`) |
 | `[instructed]` | A skill, agent or command prompt tells Claude to do it; nothing checks it mechanically (cited as the file) |
 | `[vendored]` | Upstream behavior of bundled code, not covered by this repo's tests |
+| `[proposed]` | Not built yet: the requirement a later change would meet |
 
 When changing behavior, update the spec and, for `[enforced]` items, the cited test.

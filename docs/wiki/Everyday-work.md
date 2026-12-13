@@ -57,7 +57,7 @@ You can also paste a GitHub issue, Linear or Jira link.
 1. **Define:** `brainstorming` runs the interview. It may offer a browser visual companion (needs Node). The design goes into the change file's Why and Decisions; there's no separate design doc. The record is written in full, plus `backlog.md` if the work is split into parts.
 2. **Self-check, then approval only on doubt:** every requirement maps to an AC, there are no open questions, every decision is settled, and nothing extra or irreversible is planned. If all of that holds, it records why and builds. Otherwise it asks you.
 3. **Build:** as the state file's `## How the build runs` says (inline, one part per fresh session, or parallel subagents). No review agents during Build.
-4. **Review:** triggered reviews run on `opus`, and it asks only on doubt. High findings go back to Build, each fixed test-first.
+4. **Review:** triggered reviews run on the top tier (config `models.top`, `opus` by default), and it asks only on doubt. High findings go back to Build, each fixed test-first.
 5. **Ship:** Learn, commit, push, PR, CI. Deploy only when you ask ([10](Shipping-and-gates.md#10-merge-and-deploy)).
 
 ## 4. Change something risky

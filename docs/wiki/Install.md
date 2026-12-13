@@ -13,6 +13,7 @@ Optional companions (setup offers them):
 
 - `sdlc-extras@sdlc`: the Ralph loop, hookify commands, extra review agents.
 - `sdlc-stepper@sdlc`: a bar above the prompt showing the active feature's phase ([README](../../plugins/sdlc-stepper/README.md)).
+- `security-guidance@claude-plugins-official` (Anthropic's; on by default, with `ENABLE_STOP_REVIEW=0`): reviews each commit and push for security issues ([Configuration](Configuration.md#security-hook-switches)).
 - `design@knowledge-work-plugins` (Anthropic's design plugin; off by default, for projects with UI): Define drafts each state's copy with its `ux-copy` skill, and Review runs its `accessibility-review` before the UI reviewer. It also brings Figma, Slack and other connectors, each signed in on first use.
 
 Using Claude Code on the web or a routine? See [Cloud sessions](Cloud-sessions.md).

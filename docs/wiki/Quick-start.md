@@ -11,6 +11,7 @@
 
 | Size | When | You decide |
 |---|---|---|
+| **Trivial** | No behaviour change: a typo, a rename, docs, a config value nothing tests | Nothing: it's done directly, the commit is the record |
 | **S** fix | 1–2 files, clear expected behaviour | Merge |
 | **M** feature | A few files, approach mostly clear | Merge. At high risk, also the plan and which reviews run |
 | **L** project | Several parts, or approach unclear | Merge. Also the plan and reviews, if its own checks leave a doubt |

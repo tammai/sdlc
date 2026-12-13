@@ -38,7 +38,7 @@ Codex, Cursor and Antigravity are **only partly tested**: setup has run in each,
 | Skills, commands as skills (`start`, `setup`, `upgrade`, …) | ✅ | ✅ (not the context diet) |
 | Policy rules | ✅ | ✅ via `AGENTS.md` |
 | Freshness, trust anchor, hookify, review rounds (`review_rounds`), read-only watch (`read_only_watch`), plan approval (`plan_approval`), guarded changes (`guarded_changes`) hooks | ✅ | ✅ (Codex: after you trust them in `/hooks`) |
-| Role, model, prove-budget | ✅ | ❌ |
+| Role, model, prove-budget, stuck turn, user answer (an AskUserQuestion answer lifting a gate: type the phrase instead), memory sync, session status | ✅ | ❌ |
 | Subagent role guarantees | ✅ enforced | Instructions only |
 | `sdlc-extras` | ✅ | ❌ |
 

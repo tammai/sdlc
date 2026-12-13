@@ -19,7 +19,7 @@ rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a pr
 - `hooks/prove_budget.py` parses the command to decide what to time out, and refuses what it can't parse. Agents write ordinary chains it can't: a backtick in a commit message, a leading `cd`, a trailing `| tail`.
 
 ## Fix
-- Keep `git commit` in the command the agent runs; a script may prepare everything before it (`ship.py`, then `&& git commit -F .sdlc/.work/commit-msg.txt`). The gate counts the commit that takes a feature from active to done as that feature's (`_finished_by`), so Ship can commit `Status: done` with the change.
+- Keep `git commit` in the command the agent runs; a script may prepare everything before it (`ship.py`, then `&& git commit -F .sdlc/.work/commit-msg.txt`). Ship commits `Status: done` with the change in that same call.
 - A guard that must hold (the workbench's read-only repos: "sdlc never writes to a repo marked read-only") can't
   rest on reading command text: five review rounds each found new shell forms past `role_guard.py`'s lexer. Keep the
   text guard as the first, best-effort line and back it with state: `hooks/read_only_watch.py` compares each

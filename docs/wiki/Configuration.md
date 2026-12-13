@@ -51,6 +51,8 @@ Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differ
 | `verify.order` | Order of verify steps (default lint, typecheck, build, storybook, test; a custom order must list `storybook` for `commands.storybook` to run) |
 | `prd` | The product doc's in-repo path, when setup used an existing PRD as it is (default `<docs_dir>/prd.md`) |
 | `baseline` | Baseline location (default `.sdlc/baseline.md`; a blank or non-string value means the default, and doctor warns). Ship, the trust anchor and CI read the file as it was at the feature's `Base:` |
+| `accept` | A spec-backed repo's acceptance run: `start` (the command that starts the app) and `base_url` (where the tests reach it); per package too. Doctor warns when unset |
+| `spec_lock` | Path to the criteria lock, when it isn't the one `*criteria.lock.json` git tracks |
 | `min_plugin_version` | Teammates on an older plugin get a warning |
 | `intake.labels` | `/sdlc:intake` collects only GitHub issues carrying one of these labels (default: every open issue) |
 | `observe.signals` | Outside services `/sdlc:observe` reads through their MCP servers (Sentry, PostHog, …); off by default |
