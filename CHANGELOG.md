@@ -2,7 +2,13 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.30.1 — 2026-12-13
+
+No migration: the managed `sdlc.md` rule is regenerated on `/sdlc:upgrade`.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1256 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** SMOKE_PENDING
 
 Fixes for the should-level issues the 3.30.0 smoke test found:
 - **The secrets guard names `rg` and `git grep` first.** Its reason, and the managed `sdlc.md` rule, offered the Grep tool first, which a Claude Code 2.1.346 session doesn't have; it now comes last, "where the session has one". Regenerated on `/sdlc:upgrade`.
