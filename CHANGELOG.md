@@ -13,6 +13,16 @@ Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workb
 - **`/sdlc:eject` removes the control contract's runtime files with their ignore lines.** `.sdlc/state/*.json`, `*.events.jsonl` and `*.commands/` showed as untracked once eject took back the lines that hid them. They are derived from the state file eject keeps, so they go with the lines, as `.sdlc/.work/` does; a file git tracks stays. The result lists them as `runtime_removed`. Seen in the 3.18.0 smoke test H5.
 - **Guarded changes see an old file newly hidden without a new ignore line.** A lint config or manifest older than the feature's Base, hidden by reordering `.gitignore` lines or deleting a `!` negation, counted neither by its time nor by a new line. Verify now asks git whether it ignored the file at Base, with Base's `.gitignore` files laid out in a temporary work tree (your index is never written); git failing there fails the run as `guarded changes not checked`.
 
+- **The secrets guard finds secrets files through git.** In a work tree, git lists tracked, untracked and ignored files, and nested repos and submodules go through their own git, so a deep or large repo without a secrets file is no longer denied every `grep -r .` past the walk's cap. The bounded walk (depth 6, 20,000 entries) now covers only folders git ignores, and everything outside git or when git can't run; past it the guard still fails closed.
+- **The secrets guard's review tickets** (from 2026-12-12-m-gh-207-secrets-guard):
+  - A `find` list is followed through filter stages (`find | grep -v x | xargs cat`), `$(find …)`, `while read f; do cat "$f"` and PowerShell's `| % { gc $_ }`; a PowerShell reader given its own path (`gci -r; gc app.py`) reads that, not the listing.
+  - `cd -`, `pushd` and `popd` are followed; a `cd` to a target it can't read moves the search to the work tree's top.
+  - The Grep tool in `files_with_matches` or `count` mode passes on a secrets file's path; with no `output_mode` it is still denied.
+  - `ag -u` (or `--hidden -U`), `ack`, `ugrep -r`/`ug -r` and `rgrep` are judged like `grep -r`.
+  - A `find` filter after the `-exec` reader, or before a `,`, no longer keeps a file out; `find -exec sh -c 'ls "$1"'` is allowed, since the guard reads the script.
+  - A here-doc reader ends with its line; `Get-Content -Path:.env` is read.
+  - Left as stated limits (spec 06, Known gaps): a filter stage's own pattern isn't read, `ack`'s type filters aren't read, and one line's here-docs all count as commands once a shell on it reads one.
+
 ## 3.30.2 — 2026-12-13
 
 No migration: only plugin scripts and skill text changed.
