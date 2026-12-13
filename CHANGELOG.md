@@ -2,7 +2,14 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.30.0 — 2026-12-13
+
+No migration: the closed loop is opt-in and the secrets guard ships with the plugin; the managed `sdlc.md` rule is regenerated on `/sdlc:upgrade`.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1255 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** SMOKE_PENDING
+- **Known gap:** `docs/diagrams/sdlc_plugin_layers.svg` is still the 3.1.0 layer map (16 commands, no secrets guard, intake or observe); it needs a relayout, not a text edit.
 
 - **A guard keeps local secrets files out of chat, recursive searches included** ([#207](https://github.com/tammai/sdlc/issues/207)). A new PreToolUse check in `hooks/pretooluse.py` (`hooks/secrets_guard.py`), on in every repo and mode, denies a call that would print a `.env*` or `.dev.vars*` file (never `*.example` or `*.sample`): a read that names it (`cat .env`, `grep KEY .dev.vars`, `< .env`, `git show HEAD:.env`, the Read and Grep tools on its path) and, when one exists under what is searched, a search that never names it: `grep -r` without a covering `--exclude`, `rg -uu` or `--hidden --no-ignore`, a positive `rg -g` or Grep-tool `glob` that matches one, `git grep --no-index`, `find … -exec cat` or `| xargs grep`, PowerShell `gci -Recurse | sls`, `cat .*`. It looks through `sudo`, `timeout`, `bash -lc` and here-docs. A search too large to walk (past depth 6 or 20,000 entries) with no secrets file found is denied as if one were there. `ls`, `stat`, `test -f`, `git check-ignore`, names-only searches (`grep -l`, `rg --files`) and `sed -i` pass. The reason points to the Grep tool, `rg` and `git grep`. The managed `sdlc.md` rule (full and advisory) now says to search that way. Best effort: it reads command text and fails open; the Hooks page recommends separate dev and production credentials as the defence that holds. `hooks.json` now also sends Read and Grep calls to `pretooluse.py`, for this check alone. Regenerated on `/sdlc:upgrade`.
 
