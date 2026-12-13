@@ -19,8 +19,8 @@ Usage: python3 autopilot.py [--root DIR] [--permission-mode MODE] FEATURE
 Prints one JSON object: {"stopped": <reason>, "ran": [...]}; exit 0 only once feature close has run.
 --queue (spec 14, CLP-FR-009): runs the queue's approved rows (`intake.py next`: approved in the queue and by the
 owner's recorded answer) one at a time, each as `claude -p "/sdlc:start Q-<n> --autopilot"`, until no approved row is
-left (exit 0) or it stops (exit 1): a trust-anchor notice is open, a feature is still active, a `done: <feature>` row's
-PR (observe.feature_prs: its recorded PRs and this repo's from a branch named after it) is still open, can't be read,
+left (exit 0) or it stops (exit 1): a trust-anchor notice is open, a feature is still active, the newest unobserved
+`done: <feature>` row's PR (observe.feature_prs: its recorded PRs and this repo's from a branch named after it) is still open, can't be read,
 or isn't found in a repo with a PR step (D4: one feature in flight until the owner merges or closes its PR), the item
 ends `blocked: <reason>`, or its row is left unchanged; any other error is a stop too, never a traceback. Each
 session it starts has SDLC_AUTOPILOT=1, so the plan-approval hook records no queue or dialog plan approval there. `ran` lists the
@@ -150,26 +150,28 @@ def no_pr_step(root):
 
 
 def open_prs(root, rows):
-    """`<feature> PR <url> is open` for each `done: <feature>` row not yet observed whose PR is open (its recorded PRs,
-    and this repo's PRs from a branch named after it: observe.feature_prs). Raises Stop when that can't be told (gh
-    missing or failing, or no PR found in a repo with a PR step), since an unknown PR could be one in flight."""
+    """`<feature> PR <url> is open` when the newest `done: <feature>` row not yet observed (the highest Q-<n>) has an
+    open PR (its recorded PRs, and this repo's PRs from a branch named after it: observe.feature_prs). Only that one
+    is read, one lookup per loop: the queue starts an item only once the one before it is merged or closed (D4), so an
+    older shipped row is past its PR. Raises Stop when that can't be told (gh missing or failing, or no PR found in a
+    repo with a PR step), since an unknown PR could be one in flight."""
     import observe  # noqa: PLC0415  (sibling script: the one reader of a feature's PRs and its observed event)
-    out = []
-    for r in rows:
-        m = re.fullmatch(rf"done: ({intake.FEATURE})", r["status"].strip())
-        if not m or observe.observed(root, m.group(1)):
-            continue
-        if no_pr_step(root) and not observe.recorded_prs(root, m.group(1)):
-            continue  # no PR step and none recorded: nothing to wait for, and no gh call
-        try:
-            prs = observe.feature_prs(root, m.group(1))
-        except observe.Refused as e:
-            raise Stop(f"can't tell whether {m.group(1)}'s PR is merged: {e}")
-        if not prs and not no_pr_step(root):
-            raise Stop(f"can't find {m.group(1)}'s PR (none recorded with state.py pr, none from a branch named after "
-                       "it): merge or record it, then run the queue again")
-        out += [f"{m.group(1)} PR {pr.get('url')} is open" for pr in prs if pr["state"] == "OPEN"]
-    return out
+    shipped = [(intake.number(r["id"]) or 0, m.group(1)) for r in rows
+               for m in [re.fullmatch(rf"done: ({intake.FEATURE})", r["status"].strip())] if m]
+    shipped = [s for s in shipped if not observe.observed(root, s[1])]
+    if not shipped:
+        return []
+    feature = max(shipped)[1]
+    if no_pr_step(root) and not observe.recorded_prs(root, feature):
+        return []  # no PR step and none recorded: nothing to wait for, and no gh call
+    try:
+        prs = observe.feature_prs(root, feature)
+    except observe.Refused as e:
+        raise Stop(f"can't tell whether {feature}'s PR is merged: {e}")
+    if not prs and not no_pr_step(root):
+        raise Stop(f"can't find {feature}'s PR (none recorded with state.py pr, none from a branch named after "
+                   "it): merge or record it, then run the queue again")
+    return [f"{feature} PR {pr.get('url')} is open" for pr in prs if pr["state"] == "OPEN"]
 
 
 def queue_run(root, mode, ran):

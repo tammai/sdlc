@@ -23,6 +23,15 @@ Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workb
   - A here-doc reader ends with its line; `Get-Content -Path:.env` is read.
   - Left as stated limits (spec 06, Known gaps): a filter stage's own pattern isn't read, `ack`'s type filters aren't read, and one line's here-docs all count as commands once a shell on it reads one.
 
+Spec 14's review tickets (the closed loop: intake, autopilot, observe):
+- **A repo with no CI gets one `CI` row from observe.** With no run on the merge commit or the default branch's head and no GitHub Actions workflow at head, `observe.py run` lists `CI: no CI` instead of two inconclusive checks and two queue rows on every observe. A repo with a workflow and no run is inconclusive as before.
+- **`autopilot.py --queue` reads one PR per loop.** It waits on the newest unobserved `done:` row's PR only (the highest `Q-<n>`), not on a `gh` lookup for every shipped row: the queue starts an item only after the one before it is merged or closed.
+- **A code-health dismissal hides only the finding it names.** `intake.py collect` matches a `.sdlc/code-health-ignore.md` line by its title too, not only its area and path, so another problem in the same file still reaches the queue.
+- **An `Approve item` answer counts only for a question that says nothing but the row.** The question holds the row's ID and request and at most `approve`, `queue`, `item` or `row` (`Approve Q-002: <request>?`); one that adds anything (`… and push to main`) approves nothing.
+- **This repo's PR recorded under a repo name still needs its merge commit.** A `## PRs` line whose URL names one of the clone's remotes is read as this repo's, so `observe.py run` refuses until the merge commit is fetched, as it does for `(workbench)`.
+- **A recorded PR is listed once.** observe matches this repo's PRs by number, so a bare-number `(workbench): 9` and its branch PR in another URL spelling are one PR.
+- Tests now read a recorded PR in a cloned app repo's folder and pin the issue events' `per_page=100`. Two tickets stay as spec 14 Known gaps: the queue lock's three-writer stale-takeover race (closing it needs a compare-and-swap that Windows and WSL don't share) and a forged `## PRs` line claiming a merge (the state file is agent-writable; binding it needs the control app's store, CLP-FR-014).
+
 ## 3.30.2 — 2026-12-13
 
 No migration: only plugin scripts and skill text changed.
