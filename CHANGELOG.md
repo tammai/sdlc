@@ -2,7 +2,13 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.30.3 — 2026-12-13
+
+No migration: only plugin scripts, hooks and skill text changed. Fixes for the open todo items: the separated workbench's, spec 14's and the secrets guard's review tickets, and three 3.18.0 smoke-test findings.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1291 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** SMOKE_PLACEHOLDER
 
 Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workbench):
 - **A package path can't lead out of the codebase.** A `packages[].path` whose `..` leaves the separated codebase is refused where scopes are read: verify, `run-commands`, contract and accept run nothing and name it, doctor's `commands` row fails on it, and the freshness hook leaves the codebase out (security r1 S-2).
