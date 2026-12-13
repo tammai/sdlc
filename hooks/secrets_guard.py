@@ -73,7 +73,8 @@ GIT_GREP_QUIET = {"-q", "--quiet", "-l", "-L", "-c", "--count", "--name-only", "
                   "--files-without-match"}
 UNKNOWN = re.compile(r"[$`]|" + re.escape(role_guard.SUB))
 
-INSTEAD = ("Search contents with the Grep tool, plain `rg` or `git grep` (no glob that names the file): they skip "
+INSTEAD = ("Search contents with plain `rg` or `git grep`, or the Grep tool where the session has one (no glob that "
+           "names the file): they skip "
            "git-ignored files such as .env and .dev.vars. To check that the file exists, use ls, stat, test -f or "
            "git check-ignore.")
 

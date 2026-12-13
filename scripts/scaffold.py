@@ -2705,7 +2705,8 @@ def cmd_enable_plugin(p, a):
     p.save()
     enabled = dict(team.get("enabledPlugins") or {}, **(local.get("enabledPlugins") or {}))
     ours = merged_list(p, PLUGIN_MERGE)
-    out = {"added": added_team + added_local, "owned": ours + merged_list(p, TEAM_PLUGIN_MERGE),
+    # A key first written locally, then to the team's file, is in both records: list it once
+    out = {"added": added_team + added_local, "owned": list(dict.fromkeys(ours + merged_list(p, TEAM_PLUGIN_MERGE))),
            "companions": [{"id": i, "why": c.get("why", ""), "on": enabled.get(i) is True} for i, c in known.items()]}
     if added_team:
         out["commit"] = SETTINGS  # the team's file: setup commits it with the step
