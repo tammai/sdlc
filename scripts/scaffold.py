@@ -1096,6 +1096,29 @@ def cmd_review_budget(p, a):
             "applies": "a shorter budget at once; a longer one once the trust anchor has shown it and the user replied"}
 
 
+def cmd_control_app(p, a):
+    """A control app that records plan and queue approvals (config `control_app`, spec 14 CLP-FR-014): its endpoint
+    file's path, or `off`. Any change counts once the trust anchor has shown it and the user replied."""
+    if a.value is not None:
+        value = a.value.strip()
+        p.require_lock()
+        p.config = p.config or {}
+        if value == "off":
+            p.config.pop("control_app", None)
+        else:
+            path = os.path.expanduser(value)
+            if "\n" in value or not os.path.isabs(path):
+                raise Refused(f"control-app takes the absolute path of the app's endpoint file (~ allowed) or off, "
+                              f"not {a.value!r}")
+            if not os.path.isfile(path):
+                raise Refused(f"{value} isn't a file: start the control app first (it writes its endpoint file)")
+            p.config["control_app"] = {"endpoint_file": value}
+        p.save()
+    gate = script_gate(p) or p.root
+    return {"control_app": sdlc_scopes.control_app(gate), "asked": sdlc_scopes.app_configured(gate),
+            "applies": "once the trust anchor has shown it and the user replied, either way"}
+
+
 def cmd_storybook(p, a):
     """Storybook as the living design system (config `storybook`, builtin design mode only): the stories are the
     component catalog the UI flow and review check against. `on` needs a `.storybook/` folder (the root's or a
@@ -1419,6 +1442,11 @@ def cmd_settings(p, a):
              change=f"review-budget <{sdlc_scopes.BUDGET_LEAST}-{sdlc_scopes.BUDGET_MOST}>",
              applies="a shorter budget at once; a longer one once the trust anchor has shown it and the user replied",
              invalid=bad(gate_cfg, "review_budget", lambda v: sdlc_scopes._budget_value(v) is not None)),
+        dict(name="control_app", value=sdlc_scopes.control_app(gate), asked=sdlc_scopes.app_configured(gate),
+             default=None, gate=True, change="control-app <endpoint file>|off",
+             applies="once the trust anchor has shown it and the user replied, either way",
+             invalid=gate_cfg.get("control_app") if sdlc_scopes.app_configured(gate) == sdlc_scopes.APP_INVALID
+             else None),
         dict(name="done", value=done, default=[], gate=True, change="done",
              invalid=gate_cfg.get("done") if done_problem else None, note=done_problem),
         dict(name="design", value=design_mode(p), default="builtin", change="design",
@@ -1450,7 +1478,7 @@ def cmd_settings(p, a):
             row["asked"] = asked
             if off:
                 row["enforced"] = False
-            elif row["name"] in ("mode", "skip", "approval", "guards", "models", "review_budget"):
+            elif row["name"] in ("mode", "skip", "approval", "guards", "models", "review_budget", "control_app"):
                 row["pending"] = True
         out.append(row)
     setup = (p.lock.get("setup") or {}).get("complete")
@@ -4334,6 +4362,10 @@ def build_parser():
                                              "590); with a number, record it")
     s.add_argument("seconds", nargs="?")
     s.set_defaults(fn=cmd_review_budget)
+    s = sub.add_parser("control-app", help="a control app that records plan and queue approvals: its endpoint "
+                                           "file, or off; with a value, record it")
+    s.add_argument("value", nargs="?")
+    s.set_defaults(fn=cmd_control_app)
     s = sub.add_parser("storybook", help="Storybook as the living design system (builtin mode): on or off")
     s.add_argument("state", nargs="?")
     s.set_defaults(fn=cmd_storybook)

@@ -12,7 +12,7 @@ import tempfile
 import threading
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, git, run_hook
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, decision, git, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 STATE_PY = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
@@ -214,6 +214,39 @@ class TrustAnchorTest(ControlAppCase):
         self.stop()
         self.assertEqual(sdlc_scopes.control_app(self.root), self.app.endpoint)
 
+
+
+class SetupAndQuestionTest(ControlAppCase):
+    def test_setup_records_the_app_and_settings_shows_it_pending_until_the_reply(self):
+        code, out = scaffold(self.root, "init", "--kind", "greenfield", "--host", "claude-code")
+        self.assertEqual(code, 0, out)
+        self.assertNotEqual(scaffold(self.root, "control-app", "relative/endpoint")[0], 0)
+        self.assertNotEqual(scaffold(self.root, "control-app", os.path.join(self.app.dir, "missing"))[0], 0)
+        code, out, raw = scaffold(self.root, "control-app", self.app.endpoint, json=True)
+        self.assertEqual(code, 0, raw)
+        self.assertEqual((out["control_app"], out["asked"]), (None, self.app.endpoint))  # not yet accepted
+        self.assertEqual(self.read_json(".sdlc/config.json")["control_app"], {"endpoint_file": self.app.endpoint})
+        rows = {r["name"]: r for r in scaffold(self.root, "settings", json=True)[1]["settings"]}
+        row = rows["control_app"]
+        self.assertEqual((row["value"], row["asked"], row["pending"]), (None, self.app.endpoint, True))
+        self.assertEqual(row["change"], "/sdlc:setup control-app <endpoint file>|off")
+        code, out, raw = scaffold(self.root, "control-app", "off", json=True)
+        self.assertEqual(code, 0, raw)
+        self.assertNotIn("control_app", self.read_json(".sdlc/config.json"))
+
+    def test_the_sessions_approval_questions_are_denied_while_an_app_counts(self):
+        self.register()
+        for header in ("Approve plan", "Approve item"):
+            out = decision("user_answer.py", "AskUserQuestion", {"questions": [
+                {"question": "Approve the plan for login?", "header": header, "multiSelect": False,
+                 "options": [{"label": "Approve"}, {"label": "Change something"}]}]}, self.root, reason=True)
+            self.assertEqual(out[0], "deny", out)
+            self.assertIn("control app", out[1])
+        self.write_config(approval="ml", control_app=None)  # no app: asked as before
+        out = decision("user_answer.py", "AskUserQuestion", {"questions": [
+            {"question": "Approve the plan for login?", "header": "Approve plan", "multiSelect": False,
+             "options": [{"label": "Approve"}, {"label": "Change something"}]}]}, self.root, reason=True)
+        self.assertNotEqual(out[0], "deny", out)
 
 if __name__ == "__main__":
     unittest.main()

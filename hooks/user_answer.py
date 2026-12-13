@@ -89,6 +89,15 @@ def main():
                                         "the four options `scaffold.py secrets --propose` printed, after the deploy "
                                         "step; ask the other questions in their own call."}}))
         return
+    approvals = {"approve plan", QUEUE_HEADER.lower()}
+    if any((q.get("header") or "").strip().lower() in approvals for q in questions) and sdlc_scopes.control_app(root):
+        print(json.dumps({"hookSpecificOutput": {  # CLP-FR-014: the app records approvals; an answer here counts for nothing
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": "sdlc: this repo's approvals are the control app's (config control_app): the "
+                                        "owner approves the plan or queue item there, and an answer here counts for "
+                                        "nothing. Don't ask; end the turn. The app sends a message once the owner "
+                                        "has approved or asked for changes; then run the advance (or intake) again."}}))
+        return
     gate = sdlc_scopes.gate_root(root) or root  # a workbench's app repo: its features wait at the workbench
     if not list(sdlc_layout.active(root)) and not (os.path.realpath(gate) != os.path.realpath(root)
                                                    and list(sdlc_layout.active(gate))) and not config_notice_open(gate) \

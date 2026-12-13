@@ -2,6 +2,13 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Fixes for 3.31.0's known issues:
+- **The session's approval questions are denied while a control app counts.** `user_answer.py` denies `Approve plan` and `Approve item` in a repo whose accepted `control_app` is set, telling Claude to end the turn and wait for the app's message; the 3.31.0 smoke saw Claude ask once anyway, and only SDLC Loop's own hook denied it.
+- **`/sdlc:setup control-app <endpoint file>|off`** (`scaffold.py control-app`) records the key, refusing a relative path or a missing file, and `/sdlc:setup settings` has a `control_app` row, `pending` until the trust anchor's notice is answered.
+- The refusal for a control app that doesn't answer no longer ends in `?.`.
+
 ## 3.31.0 — 2026-12-13
 
 No migration: `control_app` is a new, optional config key, and nothing changes for a repo without it. A control app (SDLC Loop) can now hold plan and queue approvals in a store outside the repo.
