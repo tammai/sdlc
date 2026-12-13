@@ -16,7 +16,7 @@ sdlc/
 │                            `hosts.py dist antigravity` builds Antigravity's install copy. hosts/hook.py and hosts/cursor/hook.ps1 (hand-written) run
 │                            the hooks under Codex, Cursor and Antigravity
 ├── agents/                  subagents: code-reviewer, ui-reviewer, qa-tester, code-explorer, pr-test-analyzer, silent-failure-hunter, code-health-auditor; team mode's analyst, builder, releaser
-├── commands/                slash commands (/sdlc:start, setup, upgrade, eject, doctor, code-health, status, prune, deploy, context-diet, review-pr, …)
+├── commands/                slash commands (/sdlc:start, setup, upgrade, eject, doctor, code-health, status, prune, deploy, intake, observe, context-diet, review-pr, …)
 ├── skills/                  skills; orchestrator/ is the conductor (a short router plus one reference per track: s-track for S,
 │                            flow plus a file per phase for M and L; review-brief, backlog-slices, ui-work when named), setting-up-projects/ runs setup/upgrade/eject
 │                            (references/trimming-context.md: /sdlc:context-diet; design-mode.md: the design step and
@@ -59,7 +59,9 @@ sdlc/
 │   ├── state.py             every state change in one call: state.md plus the control contract (beside it, git-ignored)
 │   ├── ship.py              Ship's one command: reuses or reruns verify, advances to Stage 4, branches, stages the change, writes the commit message; in a workbench each repo in merge order, and `--status` for the PRs
 │   ├── review_report.py     writes a review report from rated findings (the built-in code review, the dependency audit) with the VERDICT line their ratings give
-│   ├── autopilot.py         runs a backlog one fresh headless claude session per part (opt-in)
+│   ├── autopilot.py         runs a backlog one fresh headless claude session per part, or (`--queue`) approved queue items one at a time (opt-in)
+│   ├── intake.py            the closed loop's queue (spec 14): collect, add, set, next, start, done
+│   ├── observe.py           checks a merged feature against its record (spec 14): due, run
 │   ├── capabilities.py      the living spec (#73): checks and merges a change's ## Capabilities at Ship
 │   ├── objects.py           the domain model (spec 13): checks objects.md, and a change's ACs against its Avoid list
 │   ├── problems.py          one problem's shape for --json output: severity, code, message, target, fix (#76)
@@ -74,6 +76,7 @@ sdlc/
 │   ├── prd-template.md            the project's product doc (setup's prd step)
 │   ├── constitution-template.md   the constitution
 │   ├── backlog-template.md  a feature's backlog of parts (orchestrator)
+│   ├── queue-template.md    the closed loop's queue (intake.py)
 │   ├── design-system-template.md   setup's design-system step (UI projects)
 │   ├── knowledge/           OKF templates for tier 2/3 knowledge
 │   └── project/             what setup places in a repo: config defaults, rules/, hookify/, lint/, agents/ (the AGENTS.md workflow section), baseline.md, conventions/<stack>/<area>.md (rendered by Define on first touch)
@@ -100,7 +103,7 @@ sdlc/
 ├── CHANGELOG.md  NOTICE.md  LICENSE  README.md
 ```
 
-Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `verify_freshness.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `secrets_guard.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
+Original to this plugin: the orchestrator and setting-up-projects skills (with `setting-up-projects/references/trimming-context.md` and `design-mode.md`), `managing-knowledge`, the `qa-tester`, `ui-reviewer`, `code-health-auditor`, `analyst`, `builder` and `releaser` agents, `commands/code-health.md`, `commands/intake.md`, `commands/observe.md`, `templates/queue-template.md`, `verify_freshness.py`, `globmatch.py`, `model_router.py`, `role_guard.py`, `prove_budget.py`, `session_status.py`, `trust_anchor.py`, `review_rounds.py`, `stuck_turn.py`, `memory_sync.py`, `user_answer.py`, `secrets_guard.py`, `commands/deploy.md`, everything in `scripts/`, `templates/project/`, `templates/knowledge/`, `templates/design-system-template.md`, `templates/backlog-template.md`, `templates/objects-template.md`, `migrations/`, `tests/`, `docs/`. Everything else is vendored; `NOTICE.md` says what came from where and what was changed.
 
 ## Dev loop
 

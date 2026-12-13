@@ -34,6 +34,15 @@ Autopilot is opt-in, and it isn't the Ralph loop ([11](#11-run-an-autonomous-loo
 
 **When it finishes,** Review and Ship are done. **The merge still waits for you**: say merge in a normal session (`/sdlc:start`).
 
+## 21. The closed loop: intake and observe
+
+Opt-in ([spec 14](../specs/14-closed-loop.md)): a repo that never runs these commands has no queue and works as before.
+
+1. **Intake.** `/sdlc:intake` gathers work sdlc already finds (open GitHub issues, filtered by config `intake.labels` when set; `todo.md`'s `## Open` lines; the newest code-health report's findings you haven't dismissed; observe findings) into `<docs>/queue.md`, one row per request with its source, a size and a priority. Nothing already queued, or named by an active feature, is added twice.
+2. **Approve.** You approve each row yourself: the `Approve item` question (Approve or Leave it), or type `approve Q-<n>`. No label, size or config key approves one. Like plan approval, the record is notice-level ([Limitations](Limitations.md)).
+3. **Run.** `/sdlc:start Q-<n>` runs one approved row through the four phases, the feature named `…-q<n>-…`. From a terminal, `python3 <plugin>/scripts/autopilot.py --queue [--permission-mode <mode>]` runs approved rows one at a time in fresh headless sessions (`/sdlc:start Q-<n> --autopilot`). It stops when no approved row is left, a feature is still active, the last item's PR is still open (one feature in flight until you merge or close it), an item blocks (`blocked: <reason>` in the queue, its question in the feature's open questions), a run leaves its row unchanged, or a trust-anchor notice is open. It never adds a permission-bypass flag.
+4. **Observe.** After you merge, `/sdlc:observe` (or `/sdlc:observe <feature>`) checks CI on the merge commit and on the default branch, reruns each acceptance test on the default branch in a temporary worktree (a failure is rerun at the merge commit to tell a regression from a later breakage), reads the deploy's `release.md` and the linked issue, and writes `observe.md` with `holds`, `regressed` or `inconclusive`. Each problem becomes a new queue row for you to approve. It never reverts, deploys, reopens, comments or touches your checkout.
+
 ## 11. Run an autonomous loop
 
 The **Ralph loop** repeats one task in the current session. It needs the companion plugin (`/plugin install sdlc-extras@sdlc`, then restart). Use it for one well-specified task with a finish a machine can check:

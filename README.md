@@ -84,7 +84,9 @@ Run `/sdlc:start` with no argument in a new session to resume where you left off
 | Command | Does |
 |---|---|
 | `/sdlc:setup` | Set the repo up once (`/sdlc:setup settings` shows every setting and changes one, `/sdlc:setup design` changes the design mode later, `/sdlc:setup deploy` how it deploys, `/sdlc:setup secrets` where its secrets live, `/sdlc:setup objects` turns on the domain model, `/sdlc:setup review-rounds` how many review rounds run before you decide, `/sdlc:setup review-budget` how long Review lets a command run, `/sdlc:setup models` which model each tier runs on, `/sdlc:setup mode` full or advisory, `/sdlc:setup skip` the review or PR steps this repo skips, `/sdlc:setup done` its Definition of Done, `/sdlc:setup team on|off` team mode, `/sdlc:setup checks solo|shared` how many checks a team gets, `/sdlc:setup approval` which plans wait for your approval, `/sdlc:setup guard` the opt-in guards) |
-| `/sdlc:start [request]` | Start work, or resume the active feature |
+| `/sdlc:start [request]` | Start work, or resume the active feature (`Q-<n>`: an approved queue item) |
+| `/sdlc:intake` | Collect waiting work (issues, todos, code-health and observe findings) into a queue you approve item by item (opt-in) |
+| `/sdlc:observe [feature]` | After a merge, check the feature against its record and queue what it finds; reads and reports only |
 | `/sdlc:status` | Where each feature stands |
 | `/sdlc:doctor` | Health check, with a fix for each problem |
 | `/sdlc:code-health [path …]` | Audit the whole codebase for what diff reviews never see (duplicated logic, slow data access, redundant tests, CI waste, dead code, stale rules and docs), and propose ranked fixes |

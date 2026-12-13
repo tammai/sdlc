@@ -52,6 +52,8 @@ Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differ
 | `prd` | The product doc's in-repo path, when setup used an existing PRD as it is (default `<docs_dir>/prd.md`) |
 | `baseline` | Baseline location (default `.sdlc/baseline.md`; a blank or non-string value means the default, and doctor warns). Ship, the trust anchor and CI read the file as it was at the feature's `Base:` |
 | `min_plugin_version` | Teammates on an older plugin get a warning |
+| `intake.labels` | `/sdlc:intake` collects only GitHub issues carrying one of these labels (default: every open issue) |
+| `observe.signals` | Outside services `/sdlc:observe` reads through their MCP servers (Sentry, PostHog, …); off by default |
 
 Why it's designed this way: ADRs [0001](../adr/0001-project-setup-upgrade-eject.md), [0002](../adr/0002-record-the-repos-own-commands.md), [0005](../adr/0005-greenfield-monorepo-layout.md), [0006](../adr/0006-split-sdlc-docs-from-machinery.md), [0007](../adr/0007-multi-tool-adapters.md). `scaffold.py` reference: [runbook](../runbook.md#setup-upgrade-eject-internals).
 

@@ -10,7 +10,9 @@ field the caller may fill. So:
     reply only when its id was recorded here, and only for the question whose header names that gate. Its answers
     then come from the dialog, since only the harness runs a tool and reports PostToolUse.
 Silent outside an active feature (at the project root, or at the gate root its config is read from: the
-workbench of an app repo the session started in), unless the trust anchor shows a config change waiting for a reply; any error: no output, which leaves the call allowed but
+workbench of an app repo the session started in), unless the trust anchor shows a config change waiting for a reply
+or the call asks an `Approve item` question (spec 14: a queue row's approval, often asked with no feature active); any
+error: no output, which leaves the call allowed but
 unrecorded, so its answer lifts nothing.
 """
 import json
@@ -23,6 +25,13 @@ import verify_freshness as vf  # sibling hook: project root
 STATE = os.path.join(".sdlc", ".work", "asked.json")
 KEEP = 50  # recorded ids; a PostToolUse follows its PreToolUse within the same turn
 TOOL = "AskUserQuestion"
+QUEUE_HEADER = "Approve item"  # plan_approval.py's queue question (spec 14, CLP-FR-005)
+
+
+def asks_queue_item(tool_input):
+    """The call holds a question headed `Approve item`: recorded whether or not a feature is active."""
+    return any(isinstance(q, dict) and (q.get("header") or "").strip().lower() == QUEUE_HEADER.lower()
+               for q in (tool_input or {}).get("questions") or [])
 
 
 def load(root):
@@ -72,7 +81,8 @@ def main():
         return
     gate = sdlc_scopes.gate_root(root) or root  # a workbench's app repo: its features wait at the workbench
     if not list(sdlc_layout.active(root)) and not (os.path.realpath(gate) != os.path.realpath(root)
-                                                   and list(sdlc_layout.active(gate))) and not config_notice_open(gate):
+                                                   and list(sdlc_layout.active(gate))) and not config_notice_open(gate) \
+            and not asks_queue_item(data.get("tool_input")):
         return  # setup asks too, before it ignores .sdlc/.work/
     if (data.get("tool_input") or {}).get("answers"):
         print(json.dumps({"hookSpecificOutput": {
