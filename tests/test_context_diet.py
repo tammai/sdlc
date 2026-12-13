@@ -79,7 +79,7 @@ class ContextDietTest(ProjectTestCase):
         self.assertLess(text.index("sdlc@sdlc"), text.index("wrangler"))  # plugins first, then the rest
         # Short enough to paste whole (3.30.1 smoke: ~50 rows came back merged): one row per enabled plugin, one for
         # those already off, one for personal sources, one for synced
-        self.assertEqual(by_source["1 plugin not enabled here"][1:], ["already off", "figma@claude-plugins-official"])
+        self.assertEqual(by_source["1 plugin not enabled here"][1:], ["already off", "figma"])
         self.assertIn("personal skills, commands and agents (1)", by_source)
         self.assertIn("synced from claude.ai (1)", by_source)
         self.assertEqual(len(rows), 8)  # 5 enabled plugins (x@y included), already off, personal, synced
@@ -88,7 +88,11 @@ class ContextDietTest(ProjectTestCase):
             "x@y": True, "code-review@claude-plugins-official": False,
             "rust-analyzer-lsp@claude-plugins-official": False, "playwright@claude-plugins-official": False})
         self.assertEqual(proposed["env"], {"A": "1"})  # every other setting kept
-        self.assertIn(json.dumps(proposed, indent=2), text)
+        # the change, not the whole file: a session replaced a 27-line JSON block with this sentence (3.30.1 smoke)
+        self.assertIn("Proposed change to `.claude/settings.local.json`: adds under `enabledPlugins` "
+                      '`"code-review@claude-plugins-official": false`', text)
+        self.assertIn("everything else in it stays.", text)
+        self.assertNotIn('"x@y"', text)  # an existing key isn't repeated
         self.assertEqual(sorted(out["off"]), ["code-review@claude-plugins-official",
                                               "playwright@claude-plugins-official",
                                               "rust-analyzer-lsp@claude-plugins-official"])

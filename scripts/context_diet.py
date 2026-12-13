@@ -329,6 +329,11 @@ def main():
     print(json.dumps(out, indent=1, ensure_ascii=False))
 
 
+def shortlist(names, n=4):
+    """The first n names, then how many more: a longer list came back cut by the session anyway (3.30.1 smoke)."""
+    return ", ".join(names[:n]) + (f" and {len(names) - n} more" if len(names) > n else "")
+
+
 def render(scan, verdicts, root):
     """The Show step's text, whole: the table, the proposed settings.local.json and the saving, built from the scan
     and the agent's verdicts ({"<plugin key>": {"verdict": "keep"|"off", "reason": "..."}}) for every enabled plugin
@@ -354,12 +359,12 @@ def render(scan, verdicts, root):
         raise ValueError("give a verdict, keep or off, with a reason, for each enabled plugin: " + ", ".join(missing))
     if idle:
         rows.append((1, 0, f"{len(idle)} plugin{'s' * (len(idle) != 1)} not enabled here", [], 0, "already off",
-                     ", ".join(idle)))
+                     shortlist([k.split("@")[0] for k in idle])))
     for kind, label, reason in (("personal", "personal skills, commands and agents", "can't be switched per project"),
                                 ("synced", "synced from claude.ai", "managed in claude.ai")):
         group = sorted([s for s in scan["sources"] if s["kind"] == kind], key=lambda s: -s["tokens"])
         if group:
-            names = ", ".join(f"{s['name']} {s['tokens']}" for s in group[:8]) + (", ..." if len(group) > 8 else "")
+            names = shortlist([f"{s['name']} {s['tokens']}" for s in group])
             rows.append((2, 0, f"{label} ({len(group)})", [], sum(s["tokens"] for s in group), "report",
                          f"{reason}: {names}"))
     table = ["| Source | Est. tokens/call | Verdict | Reason |", "|---|---|---|---|"]
@@ -374,7 +379,10 @@ def render(scan, verdicts, root):
     text = "\n".join(table + [
         "", f"Saving: about {saving} tokens per call" + (f", and {mcp_off} MCP server{'s' * (mcp_off != 1)}" if mcp_off else "")
         + (" (nothing to turn off)" if not off else "") + ".",
-        "", "Proposed `.claude/settings.local.json`:", "```json", json.dumps(proposed, indent=2), "```"])
+        "", "Proposed change to `.claude/settings.local.json`: " + (
+            "adds under `enabledPlugins` " + ", ".join(f"`\"{k}\": false`" for k in off if k not in
+                                                       (current.get("enabledPlugins") or {}))
+            + "; everything else in it stays." if off else "none.")])
     return {"question": text, "off": off, "proposed_settings": proposed}
 
 
