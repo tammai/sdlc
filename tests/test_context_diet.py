@@ -54,6 +54,67 @@ class ContextDietTest(ProjectTestCase):
         self.assertNotIn("docx", src)  # a synced skill is not a personal one
         self.assertEqual(out["problems"], [])
 
+    def render(self, verdicts):
+        self.write("verdicts.json", json.dumps(verdicts))
+        return subprocess.run([sys.executable, SCRIPT, "--home", self.path("home"), "--root", self.path("project"),
+                               "--render", self.path("verdicts.json")], capture_output=True, encoding="utf-8",
+                              errors="replace")
+
+    def test_render_prints_the_table_and_proposed_file_to_paste_into_the_question(self):
+        # 3.30.0 and 3.30.1 smoke: left to write the table itself, a session summarised it in prose
+        self.write("project/.claude/settings.local.json", json.dumps({"enabledPlugins": {"x@y": True}, "env": {"A": "1"}}))
+        p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"}, "x@y": {"verdict": "keep", "reason": "mine"},
+                         "playwright@claude-plugins-official": {"verdict": "off", "reason": "no browser tests here"}})
+        self.assertEqual(p.returncode, 0, p.stderr)
+        out = json.loads(p.stdout)
+        text = out["question"]
+        self.assertIn("| Source | Est. tokens/call | Verdict | Reason |", text)
+        rows = [line for line in text.splitlines() if line.startswith("| ") and "---" not in line][1:]
+        by_source = {r.split("|")[1].strip(): [c.strip() for c in r.split("|")[2:5]] for r in rows}
+        self.assertEqual(by_source["code-review@claude-plugins-official"][1], "duplicate")  # the script's verdict stands
+        self.assertEqual(by_source["rust-analyzer-lsp@claude-plugins-official"][1], "off")
+        self.assertEqual(by_source["playwright@claude-plugins-official"][1:], ["off", "no browser tests here"])
+        self.assertEqual(by_source["sdlc@sdlc"][1], "keep")
+        self.assertIn("+ 1 MCP", by_source["playwright@claude-plugins-official"][0])
+        self.assertLess(text.index("sdlc@sdlc"), text.index("wrangler"))  # plugins first, then the rest
+        # Short enough to paste whole (3.30.1 smoke: ~50 rows came back merged): one row per enabled plugin, one for
+        # those already off, one for personal sources, one for synced
+        self.assertEqual(by_source["1 plugin not enabled here"][1:], ["already off", "figma"])
+        self.assertIn("personal skills, commands and agents (1)", by_source)
+        self.assertIn("synced from claude.ai (1)", by_source)
+        self.assertEqual(len(rows), 8)  # 5 enabled plugins (x@y included), already off, personal, synced
+        proposed = out["proposed_settings"]
+        self.assertEqual(proposed["enabledPlugins"], {
+            "x@y": True, "code-review@claude-plugins-official": False,
+            "rust-analyzer-lsp@claude-plugins-official": False, "playwright@claude-plugins-official": False})
+        self.assertEqual(proposed["env"], {"A": "1"})  # every other setting kept
+        # the change, not the whole file: a session replaced a 27-line JSON block with this sentence (3.30.1 smoke)
+        self.assertIn("Proposed change to `.claude/settings.local.json`: adds under `enabledPlugins` "
+                      '`"code-review@claude-plugins-official": false`', text)
+        self.assertIn("everything else in it stays.", text)
+        self.assertNotIn('"x@y"', text)  # an existing key isn't repeated
+        self.assertEqual(sorted(out["off"]), ["code-review@claude-plugins-official",
+                                              "playwright@claude-plugins-official",
+                                              "rust-analyzer-lsp@claude-plugins-official"])
+        self.assertIn("and 1 MCP server", text)
+        # 3.30.1 smoke: the session added these itself when the text left them out
+        self.assertIn("and 1 language server no longer starts here", text)  # rust-analyzer: 0 tokens, still a server
+        os.remove(self.path("project/.claude/settings.local.json"))
+        p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"},
+                         "playwright@claude-plugins-official": {"verdict": "keep", "reason": "browser tests"}})
+        text = json.loads(p.stdout)["question"]
+        self.assertIn("(a new file).", text)
+        self.assertNotIn("everything else in it stays", text)
+
+    def test_render_refuses_an_enabled_plugin_left_without_a_verdict(self):
+        p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"}})
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("playwright@claude-plugins-official", p.stderr)
+        p = self.render({"sdlc@sdlc": {"verdict": "maybe", "reason": "?"},
+                         "playwright@claude-plugins-official": {"verdict": "off", "reason": "x"}})
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("keep or off", p.stderr)
+
     def test_security_guidance_is_a_companion_not_a_duplicate(self):
         # ADR 0041: sdlc relies on the upstream security-guidance plugin, so the diet never offers to turn it off
         key, cache = "security-guidance@claude-plugins-official", ".claude/plugins/cache"

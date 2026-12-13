@@ -636,6 +636,20 @@ class ScaffoldTest(ProjectTestCase):
         self.assertIn("guard.md", plan["ask"])
         self.assertNotIn("guard.md", plan["delete"])
 
+    def test_eject_dry_run_prints_a_summary_naming_every_file_and_keep(self):
+        # 3.30.1 smoke H5: told to "show the plan in a few lines", a session showed only a count
+        self.merged()
+        plan = self.sc("eject")
+        summary = plan["summary"]
+        for path in plan["delete"] + plan["ask"]:
+            self.assertIn(os.path.basename(path), summary)
+        for keep in plan["keep"]:
+            self.assertIn(keep, summary)
+        self.assertIn("Deletes", summary)
+        self.assertIn("Asks before deleting", summary)
+        self.assertIn("Keeps", summary)
+        self.assertNotIn("summary", self.sc("eject", "--apply"))  # only the dry run carries it
+
     def test_a_malformed_render_hash_is_refused(self):
         self.merged()
         lock = self.read_json(".sdlc/scaffold.lock.json")
