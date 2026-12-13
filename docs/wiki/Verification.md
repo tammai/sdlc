@@ -53,7 +53,7 @@ Applies only in a repo with an rspec `criteria.lock.json` (or `spec_lock` in `.s
 
 ### The freshness hook
 
-While the state file says `Current: Stage 3 – Review`, this is the only hook that can block you:
+While the state file says `Current: Stage 3 – Review`, this hook blocks the turn end (prove-budget, review-rounds and the trust anchor can block too, [Hooks](Hooks.md)):
 
 ```mermaid
 stateDiagram-v2

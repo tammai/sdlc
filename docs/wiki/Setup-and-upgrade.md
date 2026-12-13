@@ -11,7 +11,7 @@ flowchart LR
     W --> E["17 Eject"]
 ```
 
-Every one of these runs on its own branch and **merges locally without asking. Nothing is pushed.**
+Setup, upgrade and eject each run on their own branch and **merge locally without asking**; prune commits its deletions on the current branch. **Nothing is pushed.**
 
 ## 14. Adopt sdlc in an existing repo
 
@@ -24,7 +24,7 @@ Every one of these runs on its own branch and **merges locally without asking. N
 | **Baseline**: runs them and records what already fails in `.sdlc/baseline.md`. Features are judged only on **new** failures. A failing install or build stops setup | — |
 | **Audit**: explorer agents draft conventions, git-history gotchas, decisions, area rules | Approve, edit or drop each item |
 | **Existing AI config** (CLAUDE.md, AGENTS.md, Cursor rules, ADRs): one migration diff per source. Originals stay unless you say delete | Approve each diff |
-| **The rest**: rules, guardrails, lint snippets, allowlist, PRD, constitution, design system (UI only), knowledge, plugin enablement, context diet, deploy, secrets ([details](Project-setup.md#common-steps-both-modes)). Existing CI is left alone, with differing steps pointed out; a repo without CI is offered a workflow, and every repo the `sdlc invariants` check (inside that workflow, or its own beside existing CI) | Answer each question |
+| **The rest**: rules, guardrails, lint snippets, allowlist, PRD, constitution, design system (UI only), knowledge, review rounds, Definition of Done, plugin enablement, context diet, deploy, secrets, the `AGENTS.md` block ([details](Project-setup.md#common-steps-both-modes)). Existing CI is left alone, with differing steps pointed out; a repo without CI is offered a workflow, and every repo the `sdlc invariants` check (inside that workflow, or its own beside existing CI) | Answer each question |
 
 3. Try the loop end to end with a small S fix: `/sdlc:start …`.
 
@@ -87,6 +87,6 @@ Edited plugin files are asked about one by one. It fixes imports that pointed at
 
 Old plans and reports describe code that has since changed, and they can mislead agents searching the repo.
 
-1. `/sdlc:prune` lists features marked done on the main branch 45+ days ago (change with `--older-than 90d`), with the files it would delete: `plan-B<n>.md` and `qa-report.md`.
+1. `/sdlc:prune` lists features marked done on the main branch 45+ days ago (change with `--older-than 90d`), with the files it would delete: working files such as `plan-B<n>.md`, `plan.md`, `qa-report.md`, `test-report.md` and checklists.
 2. Pick which to prune. **The change file and the state file always stay.**
 3. It commits the deletions in one commit; git history keeps everything.

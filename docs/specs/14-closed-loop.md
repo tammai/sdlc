@@ -89,7 +89,7 @@ The owner's gates are D2's queue approval, the stops sdlc already makes (the pla
 
 ## Non-goals
 
-- Deploying, rolling back or operating production: observe reads and reports only. The PRD's non-goal would read "No automatic deploy or rollback; observe reads signals only" once observe ships.
+- Deploying, rolling back or operating production: observe reads and reports only. The PRD's non-goals say so.
 - Approving queue items by rule (D2).
 - Running several queue items at once (D4); revisit with worktrees once the loop has run for a while.
 - Bundling outside services: issues come through `gh`, outside signals through the services' own MCP servers, as `integrations.md` says.

@@ -18,8 +18,8 @@
 |---|---|
 | `code-explorer` | Brownfield setup's audit: trace existing code |
 | `code-health-auditor` | `/sdlc:code-health`: one lane of the codebase (code, tests, CI or knowledge), one agent per chunk, read-only; findings with `path:line`, cost, action, effort and confidence |
-| `code-reviewer` | Review: the code review (one full depth) with the shared reviewer brief; the security review with the security-only brief |
-| `ui-reviewer` | Review, when the diff touches UI files: design-system conformance, AI-slop styling, states, accessibility; screenshots on request |
+| `code-reviewer` | Review: the code review on L, from round 2 on S and M, and outside Claude Code (round 1 on S and M uses the built-in `/code-review`), one full depth with the shared reviewer brief; `/sdlc:review-pr` always; the security review with the security-only brief |
+| `ui-reviewer` | Review and `/sdlc:review-pr`, when the diff touches UI files: design-system conformance, AI-slop styling, states, accessibility; screenshots on request |
 | `qa-tester` | On request: runs the feature as a user would, without reading the code |
 | `analyst`, `builder`, `releaser` | Team mode (config `team`): Define, Build and Ship of an M or L feature, each a fresh agent the orchestrator coordinates, held to its role by the role guard |
 | `pr-test-analyzer`, `silent-failure-hunter` | `/sdlc:review-pr`, chosen by the diff |

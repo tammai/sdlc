@@ -36,12 +36,13 @@ CLAUDE.md                      tier 1, at most 60 lines (never touched by the pl
 
 ## `state.md`
 
-Resume depends on this file: one `Status: active` file resumes, several asks which, none starts a new feature. It is written once from the template, filled in Define, then changed only through `scripts/state.py`, which also writes the control contract ([spec 12](../specs/12-control-contract.md)).
+Resume depends on this file: one `Status: active` file resumes, several asks which, none starts a new feature. `state.py new` writes it in Define (an S feature gets no `Change:`, `Commands:`, `Started:`, `## Stages`, `## How the build runs` or `## Handoff`), sections such as `## UI mapping` are added by hand, then changed only through `scripts/state.py`, which also writes the control contract ([spec 12](../specs/12-control-contract.md)).
 
 ```markdown
 # <feature>
 Status: active
 Process: 3
+Slice criteria: <criterion IDs>   (spec-backed: what the slice owes, from state.py new --criteria)
 Change: <change>   (this feature's record for people)
 Track: S | M | L   (sized up because: <named signal, or "—">; footprint: <n> files)
 Approval floor: S | M | L   (only under config `approval` ml or always: the smallest track plan approval treats it as)
@@ -54,7 +55,6 @@ Owner: <git email of whoever advances it>
 Tool: <claude-code | codex | cursor | antigravity>
 Verified: <commit> tree <worktree tree at the last passing verify>
 Slice: B<n>   Slice base: <commit>   Slice gates: none   (work split into parts only)
-Slice criteria: <criterion IDs>   (spec-backed: what the slice owes, from state.py new --criteria)
 Current: Stage 1 – Define   (then Stage 2 – Build, Stage 3 – Review, Stage 4 – Ship)
 
 ## Stages            (1 Define, 2 Build, 3 Review, 4 Ship)

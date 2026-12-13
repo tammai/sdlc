@@ -14,7 +14,7 @@ sdlc sets up neither route below for you. Pick one:
   "extraKnownMarketplaces": {
     "sdlc": { "source": { "source": "github", "repo": "tammai/sdlc" } }
   },
-  "enabledPlugins": { "sdlc@sdlc": true, "sdlc-extras@sdlc": true, "sdlc-stepper@sdlc": true }
+  "enabledPlugins": { "sdlc@sdlc": true, "sdlc-extras@sdlc": true, "sdlc-stepper@sdlc": true, "security-guidance@claude-plugins-official": true }
 }
 ```
 

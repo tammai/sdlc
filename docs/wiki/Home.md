@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-    Y["You describe the work"] --> Z{"S · M · L"}
+    Y["You describe the work"] --> Z{"Trivial · S · M · L"}
     Z --> D["Define<br/>spec, ACs, tests, tasks"] --> B["Build<br/>tests fail, then pass"] --> R["Review<br/>picked from the diff"] --> S["Ship + Learn<br/>knowledge, commit, PR, CI"] --> PR(["PR open"])
     PR -.->|"your call"| M(["Merge"])
 ```
@@ -14,11 +14,11 @@ flowchart LR
 | | |
 |---|---|
 | **Sized to fit** | A small fix runs straight through. A feature or project gets a written plan first, and you approve it when the work is high-risk |
-| **Same four phases** | Define → Build → Review → Ship + Learn, on every change |
+| **Same four phases** | Define → Build → Review → Ship + Learn, on every change that alters behaviour (a typo or docs fix is just committed) |
 | **Spec-driven Define** | Analyze, write the spec and its acceptance criteria, write a test case for each, then plan the tasks |
 | **Test-first proof** | Each acceptance criterion's test is recorded failing before the code and passing after |
 | **Reviews from the diff** | Security, code, UI, or none, depending on what changed |
-| **A record per change** | One committed file says why the change was made and how it was checked |
+| **A record per change** | One committed file per S, M or L change says why it was made and how it was checked |
 | **A knowledge base that keeps up** | Before each ship, Learn distills what the change taught into the project's knowledge |
 | **Guardrails** | Hooks warn or block in real time on secrets, focused tests, and force-pushes to main |
 | **Any stack** | Uses the commands your repo already runs, per package in a monorepo, and generates CI from them |
