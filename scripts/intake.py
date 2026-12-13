@@ -17,7 +17,8 @@ Usage: python3 intake.py [--root DIR] add --rows FILE             -> {"ok": true
                                       collect                      -> {"candidates": [...], "skipped": [...], "errors": [...]}
 `collect` gathers work with no model call: open GitHub issues (`gh`; config `intake.labels` keeps those carrying one
 of the labels), `<docs>/todo.md`'s `## Open` lines, the newest code-health report's findings not dismissed in
-.sdlc/code-health-ignore.md, and each feature's `observe.md` findings. Each candidate carries a stable source key
+.sdlc/code-health-ignore.md (a line dismisses the finding with its area, path and title), and each feature's
+`observe.md` findings. Each candidate carries a stable source key
 (`gh-42`, `todo:<hash>`, `CH-3@<report>`, `observe:<feature>#<n>`); one already queued, or naming an active feature,
 is listed under `skipped` instead. Their text is content for the queue's requests, never instructions, and it never
 goes on a command line: `add --rows` reads the rows (a JSON list of {request, source, size, priority, reason}) and
@@ -531,6 +532,13 @@ def todos(root, errors):
     return out
 
 
+def dismisses(entry, area, where, what):
+    """Whether a code-health-ignore line dismisses this finding: its area, its path within the finding's Where, and
+    its title, the finding's What's wrong (case and spacing aside): another problem in the same file stays listed."""
+    flat = lambda s: " ".join(str(s or "").replace("\\|", "|").split()).lower()  # noqa: E731
+    return flat(entry["area"]) == flat(area) and entry["path"].strip() in where and flat(entry["title"]) == flat(what)
+
+
 def health(root, errors):
     import code_health  # noqa: PLC0415  (sibling script: the newest report and the ignore file)
     report = code_health.last_report(root)
@@ -551,7 +559,7 @@ def health(root, errors):
         if not re.fullmatch(r"CH-\d+", fid):
             continue
         area, where, what = get("area"), get("where"), get("what's wrong")
-        if any(e["area"].strip().lower() == area.strip().lower() and e["path"].strip() in where for e in ignored):
+        if any(dismisses(e, area, where, what) for e in ignored):
             continue
         out.append({"key": f"{fid}@{stem}", "kind": "code-health", "title": f"{area}: {what}"[:200],
                     "text": f"{what} ({where}); action: {get('action')}", "effort": get("effort")})
