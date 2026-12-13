@@ -2,6 +2,13 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workbench):
+- **A package path can't lead out of the codebase.** A `packages[].path` whose `..` leaves the separated codebase is refused where scopes are read: verify, `run-commands`, contract and accept run nothing and name it, doctor's `commands` row fails on it, and the freshness hook leaves the codebase out (security r1 S-2).
+- **Doctor finds plugin files at any depth.** Its `separated codebase` row looked only at the codebase's top; it now applies ship's rule to every file git tracks or would add there (`apps/web/.sdlc/`, a package's `.claude/rules/sdlc-*`), so it fails where ship would refuse (security r2).
+- **A failed clone leaves `.gitignore` as it was.** `scaffold.py separated <listed name>` added the `/<name>/` line before cloning and kept it when the clone failed; it now takes the line back, as a new entry already did (code r2 CR2-04).
+
 ## 3.30.2 — 2026-12-13
 
 No migration: only plugin scripts and skill text changed.
