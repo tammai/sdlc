@@ -371,18 +371,22 @@ def render(scan, verdicts, root):
     for _, _, label, mcp, tokens, verdict, reason in sorted(rows, key=lambda r: r[:3]):
         cost = str(tokens) + (f" + {len(mcp)} MCP" if mcp else "")
         table.append(f"| {label} | {cost} | {verdict} | {str(reason).replace('|', '/')} |")
-    current = read_json(os.path.join(root, ".claude", "settings.local.json"), required=False) or {}
+    local_path = os.path.join(root, ".claude", "settings.local.json")
+    exists = os.path.isfile(local_path)
+    current = (read_json(local_path, required=False) if exists else None) or {}
+    lsps = sum(1 for key in off if key.split("@")[0] in LSP_LANGUAGES)  # 0 tokens, yet each starts a server
     proposed = dict(current, enabledPlugins=dict(current.get("enabledPlugins") or {}))
     for key in off:
         proposed["enabledPlugins"].setdefault(key, False)  # a key the user set stays theirs
     saving = sum(s["tokens"] for s in scan["sources"] if s["kind"] == "plugin" and s["key"] in off)
     text = "\n".join(table + [
         "", f"Saving: about {saving} tokens per call" + (f", and {mcp_off} MCP server{'s' * (mcp_off != 1)}" if mcp_off else "")
+        + (f", and {lsps} language server{'s' * (lsps != 1)} no longer start{'s' * (lsps == 1)} here" if lsps else "")
         + (" (nothing to turn off)" if not off else "") + ".",
         "", "Proposed change to `.claude/settings.local.json`: " + (
             "adds under `enabledPlugins` " + ", ".join(f"`\"{k}\": false`" for k in off if k not in
                                                        (current.get("enabledPlugins") or {}))
-            + "; everything else in it stays." if off else "none.")])
+            + ("; everything else in it stays." if exists else " (a new file).") if off else "none.")])
     return {"question": text, "off": off, "proposed_settings": proposed}
 
 

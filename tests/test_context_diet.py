@@ -97,6 +97,14 @@ class ContextDietTest(ProjectTestCase):
                                               "playwright@claude-plugins-official",
                                               "rust-analyzer-lsp@claude-plugins-official"])
         self.assertIn("and 1 MCP server", text)
+        # 3.30.1 smoke: the session added these itself when the text left them out
+        self.assertIn("and 1 language server no longer starts here", text)  # rust-analyzer: 0 tokens, still a server
+        os.remove(self.path("project/.claude/settings.local.json"))
+        p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"},
+                         "playwright@claude-plugins-official": {"verdict": "keep", "reason": "browser tests"}})
+        text = json.loads(p.stdout)["question"]
+        self.assertIn("(a new file).", text)
+        self.assertNotIn("everything else in it stays", text)
 
     def test_render_refuses_an_enabled_plugin_left_without_a_verdict(self):
         p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"}})
