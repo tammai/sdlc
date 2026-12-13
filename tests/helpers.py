@@ -144,7 +144,8 @@ def write_config(root, accept=True, **values):
         record["_config"] = {"mode": mode, "skip": skip, "notices": [],
                              "approval": sdlc_scopes.approval_configured(root),
                              "review_budget": sdlc_scopes.budget_configured(root),
-                             "models_top": sdlc_scopes.models_configured(root)["top"]}
+                             "models_top": sdlc_scopes.models_configured(root)["top"],
+                             "control_app": sdlc_scopes.app_configured(root)}
         os.makedirs(os.path.dirname(anchor), exist_ok=True)
         with open(anchor, "w", encoding="utf-8") as f:
             json.dump(record, f)

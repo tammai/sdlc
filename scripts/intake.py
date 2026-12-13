@@ -12,6 +12,7 @@ Usage: python3 intake.py [--root DIR] add --rows FILE             -> {"ok": true
                                       block Q-<n> FEATURE --reason-file FILE
                                                                    -> {"ok": true, "id", "status"}
                                       next                         -> {"next": {id, request, source, size, priority} | null}
+                                      list                         -> {"rows": [{id, request, source, size, priority, status, digest}]}
                                       start Q-<n> FEATURE          -> {"ok": true, "id", "status"}  (spends the approval)
                                       done FEATURE                 -> {"ok": true, "id": "Q-002" | null}
                                       collect                      -> {"candidates": [...], "skipped": [...], "errors": [...]}
@@ -27,7 +28,9 @@ A row counts as approved only when hooks/plan_approval.py's store holds its key 
 owner's own answer (`Approve item`) or typed `approve Q-<n>`: `set Q-<n> approved` is refused without it, and `next`
 (the highest-priority approved row, oldest first on a tie) skips a row marked approved without it. The status in
 queue.md is display only. The approval holds for the row as the owner saw it: the store keeps a digest of its
-Request and Source, and an edited row needs approving again. A row whose ID isn't exactly `Q-<n>`, or a queue with
+Request and Source, and an edited row needs approving again. With a control app registered (config `control_app`,
+CLP-FR-014) the app's record of the owner's click is asked instead (hooks/control_app.py), and `list` gives it the
+rows and their digests. A row whose ID isn't exactly `Q-<n>`, or a queue with
 two rows of one ID, is refused.
 Ship's `done` marks only the row whose status says the feature runs it (`started: <f>`, `blocked: <reason> (<f>)`,
 `done: <f>`); for a feature with no such row it takes no lock and refuses nothing.
@@ -329,10 +332,33 @@ def approved_by(root, row):
     """How the owner approved queue row `row` as it reads now (`dialog` or `typed`), or None: the plan-approval
     store's word, for this row's digest."""
     import plan_approval  # noqa: PLC0415
+    import sdlc_scopes  # noqa: PLC0415
+    app = sdlc_scopes.control_app(root)
+    if app:  # CLP-FR-014: the control app's record of the owner's click on this row as it reads now
+        import control_app  # noqa: PLC0415
+        return "app" if control_app.ask(app, "queue", root, row["id"], digest(row))[0] else None
     entry = plan_approval.load(store_root(root)).get(store_key(root, row["id"]))
     if not isinstance(entry, dict) or entry.get("row") != digest(row):
         return None
     return entry.get("by") if entry.get("by") in plan_approval.BY else None
+
+
+def how_to_approve(root, qid):
+    import sdlc_scopes  # noqa: PLC0415
+    if sdlc_scopes.control_app(root):
+        return (f"approvals are the control app's (config control_app): the owner approves {qid} there, and the app "
+                "tells the session once they have; an answer in this session doesn't approve it")
+    return (f"ask with AskUserQuestion, header `Approve item`, options `Approve` and `Leave it`, naming {qid} in the "
+            f"question (or they type `approve {qid}`); only their answer approves it")
+
+
+def list_rows(root):
+    """Every row as it reads now, with the digest an approval of it is recorded under (a control app shows the
+    rows from this and records the owner's click with the digest, CLP-FR-014)."""
+    text = read_queue(root)
+    rows = canonical(text) if text else []
+    return {"rows": [dict({k: r[k] for k in ("id", "request", "source", "size", "priority", "status")},
+                          digest=digest(r)) for r in rows]}
 
 
 def spend(root, qid):
@@ -353,9 +379,8 @@ def set_status(root, qid, status):
             raise Refused(f"no queue: {queue_rel(root)}")
         row = find(text, qid)
         if status == "approved" and not approved_by(root, row):
-            raise Refused(f"{row['id']} has no approval from the owner for the row as it reads now: ask with "
-                          f"AskUserQuestion, header `Approve item`, options `Approve` and `Leave it`, naming {row['id']} "
-                          f"in the question (or they type `approve {row['id']}`); only their answer approves it")
+            raise Refused(f"{row['id']} has no approval from the owner for the row as it reads now: "
+                          + how_to_approve(root, row["id"]))
         write_queue(root, with_status(text, row, status))
     return {"ok": True, "id": row["id"], "status": status}
 
@@ -407,7 +432,7 @@ def start(root, qid, feature):
             raise Refused(f"{row['id']} is {row['status'] or 'empty'}, not approved: only an approved row starts")
         if not approved_by(root, row):
             raise Refused(f"{row['id']} is marked approved but the owner's approval isn't recorded for the row as it "
-                          f"reads now: ask again with header `Approve item` (or they type `approve {row['id']}`)")
+                          "reads now: " + how_to_approve(root, row["id"]))
         if not carries(feature, row):
             raise Refused(f"{feature} doesn't carry {row['id']}: name it <date>-<track>-q{number(row['id'])}-<slug>"
                           + (f" (or keep its {row['source'].split('#')[0]})" if row["source"].startswith("gh-") else ""))
@@ -628,6 +653,7 @@ def main(argv=None):
     s.add_argument("--reason-file", required=True)
     sub.add_parser("collect")
     sub.add_parser("next")
+    sub.add_parser("list")
     s = sub.add_parser("start"); s.add_argument("id"); s.add_argument("feature")
     s = sub.add_parser("done"); s.add_argument("feature")
     for p in sub.choices.values():
@@ -650,6 +676,8 @@ def main(argv=None):
             out = set_status(root, a.id, a.status)
         elif a.cmd == "next":
             out = next_row(root)
+        elif a.cmd == "list":
+            out = list_rows(root)
         elif a.cmd == "start":
             out = start(root, a.id, a.feature)
         elif a.cmd == "done":
