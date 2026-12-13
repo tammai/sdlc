@@ -9,6 +9,10 @@ Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workb
 - **Doctor finds plugin files at any depth.** Its `separated codebase` row looked only at the codebase's top; it now applies ship's rule to every file git tracks or would add there (`apps/web/.sdlc/`, a package's `.claude/rules/sdlc-*`), so it fails where ship would refuse (security r2).
 - **A failed clone leaves `.gitignore` as it was.** `scaffold.py separated <listed name>` added the `/<name>/` line before cloning and kept it when the clone failed; it now takes the line back, as a new entry already did (code r2 CR2-04).
 
+- **A feature begun before setup was committed no longer gets a trust-anchor notice for its config.** When the feature's `Base:` has no `.sdlc/config.json`, the trust anchor takes the commands, `docs_dir` and `done` as it first sees them, as it does `Track:` and `Risk:`; a later change is still a notice, and moving `Base:` is its own. Seen in the 3.18.0 smoke test F.
+- **`/sdlc:eject` removes the control contract's runtime files with their ignore lines.** `.sdlc/state/*.json`, `*.events.jsonl` and `*.commands/` showed as untracked once eject took back the lines that hid them. They are derived from the state file eject keeps, so they go with the lines, as `.sdlc/.work/` does; a file git tracks stays. The result lists them as `runtime_removed`. Seen in the 3.18.0 smoke test H5.
+- **Guarded changes see an old file newly hidden without a new ignore line.** A lint config or manifest older than the feature's Base, hidden by reordering `.gitignore` lines or deleting a `!` negation, counted neither by its time nor by a new line. Verify now asks git whether it ignored the file at Base, with Base's `.gitignore` files laid out in a temporary work tree (your index is never written); git failing there fails the run as `guarded changes not checked`.
+
 ## 3.30.2 — 2026-12-13
 
 No migration: only plugin scripts and skill text changed.

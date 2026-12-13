@@ -1012,6 +1012,31 @@ class ScaffoldTest(ProjectTestCase):
         self.assertFalse(os.path.exists(self.path(".sdlc/.work")))
         self.assertTrue(os.path.exists(self.path(".sdlc/config.json")))
 
+    def test_eject_removes_the_runtime_state_files_with_their_ignore_lines(self):
+        # 3.18.0 smoke test H5: the ignore lines went and the control contract's files showed as untracked
+        self.git("init", "-q")
+        self.setup_for_eject()
+        runtime = (".sdlc/state/*.json", ".sdlc/state/*.events.jsonl", ".sdlc/state/*.commands/")
+        self.sc("gitignore", "--add", *runtime)
+        self.write(".sdlc/state/login.md", "# login\nStatus: done\n")  # the feature's record: kept
+        self.write(".sdlc/state/kept.json", "{}")  # committed by the team before the line: tracked, kept
+        self.git("add", "-f", ".sdlc/state/kept.json")
+        self.write(".sdlc/state/login.json", "{}")
+        self.write(".sdlc/state/login.events.jsonl", "{}\n")
+        self.write(".sdlc/state/login.commands/c1.json", "{}")
+        out = self.sc("eject", "--apply")
+        self.assertEqual(sorted(out["runtime_removed"]), [".sdlc/state/login.commands/", ".sdlc/state/login.events.jsonl",
+                                                          ".sdlc/state/login.json"])
+        for line in runtime:
+            self.assertNotIn(line, self.read(".gitignore"))
+        for gone in (".sdlc/state/login.json", ".sdlc/state/login.events.jsonl", ".sdlc/state/login.commands"):
+            self.assertFalse(os.path.lexists(self.path(gone)), gone)
+        for kept in (".sdlc/state/login.md", ".sdlc/state/kept.json"):
+            self.assertTrue(os.path.exists(self.path(kept)), kept)
+        status = self.git("status", "--porcelain", "--untracked-files=all")
+        for runtime_file in ("login.json", "login.events.jsonl", "login.commands"):
+            self.assertNotIn(runtime_file, status)
+
     def test_eject_removes_a_linked_scratch_folder_but_not_its_target(self):
         # a committed link at .sdlc/.work: eject removes the link itself, after the lock is gone, never what it
         # points to, and finishes rather than crashing in rmtree

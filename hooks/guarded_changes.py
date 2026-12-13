@@ -105,6 +105,10 @@ def changed_files(root, base):
     stamp = git(root, "show", "-s", "--format=%ct", base)
     since = int(decode(stamp).strip() or 0) if stamp is not None else 0
     fresh = [n for n in entries if not n.endswith("/") and _mtime(root, n) >= since]
+    # One older than Base counts when git didn't ignore it at Base: a reordered .gitignore or a deleted `!` negation
+    # hides it with no line new (round-3 review L3)
+    old = [n for n in entries if not n.endswith("/") and n not in fresh]
+    fresh += sorted(visible_at_base(root, base, old)) if old else []
     untracked = {n for n in decode(new).split("\0") if n and not n.startswith(".sdlc/")} | set(fresh)
     names = {n for n in decode(diff).split("\0") if n and not n.startswith(".sdlc/")} | untracked
     return sorted(names), untracked, hidden, since
@@ -117,26 +121,91 @@ def _mtime(root, rel):
         return float("inf")  # can't tell: it counts
 
 
+def visible_at_base(root, base, paths):
+    """The `paths` (root-relative; a folder ends in `/`) git did not ignore at `base`: git's own decision, with the
+    .gitignore files `base` holds laid out in a temporary folder used as the work tree, and this repo's
+    .git/info/exclude and excludes file (they have no Base: their own change is judged by a file's time, as before).
+    The user's index and work tree are never touched. Raises NotChecked when git can't say."""
+    import shutil  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+    import gitq  # noqa: PLC0415
+    if not paths:
+        return set()
+    gitdir, prefix = git(root, "rev-parse", "--absolute-git-dir"), git(root, "rev-parse", "--show-prefix")
+    tree = git(root, "ls-tree", "-r", "-z", "--full-tree", base)
+    if gitdir is None or prefix is None or tree is None:
+        raise NotChecked(f"git couldn't read the ignore rules at {base}")
+    prefix = decode(prefix).strip()
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix="sdlc-ignore-at-base-"))
+    try:
+        for entry in decode(tree).split("\0"):
+            meta, _, path = entry.partition("\t")
+            parts = meta.split()
+            if len(parts) != 3 or parts[0] not in ("100644", "100755") or path.rsplit("/", 1)[-1] != ".gitignore":
+                continue  # a link named .gitignore isn't read by git either
+            blob = git(root, "cat-file", "blob", parts[2])
+            if blob is None or not mirror(tmp, path, blob):
+                raise NotChecked(f"couldn't lay out {path} as it was at {base}")
+        probes = {}
+        for p in paths:
+            top_rel = prefix + p.rstrip("/")
+            if not mirror(tmp, top_rel, None if p.endswith("/") else b""):
+                raise NotChecked(f"couldn't check {p} against the ignore rules at {base}")
+            probes[top_rel] = p
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, ".sdlc-no-index"))
+        for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
+            env.pop(var, None)
+        code, raw, _ = gitq.run(tmp, "check-ignore", "--no-index", "-z", "--stdin",
+                                input="\0".join(probes).encode("utf-8") + b"\0", timeout=30, text=False, env=env,
+                                prefix=gitq.BASE + ("--git-dir=" + decode(gitdir).strip(), "--work-tree=" + tmp))
+        if code not in (0, 1):  # an error or a stall: unread is not "not hidden"
+            raise NotChecked(f"git couldn't say what it ignored at {base}")
+        ignored = {n for n in decode(raw).split("\0") if n} if code == 0 else set()
+        return {p for top_rel, p in probes.items() if top_rel not in ignored}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def mirror(tmp, rel, body):
+    """Writes `body` (bytes; None: a folder) at `rel` under `tmp`, refusing a name that would leave it."""
+    parts = rel.split("/")
+    windows_odd = os.name == "nt" and ("\\" in rel or ":" in rel)  # a drive or a second separator there
+    if not rel or rel.startswith("/") or any(x in ("", ".", "..") for x in parts) or windows_odd:
+        return False
+    full = os.path.join(tmp, *parts)
+    try:
+        if body is None:
+            os.makedirs(full, exist_ok=True)
+        else:
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "ab") as f:  # a probe and a .gitignore never share a name; append keeps either whole
+                f.write(body)
+    except OSError:
+        return False
+    return True
+
+
 DEPENDENCY_FOLDERS = {"node_modules", "vendor", ".venv", "venv", "__pycache__", "dist", "build", "target", ".tox"}
 READ_CAP = 1 << 20  # a watched file is a small config: past this its first MB and size stand for it
 
 
 def watched_inside(root, folder, since, limit=200000):
-    """(fingerprint, fresh) of the files a guard watches by name inside a wholly ignored folder: their paths and
+    """(fingerprint, fresh, root-relative paths) of the files a guard watches by name inside a wholly ignored folder: their paths and
     contents (a link: its target text, never followed), "" when it holds none; fresh when one was written at or after
     `since` (Base's time). Past `limit` entries the fingerprint is "many:" and what was met so far, and it counts as
     fresh (unsure). The fingerprint is the item's id, so a later change to any of them asks again."""
-    seen, found, fresh = 0, [], False
+    seen, found, fresh, paths = 0, [], False, []
     for d, dirs, files in os.walk(os.path.join(root, folder)):
         dirs[:] = sorted(x for x in dirs if not os.path.islink(os.path.join(d, x)))
         for name in sorted(files):
             seen += 1
             if seen > limit:
-                return "many:" + short("\n".join(found)), True
+                return "many:" + short("\n".join(found)), True, paths
             if not any(fnmatch.fnmatchcase(name.lower(), w.lower()) for w in WATCHED if "/" not in w):
                 continue
             full = os.path.join(d, name)
             rel = os.path.relpath(full, root)
+            paths.append(rel.replace(os.sep, "/"))
             try:
                 st = os.lstat(full)
                 if os.path.islink(full):
@@ -148,7 +217,7 @@ def watched_inside(root, folder, since, limit=200000):
                 body, st = "unreadable", None
             found.append(f"{rel}:{body}")
             fresh = fresh or st is None or st.st_mtime >= since
-    return (short("\n".join(found)) if found else ""), fresh
+    return (short("\n".join(found)) if found else ""), fresh, paths
 
 
 def new_rule(root, base, folder, top):
@@ -180,8 +249,8 @@ def new_rule(root, base, folder, top):
 def hidden_items(root, base, hidden, since):
     """[(folder, rule or None, fingerprint)]: each wholly ignored folder (git lists it as one `dir/` entry, never its
     files) holding a file a guard watches, when that file was written since Base, whatever rule hides the folder
-    (.gitignore, .git/info/exclude, an excludes file, a reordered line), or when a committed .gitignore line new since
-    Base hides it. Dependency and build folders (node_modules, vendor, …) count only through a new rule: an install
+    (.gitignore, .git/info/exclude, an excludes file, a reordered line), when a committed .gitignore line new since
+    Base hides it, or when git didn't ignore that file at Base (visible_at_base). Dependency and build folders (node_modules, vendor, …) count only through a new rule: an install
     rewrites them. Raises NotChecked when git can't say."""
     if not hidden:
         return []
@@ -189,14 +258,21 @@ def hidden_items(root, base, hidden, since):
     code, top, _ = gitq.run(root, "rev-parse", "--show-toplevel", timeout=30)
     if code != 0:
         raise NotChecked("git couldn't name the repo's top folder")
-    found = []
+    found, unsure = [], []
     for folder in hidden:
-        mark, fresh = watched_inside(root, folder, since)
+        mark, fresh, paths = watched_inside(root, folder, since)
         if not mark:
             continue
         rule = new_rule(root, base, folder, top.strip())
         if rule or fresh and os.path.basename(folder.rstrip("/")) not in DEPENDENCY_FOLDERS:
             found.append((folder, rule, mark))
+        else:
+            unsure.append((folder, mark, paths))
+    # Older files, or a dependency folder, hidden with no line new (a reordered line, a deleted `!` negation): seen
+    # when git didn't ignore them at Base. The folder first: one ignored at Base hides all it holds, unwalked
+    open_folders = visible_at_base(root, base, [folder for folder, _, _ in unsure])
+    shown = visible_at_base(root, base, [p for folder, _, paths in unsure if folder in open_folders for p in paths])
+    found += [(folder, None, mark) for folder, mark, paths in unsure if shown & set(paths)]
     return found
 
 

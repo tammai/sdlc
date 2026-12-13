@@ -79,7 +79,7 @@ flowchart TD
 
 | Removed (the plugin's) | Kept (yours) |
 |---|---|
-| Generated rules, unedited guardrails, CI workflow, lint snippets, allowlist, plugin-enablement and `.gitignore` entries it added, the `AGENTS.md` block, the lock | `.sdlc/config.json`, PRD, constitution, design system, knowledge, baseline, area rules, every feature's change file and state |
+| Generated rules, unedited guardrails, CI workflow, lint snippets, allowlist, plugin-enablement and `.gitignore` entries it added (with the `.sdlc/.work/` scratch and the `.sdlc/state/` runtime files those lines hid), the `AGENTS.md` block, the lock | `.sdlc/config.json`, PRD, constitution, design system, knowledge, baseline, area rules, every feature's change file and state |
 
 Edited plugin files are asked about one by one. It fixes imports that pointed at deleted files and runs the verify commands. Afterwards, `/plugin uninstall sdlc` if you're done.
 

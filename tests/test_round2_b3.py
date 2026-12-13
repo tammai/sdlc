@@ -174,6 +174,57 @@ class ApprovalTest(ProjectTestCase):
         self.assertFalse(any(".npmrc" in label for label in found), found)
         self.assertFalse(any("node_modules/x" in label for label in found), found)
 
+    def test_an_old_file_newly_hidden_without_a_new_line_is_seen(self):
+        # round-3 review L3: reordering .gitignore lines or deleting a `!` negation hides an old untracked file with
+        # no new line; git's own decision at Base (Base's .gitignore files) tells it from one hidden all along
+        self.git("init", "-q", "-b", "main")
+        self.write(".gitignore", "*.json\n!.eslintrc.json\n!cfg/\ncfg/\n")
+        self.write("a.py", "x = 1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "a")
+        base = self.git("rev-parse", "HEAD")
+        if subprocess.run(["git", "-C", self.root, "cat-file", "-e", base]).returncode:
+            self.skipTest("Base isn't in this checkout")
+        self.write(".eslintrc.json", '{"rules": {}}\n')  # untracked and visible at Base
+        self.write("old.json", "{}\n")  # ignored at Base and now: not the feature's change
+        self.write("lib/package.json", '{"dependencies": {"y": "1"}}\n')  # visible at Base (the folder isn't hidden)
+        for rel in (".eslintrc.json", "old.json", "lib/package.json"):
+            os.utime(self.path(rel), (1, 1))  # written long before Base
+        guards = ["lint_config", "dependencies"]
+        found = [label for _, label in guarded_changes.items(self.root, base, guards)]
+        self.assertTrue(any("lint config .eslintrc.json" in label for label in found), found)  # untracked: seen
+        self.assertFalse(any("old.json" in label for label in found), found)
+        for ignore in ("*.json\n!cfg/\ncfg/\nlib/\n",  # the negation deleted, no line new for it
+                       "!.eslintrc.json\n*.json\n!cfg/\ncfg/\nlib/\n"):  # or reordered before the line it undid
+            self.write(".gitignore", ignore)
+            found = [label for _, label in guarded_changes.items(self.root, base, guards)]
+            self.assertTrue(any("lint config .eslintrc.json" in label for label in found), (ignore, found))
+            self.assertFalse(any("old.json" in label for label in found), found)
+            self.assertTrue(any("`lib/`" in label for label in found), found)  # a new line: seen before this too
+        # a folder hidden by reordering, its manifest old: seen through Base's decision too
+        self.write(".gitignore", "*.json\n!.eslintrc.json\ncfg/\n!cfg/\nlib/\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "cfg visible")
+        base = self.git("rev-parse", "HEAD")
+        self.write("cfg/.eslintrc.yml", "rules: {}\n")
+        os.utime(self.path("cfg/.eslintrc.yml"), (1, 1))
+        os.utime(self.path("cfg"), (1, 1))
+        found = [label for _, label in guarded_changes.items(self.root, base, guards)]
+        self.assertFalse(any("ignored folder cfg/" in label for label in found), found)
+        self.write(".gitignore", "*.json\n!.eslintrc.json\n!cfg/\ncfg/\nlib/\n")
+        with open(self.path(".git/index"), "rb") as f:
+            index = f.read()
+        found = [label for _, label in guarded_changes.items(self.root, base, guards)]
+        with open(self.path(".git/index"), "rb") as f:
+            self.assertEqual(f.read(), index)  # the user's index is never written
+        self.assertTrue(any("ignored folder cfg/" in label for label in found), found)
+        # git failing to answer at Base: not checked, never "not hidden"
+        real = guarded_changes.git
+        with mock.patch.object(guarded_changes, "git", side_effect=lambda root, *a: None if a[:1] == ("ls-tree",)
+                               else real(root, *a)):
+            with self.assertRaises(guarded_changes.NotChecked):
+                guarded_changes.items(self.root, base, guards)
+
     def test_review_leftovers(self):
         fast = 'import json, sys\nsys.stdin.read()\nprint(json.dumps({"systemMessage": "%s"}))\n'
         self.write("hooks/a.py", fast % "kept")
