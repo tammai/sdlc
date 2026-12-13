@@ -5,8 +5,10 @@ Every enabled skill, agent and command is listed by name and description in each
 plugins can add MCP servers. This estimates that cost per source (plugins, personal skills, claude.ai-synced
 plugins and skills) and reads what the project is, so /sdlc:context-diet (skills/setting-up-projects/references/trimming-context.md) can propose what to switch off.
 Only two verdicts are decided here: standalone copies of plugins sdlc bundles, and LSPs by language.
-Read-only. Usage: python3 context_diet.py [--home DIR] [--root DIR]
-Prints one JSON object. Stdlib only, Python 3.9+.
+Read-only. Usage: python3 context_diet.py [--home DIR] [--root DIR] [--render VERDICTS_JSON]
+Prints one JSON object. With --render, the agent's keep/off verdicts for the plugins left undecided give instead the
+Show step's question text whole (table, proposed settings.local.json, saving), so the user sees the table, not a
+retelling. Stdlib only, Python 3.9+.
 """
 import argparse
 import json
@@ -234,6 +236,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--home", help="home directory to read .claude from (default: CLAUDE_CONFIG_DIR, else ~)")
     ap.add_argument("--root", default=os.getcwd(), help="project directory (default: current)")
+    ap.add_argument("--render", metavar="VERDICTS_JSON",
+                    help="print the Show step's question text (table, proposed file, saving) from these verdicts")
     a = ap.parse_args()
     root = os.path.abspath(a.root)
     import scaffold  # noqa: PLC0415  (sibling script: the one Claude config-folder resolver)
@@ -313,10 +317,59 @@ def main():
         totals[s["kind"]] = totals.get(s["kind"], 0) + s["tokens"]
     totals["all"] = sum(totals.values())
     sys.stdout.reconfigure(encoding="utf-8")  # descriptions carry em-dashes; a cp1252 pipe can't encode them
-    print(json.dumps({"config_dir": config.replace(os.sep, "/"), "root": root.replace(os.sep, "/"),
-                      "sdlc_enabled": sdlc_on, "totals": totals, "sources": sources, "project": signals,
-                      "local_settings": local_settings(root), "problems": problems},
-                     indent=1, ensure_ascii=False))
+    out = {"config_dir": config.replace(os.sep, "/"), "root": root.replace(os.sep, "/"),
+           "sdlc_enabled": sdlc_on, "totals": totals, "sources": sources, "project": signals,
+           "local_settings": local_settings(root), "problems": problems}
+    if a.render:
+        try:
+            out = render(out, read_json(a.render, required=True) or {}, root)
+        except ValueError as e:
+            print(f"context_diet.py --render: {e}", file=sys.stderr)
+            sys.exit(2)
+    print(json.dumps(out, indent=1, ensure_ascii=False))
+
+
+def render(scan, verdicts, root):
+    """The Show step's text, whole: the table, the proposed settings.local.json and the saving, built from the scan
+    and the agent's verdicts ({"<plugin key>": {"verdict": "keep"|"off", "reason": "..."}}) for every enabled plugin
+    the script left undecided. A script verdict stands. Raises ValueError naming a plugin with no usable verdict."""
+    missing, rows, off, mcp_off = [], [], [], 0
+    for s in [s for s in scan["sources"] if s["kind"] == "plugin"]:
+        given = verdicts.get(s["key"]) if isinstance(verdicts.get(s["key"]), dict) else {}
+        if not s["enabled"]:
+            verdict, reason = "already off", "not enabled here"
+        elif s["verdict"]:
+            verdict, reason = s["verdict"], s["rule"]
+        elif given.get("verdict") in ("keep", "off") and str(given.get("reason") or "").strip():
+            verdict, reason = given["verdict"], str(given["reason"]).strip()
+        else:
+            missing.append(s["key"])
+            continue
+        if s["enabled"] and verdict in ("off", "duplicate"):
+            off.append(s["key"])
+            mcp_off += len(s.get("mcp") or [])
+        rows.append((0, -s["tokens"], s["key"], s, verdict, reason))
+    if missing:
+        raise ValueError("give a verdict, keep or off, with a reason, for each enabled plugin: " + ", ".join(missing))
+    for s in [s for s in scan["sources"] if s["kind"] != "plugin"]:
+        label = f"{s['type']} {s['name']}" if s["kind"] == "personal" else f"synced {s['name']}"
+        rows.append((1, -s["tokens"], label, s, "report",
+                     "personal: move it into the projects that use it" if s["kind"] == "personal"
+                     else "managed in claude.ai"))
+    table = ["| Source | Est. tokens/call | Verdict | Reason |", "|---|---|---|---|"]
+    for _, _, label, s, verdict, reason in sorted(rows, key=lambda r: r[:3]):
+        cost = str(s["tokens"]) + (f" + {len(s['mcp'])} MCP" if s.get("mcp") else "")
+        table.append(f"| {label} | {cost} | {verdict} | {str(reason).replace('|', '/')} |")
+    current = read_json(os.path.join(root, ".claude", "settings.local.json"), required=False) or {}
+    proposed = dict(current, enabledPlugins=dict(current.get("enabledPlugins") or {}))
+    for key in off:
+        proposed["enabledPlugins"].setdefault(key, False)  # a key the user set stays theirs
+    saving = sum(s["tokens"] for s in scan["sources"] if s["kind"] == "plugin" and s["key"] in off)
+    text = "\n".join(table + [
+        "", f"Saving: about {saving} tokens per call" + (f", and {mcp_off} MCP server{'s' * (mcp_off != 1)}" if mcp_off else "")
+        + (" (nothing to turn off)" if not off else "") + ".",
+        "", "Proposed `.claude/settings.local.json`:", "```json", json.dumps(proposed, indent=2), "```"])
+    return {"question": text, "off": off, "proposed_settings": proposed}
 
 
 if __name__ == "__main__":

@@ -2,6 +2,12 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **Context diet prints its table.** `context_diet.py --render <verdicts.json>` takes the session's keep or off verdicts for the plugins the script leaves undecided and prints the Show step's question whole: the table, the proposed `.claude/settings.local.json` and the saving. It refuses while an enabled plugin has no verdict. The session pastes that text into the question instead of writing the table itself: in the 3.30.0 and 3.30.1 smoke tests it put the table in a `preview` the client refused, then retold it in prose.
+- **`/sdlc:eject`'s dry run names what it would do.** The plan now has a `summary`: every file it deletes or asks about, by folder, the files it takes entries back from, and what it keeps. In the 3.30.1 smoke test a session showed only a count before asking.
+- **The runbook's plan-approval check names the track.** A one-function example is sized S and never reaches `Approve plan` unless the prompt says M.
+
 ## 3.30.1 — 2026-12-13
 
 No migration: the managed `sdlc.md` rule is regenerated on `/sdlc:upgrade`.
