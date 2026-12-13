@@ -5,15 +5,18 @@ Two ways in. A read that names the file: a content reader (`cat`, `head`, `grep 
 HEAD:.env`, PowerShell `Get-Content .\\.env`) or the Read and Grep tools on its path. A search that never names it but
 would include it: `grep -r` without an `--exclude` or `--include` that keeps every secrets file out, `rg` with hidden
 files and no ignore files (`-uu`) or a positive `-g` glob that matches one (a glob overrides the ignore rules, for the
-Grep tool's `glob` too), `git grep --no-index`, `find … -exec <reader>` or `find … | xargs <reader>` (PowerShell:
-`Get-ChildItem -Recurse | Select-String`; cmd: `findstr /s`) with no filter that keeps them out on every branch, and
-a reader over a dotfile glob (`cat .*`, `*` after `shopt -s dotglob` or in PowerShell). Commands that only look at the
-file (`ls`, `stat`, `test -f`, `git check-ignore`, `grep -q`/`-l`/`-c`), or write it (`sed -i`), pass.
+Grep tool's `glob` too), `ag -u`, `ack`, `ugrep -r`, `rgrep`, `git grep --no-index`, `find … -exec <reader>` or
+`find … | xargs <reader>` (also through filter stages, `$(find …)` and `while read`; PowerShell: `Get-ChildItem
+-Recurse | Select-String` or `| % { gc $_ }`; cmd: `findstr /s`) with no filter that keeps them out on every branch
+before the reader, and a reader over a dotfile glob (`cat .*`, `*` after `shopt -s dotglob` or in PowerShell).
+Commands that only look at the file (`ls`, `stat`, `test -f`, `git check-ignore`, `grep -q`/`-l`/`-c`, the Grep tool
+in `files_with_matches` or `count` mode), or write it (`sed -i`), pass.
 
 Best effort, like every guard that reads command text (knowledge/gotchas/hooks-read-command-text.md): an interpreter
 or script that opens the file gets past it, and the caller allows the call on any error here. A search is denied only
-when a secrets file exists under what it searches, found by a bounded walk (shallow folders first), so a repo without
-one never sees it.
+when a secrets file exists under what it searches, so a repo without one never sees it. Git lists them in a work
+tree (tracked, untracked and ignored files, nested repos through their own git); a bounded walk covers folders git
+ignores, and everything when git can't run there, and fails closed past its cap.
 """
 import collections
 import fnmatch
@@ -21,6 +24,8 @@ import glob
 import os
 import re
 import shlex
+import subprocess
+import time
 
 import role_guard  # the shell lexer the read-only guard uses
 
@@ -33,8 +38,13 @@ EXCLUDE_FROM_LIMIT = 64 * 1024
 
 READERS = {"cat", "tac", "head", "tail", "less", "more", "bat", "batcat", "nl", "strings", "xxd", "od", "hexdump",
            "grep", "egrep", "fgrep", "rg", "ag", "awk", "gawk", "sed", "cut", "sort", "uniq", "diff", "base64", "paste",
-           "column", "jq", "yq", "get-content", "gc", "type", "select-string", "sls", "findstr"}
-GREPS = {"grep", "egrep", "fgrep"}
+           "column", "jq", "yq", "get-content", "gc", "type", "select-string", "sls", "findstr", "ugrep", "ug", "rgrep",
+           "ack"}
+GREPS = {"grep", "egrep", "fgrep", "ugrep", "ug", "rgrep"}  # ugrep's options are grep's; rgrep is `grep -r`
+# a stage a piped file list goes on through: a filter, a `while read` loop, PowerShell's script-block stages
+PASS_ON = {"grep", "egrep", "fgrep", "sort", "uniq", "head", "tail", "sed", "awk", "gawk", "cut", "tr", "tee", "cat",
+           "read", "%", "foreach-object", "foreach", "where-object", "where", "?", "sort-object", "select-object",
+           "select", "tee-object"}
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "ag", "awk", "gawk", "sed"}
 PATTERN_FLAGS = {"-e", "-f", "--regexp", "--file"}  # case matters: -E and -F are other options
 GREP_SHORT_VALUES = "efdDABCm"  # short options whose value may follow in the same word (`-drecurse`, `-A3`)
@@ -71,6 +81,16 @@ RG_QUIET = {"-q", "--quiet", "-l", "-c", "--count", "--count-matches", "--files"
             "--files-without-match"}
 GIT_GREP_QUIET = {"-q", "--quiet", "-l", "-L", "-c", "--count", "--name-only", "--files-with-matches",
                   "--files-without-match"}
+AG_VALUE_FLAGS = {"-A", "-B", "-C", "-G", "-g", "-m", "-p", "-W", "--ignore", "--ignore-dir", "--file-search-regex",
+                  "--max-count", "--context", "--after", "--before", "--path-to-ignore", "--width", "--depth",
+                  "--pager", "--workers"}
+AG_SHORT_VALUES = "ABCGgmpW"
+AG_QUIET = {"-l", "-L", "-c", "--count", "--files-with-matches", "--files-without-matches", "--list-file-types"}
+ACK_VALUE_FLAGS = {"-A", "-B", "-C", "-m", "--type", "--ignore-dir", "--noignore-dir", "--ignore-file", "--max-count",
+                   "--context", "--after-context", "--before-context", "--type-set", "--type-add", "--type-del",
+                   "--output", "--match"}
+ACK_SHORT_VALUES = "ABCm"
+ACK_QUIET = {"-l", "-L", "-c", "-f", "-g", "--count", "--files-with-matches", "--files-without-matches"}
 UNKNOWN = re.compile(r"[$`]|" + re.escape(role_guard.SUB))
 
 INSTEAD = ("Search contents with plain `rg` or `git grep`, or the Grep tool where the session has one (no glob that "
@@ -91,17 +111,89 @@ ASSUMED = (".env", ".dev.vars")  # what a walk that stopped short with nothing f
 
 def secrets_under(root):
     """The paths, relative to `root` with `/`, of the secrets files under it ("" when `root` is one), shallow folders
-    first, at most MAX_DEPTH deep, dependency and build folders skipped; every walk in one call shares MAX_ENTRIES."""
+    first, dependency and build folders skipped. Listed through git where `root` is in a work tree; outside one, or
+    when git can't run, and in folders git ignores, a bounded walk (MAX_DEPTH deep, every walk in one call sharing
+    MAX_ENTRIES)."""
     if os.path.isfile(root):
         return [""] if is_secret(os.path.basename(root)) else []
     if root not in _walks["cache"]:
-        found, whole = _walk(root)
+        listed = _git_list(root)
+        found, whole = listed if listed is not None else _walk(root)
         if not found and not whole:  # fail closed: what wasn't walked may hold one
             _walks["assumed"].add(root)
             found = list(ASSUMED)
-        _walks["cache"][root] = found
+        _walks["cache"][root] = sorted(found, key=lambda p: (p.count("/"), p))
     _walks["used"] = _walks["used"] or root in _walks["assumed"]
     return _walks["cache"][root]
+
+
+GIT_TIMEOUT = 3  # each call; a timeout falls back to the walk
+GIT_BUDGET = 6  # all calls together: the hook has 10 s (hooks.json), and a hook past it lets the tool call through
+_git_deadline = [None]
+GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR",
+                "GIT_CEILING_DIRECTORIES", "GIT_NAMESPACE")
+STAGED = re.compile(r"^(\d{6}) [0-9a-f]{40,64} \d\t(.*)$", re.S)
+MAX_NESTED = 4
+
+
+def _git(root, *args):
+    """git's NUL-separated output in `root`, or None when it can't run there (no git, no work tree, an error)."""
+    now = time.monotonic()
+    if _git_deadline[0] is None:
+        _git_deadline[0] = now + GIT_BUDGET
+    left = min(GIT_TIMEOUT, _git_deadline[0] - now)
+    if left <= 0:
+        return None  # past the budget: the walk takes over, and fails closed at its cap
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV_DROP}
+    try:
+        p = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", root] + list(args), capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=left, env=env)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if p.returncode:
+        return None
+    return [e for e in p.stdout.decode("utf-8", errors="replace").split("\0") if e]
+
+
+def _git_list(root, nested=0):
+    """(the secrets files under `root`, whether that is all of them) through git: every tracked or untracked file it
+    lists by name, a nested repo or submodule through its own git, and each folder it ignores (but a dependency or
+    build folder) by the bounded walk; None when git can't list `root`."""
+    if nested > MAX_NESTED:
+        return None
+    files = _git(root, "ls-files", "-z", "--stage", "--others", "--exclude-standard")
+    ignored = _git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory") \
+        if files is not None else None
+    if ignored is None:
+        return None
+    found, whole = [], True
+
+    def add(prefix, result):
+        nonlocal whole
+        found.extend(f"{prefix}/{r}" if prefix else r for r in result[0])
+        whole = whole and result[1]
+
+    for entry in files:
+        m = STAGED.match(entry)
+        mode, path = (m.group(1), m.group(2)) if m else (None, entry)
+        folder = path.rstrip("/")
+        if mode == "160000" or path.endswith("/"):  # a submodule, or an untracked folder git won't enter: a repo
+            if os.path.basename(folder) in SKIP_DIRS or is_secret(os.path.basename(folder)):
+                continue
+            full = os.path.join(root, folder)
+            add(folder, _git_list(full, nested + 1) or _walk(full))
+        elif is_secret(os.path.basename(path)) and os.path.isfile(os.path.join(root, path)):
+            found.append(path)
+    for entry in ignored:
+        folder = entry.rstrip("/")
+        if not entry.endswith("/"):
+            if is_secret(os.path.basename(entry)):
+                found.append(entry)
+        elif folder in ("", "."):  # `root` is inside an ignored folder: git sees it whole
+            add("", _walk(root))
+        elif os.path.basename(folder) not in SKIP_DIRS and not is_secret(os.path.basename(folder)):
+            add(folder, _walk(os.path.join(root, folder)))
+    return found, whole
 
 
 def _walk(root):
@@ -386,7 +478,7 @@ def _short_quiet(args, longs, letters, value_letters):
 
 def _grep(verb, args, cwd):
     letters, values = _grep_short(args)
-    recursive = (bool(letters & {"r", "R"}) or "--recursive" in args or "--dereference-recursive" in args
+    recursive = (verb == "rgrep" or bool(letters & {"r", "R"}) or "--recursive" in args or "--dereference-recursive" in args
                  or values.get("d") == "recurse" or "recurse" in _option_values(args, {"--directories"}))
     if not recursive:
         return None
@@ -434,6 +526,31 @@ def _rg(args, cwd):
     return f"`rg` with hidden files and no ignore files would print {_names(found)}"
 
 
+def _ag(args, cwd):
+    """`ag` reads dotfiles and ignored files with -u, or --hidden with -U (--skip-vcs-ignores)."""
+    letters, _ = _grep_short(args, AG_SHORT_VALUES)
+    unrestricted = "u" in letters or "--unrestricted" in args
+    if not (unrestricted or "--hidden" in args and ("U" in letters or "--skip-vcs-ignores" in args)):
+        return None
+    if letters & set("lLc") or any(w in AG_QUIET for w in args):
+        return None
+    found = _found(cwd, _grep_operands(args, AG_VALUE_FLAGS, AG_SHORT_VALUES))
+    if not found or _covered(found, [(p, "name") for p in _option_values(args, {"--ignore"})]):
+        return None
+    return f"`ag` with hidden and ignored files would print {_names(found)}"
+
+
+def _ack(args, cwd):
+    """`ack` recurses by default and reads dotfiles whatever .gitignore says (its own filters aren't read here)."""
+    letters, _ = _grep_short(args, ACK_SHORT_VALUES)
+    if letters & set("lLcfg") or any(w in ACK_QUIET for w in args):
+        return None
+    found = _found(cwd, _grep_operands(args, ACK_VALUE_FLAGS, ACK_SHORT_VALUES))
+    if not found:
+        return None
+    return f"`ack` searches every text file and ignores .gitignore, so it would print {_names(found)}"
+
+
 def _git_grep(args, cwd):
     """`git grep` that reads files git ignores: --no-index without --exclude-standard, or --untracked with
     --no-exclude-standard."""
@@ -462,15 +579,35 @@ def _exec_words(expr, k):
     return expr[k + 1:end]
 
 
-def _reads(words):
+def _reads(words, depth=0):
     """Whether a command run on each listed file prints its contents: a reader (not a names-only grep), or a shell
-    or wrapper around one (`sh -c 'cat "$1"'`, `timeout 5 cat`)."""
+    or wrapper around one (`sh -c 'cat "$1"'`, `timeout 5 cat`); a shell's `-c` script is read for one, any other
+    shell counts as one."""
     words, _ = _strip(list(words))
     verb = _verb(words[0]) if words else ""
-    if verb in SHELL_C or verb in ("pwsh", "powershell", "cmd", "eval", "xargs"):
+    if verb in SHELL_C:
+        scripts = [words[n + 1] for n, w in enumerate(words[1:-1], 1) if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", w)]
+        return not scripts or depth >= 3 or any(_script_reads(x, depth + 1) for x in scripts)
+    if verb in ("pwsh", "powershell", "cmd", "eval", "xargs"):
         return True
     return verb in READERS and not (verb in GREPS and _grep_quiet(words[1:])) and not (
         verb == "rg" and _quiet(words[1:], RG_QUIET, "lcq"))
+
+
+def _script_reads(script, depth):
+    """Whether a shell script run on a listed file reads one: a reader or an input redirect in any of its
+    commands; a script the lexer can't read counts as one."""
+    try:
+        events = role_guard.lex(script, "sh")
+    except Exception:
+        return True
+    for part, targets in events:
+        if not isinstance(targets, list):
+            continue
+        inputs, words = _redirect(_words(part, "sh"), part)
+        if inputs or (words and _reads(words, depth)):
+            return True
+    return False
 
 
 def _find_branches(expr):
@@ -492,7 +629,7 @@ def _find_branches(expr):
             current.append(_find_branches(expr[k + 1:end - 1]))
             k = end
             continue
-        if w in ("-o", "-or"):
+        if w in ("-o", "-or", ","):  # `,` runs both lists on every file: each is a branch of its own
             branches.append(current)
             current = []
         else:
@@ -518,23 +655,40 @@ def _branch_filters(branch, negate=False):
     return negated, positive
 
 
+def _reader_at(branch):
+    """The index in a find branch of the first -exec running a reader (or of the group holding one), else None:
+    a filter after it runs too late to keep a file from it."""
+    for k, w in enumerate(branch):
+        if isinstance(w, list):
+            if any(_reader_at(b) is not None for b in w):
+                return k
+        elif w in FIND_EXEC and _reads(_exec_words(branch, k)):
+            return k
+    return None
+
+
 def _find_risk(args, cwd):
-    """(the secrets files a `find` would hand on, whether it runs a reader itself with -exec)."""
+    """(the secrets files a `find` would hand on, the ones it runs a reader on itself with -exec)."""
     n = 0
     while n < len(args) and not (args[n].startswith("-") or args[n] in ("!", "(")):
         n += 1
     roots, expr = args[:n] or ["."], args[n:]
-    exec_reader = any(w in FIND_EXEC and _reads(_exec_words(expr, k)) for k, w in enumerate(expr))
     found = _found(cwd, roots)
     if not found:
-        return [], exec_reader
+        return [], []
+    listing, read = [], []
     for branch in _find_branches(expr):
         if "-prune" in branch:  # a pruned branch hands on nothing to read
             continue
         negated, positive = _branch_filters(branch)
         if not (_covered(found, negated) or _misses(found, positive)):
-            return found, exec_reader
-    return [], exec_reader
+            listing = found
+        cut = _reader_at(branch)
+        if cut is not None:
+            negated, positive = _branch_filters(branch[:cut])
+            if not (_covered(found, negated) or _misses(found, positive)):
+                read = found
+    return listing, read
 
 
 def _gci_risk(args, cwd):
@@ -555,7 +709,12 @@ def _ps_params(verb, args):
     while k < len(args):
         w = args[k]
         if len(w) > 1 and w.startswith("-"):
-            full = next((p for p in params if p.startswith(w.lower())), None)
+            name, colon, value = w.partition(":")  # `-Path:.env` gives the value in the same word
+            full = next((p for p in params if p.startswith(name.lower())), None)
+            if full and colon:
+                named.append((full, value))
+                k += 1
+                continue
             if full and k + 1 < len(args):
                 named.append((full, args[k + 1]))
                 k += 2
@@ -564,6 +723,39 @@ def _ps_params(verb, args):
             positional.append(w)
         k += 1
     return named, positional
+
+
+def _ps_paths(verb, args):
+    """The paths a PowerShell reader is given (none: it reads the pipeline)."""
+    named, positional = _ps_params(verb, args)
+    if verb in ("select-string", "sls") and not any(k == "-pattern" for k, _ in named):
+        positional = positional[1:]
+    return positional + [v for k, v in named if k in ("-path", "-literalpath")]
+
+
+def _reader_operands(verb, args):
+    """A reader's path operands."""
+    if verb in GREPS:
+        return _grep_operands(args)
+    if verb == "rg":
+        return _grep_operands(args, RG_VALUE_FLAGS, RG_SHORT_VALUES)
+    if verb == "ack":
+        return _grep_operands(args, ACK_VALUE_FLAGS, ACK_SHORT_VALUES)
+    if verb == "ag":
+        return _grep_operands(args, AG_VALUE_FLAGS, AG_SHORT_VALUES)
+    operands = _operands(args)
+    return _pattern_dropped(operands, args) if verb in PATTERN_FIRST else operands
+
+
+def _consumes(verb, args, words, via_xargs, dialect):
+    """Whether a command reads the files a list piped or carried to it names: xargs running a reader, a PowerShell
+    reader given no path of its own, a reader whose operand the guard can't resolve (`cat "$f"`, `cat $(find .)`)."""
+    if via_xargs:
+        return _reads(words)
+    if dialect == "ps" and verb in PS_READERS:
+        paths = _ps_paths(verb, args)
+        return not paths or any(UNKNOWN.search(p) for p in paths)
+    return verb in READERS and any(UNKNOWN.search(w) for w in _reader_operands(verb, args))
 
 
 def _ps_read(verb, args, cwd):
@@ -660,13 +852,17 @@ def command_problem(command, cwd, dialect="sh", depth=0):
     except Exception:
         return None
     dotglob = dialect != "sh"  # PowerShell and cmd globs match dotfiles
-    outer, listing, reader = [], [], None
+    outer, listing, reader, in_docs = [], [], None, False
+    start, oldpwd, pushed, top = cwd, None, [], []
     for part, targets in events:
         if targets == "heredoc":  # a here-doc or here-string a shell reads is commands
+            in_docs = True
             found = reader and depth < 3 and command_problem(part, cwd, reader, depth + 1)
             if found:
                 return found
             continue
+        if in_docs:  # the line's here-docs are read: a shell before them read its own, not the next line's
+            reader, in_docs = None, False
         _walks["used"] = False  # set again by this command's own walks
         if targets is None:  # a subshell: a cd inside it ends with it
             if part == "(":
@@ -686,15 +882,32 @@ def command_problem(command, cwd, dialect="sh", depth=0):
         if not words:
             continue
         handed, listing = listing, []
+        if handed and _consumes(verb, args, words, via_xargs, dialect):
+            return f"a file list piped to `{verb}` would print {_names(handed)}"
+        if handed and (verb in PASS_ON or "$" in verb):  # a filter or a loop hands the list on
+            listing = handed
+            continue
         if len(words) == 1 and " " in words[0] and depth < 3:  # `watch 'cat .env'`: a command in one word
             found = command_problem(words[0], cwd, dialect, depth + 1)
             if found:
                 return found
             continue
-        if verb in role_guard.CHDIR:
+        if verb in role_guard.CHDIR or verb in ("popd", "pop-location"):
             operand = next((w for w in args if not w.startswith("-") and w.lower() != "/d"), None)
-            if operand and not UNKNOWN.search(operand):  # an unknown target keeps the folder the guard knows
+            before = cwd
+            if verb in ("popd", "pop-location"):
+                cwd = pushed.pop() if pushed else _top(start, top)
+            elif "-" in args and verb in ("cd", "chdir"):
+                cwd = oldpwd or _top(start, top)
+            elif operand and not UNKNOWN.search(operand):
                 cwd = _resolve(cwd, operand)
+            elif operand:  # a target the guard can't read: the top of the project, the widest place it could be
+                cwd = _top(start, top)
+            elif verb in ("cd", "chdir"):
+                cwd = os.path.expanduser("~")
+            if verb in ("pushd", "push-location"):
+                pushed.append(before)
+            oldpwd = before
             continue
         if verb == "shopt" and "-s" in args and "dotglob" in args:
             dotglob = True
@@ -712,20 +925,15 @@ def command_problem(command, cwd, dialect="sh", depth=0):
                 scripts = [args[n + 1] for n, w in enumerate(args[:-1]) if flag(w)]
             if not scripts and not any(not w.startswith("-") for w in args):
                 reader = inner  # a shell reading its commands from a here-doc: the line's here-docs are its
-            if handed and via_xargs:
-                return f"a file list piped to `{verb}` would print {_names(handed)}"
             for script in scripts:
                 found = depth < 3 and command_problem(script, cwd, inner, depth + 1)
                 if found:
                     return found
             continue
-        if handed and (via_xargs and _reads(words) or dialect == "ps" and verb in PS_READERS):
-            return f"a file list piped to `{verb}` would print {_names(handed)}"
         if verb == "find":
-            found, exec_reader = _find_risk(args, cwd)
-            if found and exec_reader:
-                return f"`find -exec` runs a reader on every file, so it would print {_names(found)}"
-            listing = found
+            listing, read = _find_risk(args, cwd)
+            if read:
+                return f"`find -exec` runs a reader on every file, so it would print {_names(read)}"
             continue
         if dialect == "ps" and verb in PS_LISTERS:
             listing = _gci_risk(args, cwd)
@@ -759,26 +967,30 @@ def command_problem(command, cwd, dialect="sh", depth=0):
             continue
         if verb == "sed" and any(re.match(r"^-[A-Za-z]*i", w) or w.startswith("--in-place") for w in args):
             continue  # an in-place edit prints nothing
-        reason = _grep(verb, args, cwd) if verb in GREPS else _rg(args, cwd) if verb == "rg" else None
+        searcher = {"rg": _rg, "ag": _ag, "ack": _ack}.get(verb)
+        reason = _grep(verb, args, cwd) if verb in GREPS else searcher(args, cwd) if searcher else None
         if reason:
             return reason
         if verb in READERS:
-            if verb in GREPS:
-                operands = _grep_operands(args)
-            elif verb == "rg":
-                operands = _grep_operands(args, RG_VALUE_FLAGS, RG_SHORT_VALUES)
-            else:
-                operands = _operands(args)
-                if verb in PATTERN_FIRST:
-                    operands = _pattern_dropped(operands, args)
-            for w in operands:
+            for w in _reader_operands(verb, args):
                 name = _named(cwd, w, dotglob)
                 if name:
                     return f"`{verb}` would print {name}"
     return None
 
 
+def _top(cwd, memo):
+    """The top of the work tree holding `cwd` (else `cwd`): where a `cd` the guard can't read may have gone, the
+    widest folder it knows (memo: a one-item list, so git runs once per command)."""
+    if not memo:
+        out = _git(cwd, "rev-parse", "--show-toplevel")
+        memo.append(os.path.normpath(out[0].strip()) if out else cwd)
+    return memo[0]
+
+
 def _tool_problem(tool, tin, cwd):
+    if tool == "Grep" and tin.get("output_mode") in ("files_with_matches", "count"):
+        return None  # names or counts only; a mode not given is denied, in case a host's default prints contents
     path = str(tin.get("file_path" if tool == "Read" else "path") or "")
     name = os.path.basename(path.replace("\\", "/").rstrip("/"))
     if path and is_secret(name) and not os.path.isdir(_resolve(cwd, path)):
@@ -804,6 +1016,6 @@ def problem(data):
     if not reason:
         return None
     if _walks["used"]:
-        reason = ("it searches more than the guard can walk (past 6 folders deep or 20,000 entries), so it takes a "
-                  f".env and a .dev.vars to be there, and {reason}")
+        reason = ("it searches more than the guard can walk (outside git or in a folder git ignores, past 6 folders "
+                  f"deep or 20,000 entries), so it takes a .env and a .dev.vars to be there, and {reason}")
     return f"sdlc secrets guard: {reason} into the chat, where it stays. {INSTEAD}"
