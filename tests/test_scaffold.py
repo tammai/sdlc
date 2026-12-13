@@ -1195,8 +1195,6 @@ class ScaffoldTest(ProjectTestCase):
         status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=self.root,
                                 capture_output=True, encoding="utf-8").stdout
         self.assertEqual(status, "")
-        # the same for /sdlc:setup deploy
-        self.assertEqual(self.sc("deploy", "--target", "vercel")["merged"], "sdlc/deploy into main")
         # a tree with uncommitted changes, an existing branch, or a start on the branch itself: refused, unrecorded
         self.write(".sdlc/config.json", json.dumps(dict(self.config(), note=1)))
         self.assertIn("commit or stash", self.sc("secrets", "--store", "none", expect=2)["refused"])

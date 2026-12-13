@@ -3632,23 +3632,17 @@ def cmd_deploy(p, a):
         if runbook is None:
             raise Refused(f"runbook {a.runbook!r} is not a file path inside the repo")
     deploy, invalid = stored_deploy(p)
-    out = {}
     if a.target is not None or a.env or runbook is not None:
-        def record():
-            if a.target is not None:
-                deploy["target"] = a.target
-            if a.env:
-                deploy["environments"] = envs
-            deploy["runbook"] = runbook or deploy["runbook"] or runbook_path(p.root, DEFAULT_RUNBOOK)
-            p.config = p.config or {}
-            p.config["deploy"] = {k: v for k, v in deploy.items() if v is not None}
-            p.save()
-        if ((p.lock or {}).get("setup") or {}).get("complete"):  # /sdlc:setup deploy: its own branch, merged
-            out.update(on_own_branch(p, "deploy", a.target or deploy["target"] or "environments", record))
-        else:
-            record()
+        if a.target is not None:
+            deploy["target"] = a.target
+        if a.env:
+            deploy["environments"] = envs
+        deploy["runbook"] = runbook or deploy["runbook"] or runbook_path(p.root, DEFAULT_RUNBOOK)
+        p.config = p.config or {}
+        p.config["deploy"] = {k: v for k, v in deploy.items() if v is not None}
+        p.save()
         deploy, invalid = stored_deploy(p)
-    out["deploy"] = deploy
+    out = {"deploy": deploy}
     if invalid:
         out["invalid"] = invalid
     return out
