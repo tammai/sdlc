@@ -2,7 +2,13 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.31.1 — 2026-12-14
+
+No migration: plugin scripts, hooks and command text only.
+
+Checked on 2026-12-14 on macOS:
+- **Tests:** the full suite (1303 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** kept minimal at the maintainer's request, and **passed**: A2 and B2, then the control app in a set-up repo on Sonnet with a fake app (`/sdlc:setup control-app` ran `scaffold.py control-app` and committed it; `settings` showed it pending until the trust anchor's reply; the session's `Approve plan` was denied with sdlc's reason; the app's record of the plan's digest let `advance 2` pass with `(app)`; a stopped app's refusal ends without `?.`). C and H weren't run, though `scaffold.py` and `commands/setup.md` changed: the change there is the new `control-app` command alone.
 
 Fixes for 3.31.0's known issues:
 - **The session's approval questions are denied while a control app counts.** `user_answer.py` denies `Approve plan` and `Approve item` in a repo whose accepted `control_app` is set, telling Claude to end the turn and wait for the app's message; the 3.31.0 smoke saw Claude ask once anyway, and only SDLC Loop's own hook denied it.
