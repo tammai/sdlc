@@ -77,6 +77,12 @@ class ContextDietTest(ProjectTestCase):
         self.assertEqual(by_source["sdlc@sdlc"][1], "keep")
         self.assertIn("+ 1 MCP", by_source["playwright@claude-plugins-official"][0])
         self.assertLess(text.index("sdlc@sdlc"), text.index("wrangler"))  # plugins first, then the rest
+        # Short enough to paste whole (3.30.1 smoke: ~50 rows came back merged): one row per enabled plugin, one for
+        # those already off, one for personal sources, one for synced
+        self.assertEqual(by_source["1 plugin not enabled here"][1:], ["already off", "figma@claude-plugins-official"])
+        self.assertIn("personal skills, commands and agents (1)", by_source)
+        self.assertIn("synced from claude.ai (1)", by_source)
+        self.assertEqual(len(rows), 8)  # 5 enabled plugins (x@y included), already off, personal, synced
         proposed = out["proposed_settings"]
         self.assertEqual(proposed["enabledPlugins"], {
             "x@y": True, "code-review@claude-plugins-official": False,

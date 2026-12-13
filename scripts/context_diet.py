@@ -333,32 +333,38 @@ def render(scan, verdicts, root):
     """The Show step's text, whole: the table, the proposed settings.local.json and the saving, built from the scan
     and the agent's verdicts ({"<plugin key>": {"verdict": "keep"|"off", "reason": "..."}}) for every enabled plugin
     the script left undecided. A script verdict stands. Raises ValueError naming a plugin with no usable verdict."""
-    missing, rows, off, mcp_off = [], [], [], 0
+    missing, rows, off, mcp_off, idle = [], [], [], 0, []
     for s in [s for s in scan["sources"] if s["kind"] == "plugin"]:
         given = verdicts.get(s["key"]) if isinstance(verdicts.get(s["key"]), dict) else {}
         if not s["enabled"]:
-            verdict, reason = "already off", "not enabled here"
-        elif s["verdict"]:
+            idle.append(s["key"])  # one row for them all: a long table came back retold (3.30.1 smoke)
+            continue
+        if s["verdict"]:
             verdict, reason = s["verdict"], s["rule"]
         elif given.get("verdict") in ("keep", "off") and str(given.get("reason") or "").strip():
             verdict, reason = given["verdict"], str(given["reason"]).strip()
         else:
             missing.append(s["key"])
             continue
-        if s["enabled"] and verdict in ("off", "duplicate"):
+        if verdict in ("off", "duplicate"):
             off.append(s["key"])
             mcp_off += len(s.get("mcp") or [])
-        rows.append((0, -s["tokens"], s["key"], s, verdict, reason))
+        rows.append((0, -s["tokens"], s["key"], s.get("mcp") or [], s["tokens"], verdict, reason))
     if missing:
         raise ValueError("give a verdict, keep or off, with a reason, for each enabled plugin: " + ", ".join(missing))
-    for s in [s for s in scan["sources"] if s["kind"] != "plugin"]:
-        label = f"{s['type']} {s['name']}" if s["kind"] == "personal" else f"synced {s['name']}"
-        rows.append((1, -s["tokens"], label, s, "report",
-                     "personal: move it into the projects that use it" if s["kind"] == "personal"
-                     else "managed in claude.ai"))
+    if idle:
+        rows.append((1, 0, f"{len(idle)} plugin{'s' * (len(idle) != 1)} not enabled here", [], 0, "already off",
+                     ", ".join(idle)))
+    for kind, label, reason in (("personal", "personal skills, commands and agents", "can't be switched per project"),
+                                ("synced", "synced from claude.ai", "managed in claude.ai")):
+        group = sorted([s for s in scan["sources"] if s["kind"] == kind], key=lambda s: -s["tokens"])
+        if group:
+            names = ", ".join(f"{s['name']} {s['tokens']}" for s in group[:8]) + (", ..." if len(group) > 8 else "")
+            rows.append((2, 0, f"{label} ({len(group)})", [], sum(s["tokens"] for s in group), "report",
+                         f"{reason}: {names}"))
     table = ["| Source | Est. tokens/call | Verdict | Reason |", "|---|---|---|---|"]
-    for _, _, label, s, verdict, reason in sorted(rows, key=lambda r: r[:3]):
-        cost = str(s["tokens"]) + (f" + {len(s['mcp'])} MCP" if s.get("mcp") else "")
+    for _, _, label, mcp, tokens, verdict, reason in sorted(rows, key=lambda r: r[:3]):
+        cost = str(tokens) + (f" + {len(mcp)} MCP" if mcp else "")
         table.append(f"| {label} | {cost} | {verdict} | {str(reason).replace('|', '/')} |")
     current = read_json(os.path.join(root, ".claude", "settings.local.json"), required=False) or {}
     proposed = dict(current, enabledPlugins=dict(current.get("enabledPlugins") or {}))
