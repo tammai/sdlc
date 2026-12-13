@@ -1,7 +1,7 @@
 # Todo
 
 ## Open
-- [ ] CLP-FR-014, the control app's side: sdlc asks a registered app (config `control_app`, `hooks/control_app.py`, built 2026-12-13); SDLC Loop still needs the `kind: approval` reply, the Approve button for plans (and later queue rows from `intake.py list`) and the nudge into tmux after a click, asked of its session on 2026-12-13. Then run it once with the real app: register, approve a plan in the app, see `advance 2` pass and an edited plan refused (2026-12-13)
+- [ ] CLP-FR-014, the control app's queue side: sdlc asks a registered app (config `control_app`, `hooks/control_app.py`); plan approval through SDLC Loop tried end to end on 2026-12-13 (the app denies the session's `Approve plan`, shows the plan, records the click, messages the session). Still to come in SDLC Loop: approving queue rows (from `intake.py list`) and a button that registers the app in a repo; then try the trust anchor's notice for `control_app` in a real session (2026-12-13)
 - [ ] Setup's deploy step, held to its text only (3.30.3 smoke C10 rerun, `/sdlc:setup deploy` and setup): Sonnet ran `scaffold.py deploy --target none` before the Deploy dialog; offered five targets (the tool takes four, so it retried); skipped the scaling-roadmap hosting rows; and `/sdlc:setup deploy` committed its runbook straight on main. Give deploy a `--propose` like secrets, refuse a record before the question, and make its own-branch commit after the runbook (a commit-and-merge in `deploy --target` was tried and dropped: the runbook comes after it) (2026-12-13)
 
 ## Done
