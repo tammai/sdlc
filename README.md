@@ -21,7 +21,7 @@ You describe the work; sdlc sizes it and asks you only at the decisions that mat
 - **Reviews picked from the diff.** Security, code, UI or none, depending on what the change touched.
 - **A record of every change.** Each change commits one file that says why it was made and how it was checked.
 - **A knowledge base that keeps up.** Before each ship, Learn distills what the change taught into the project's knowledge, so the next change starts from it.
-- **Guardrails.** Hooks warn or block in real time on secrets, focused tests and force-pushes to main.
+- **Guardrails.** Hooks warn or block in real time on secrets, focused tests and force-pushes to main, and a secrets guard keeps `grep -r`, `rg -uu`, `find -exec cat` or `cat .env` from printing a local `.env` or `.dev.vars` into the chat (best effort).
 - **Any stack, any repo shape.** Setup uses the commands your repo already runs, per package in a monorepo or per app repo in a workbench (one repo per app, an option beside the monorepo for new multi-app projects), and generates CI from them. Or keep sdlc out of the codebase entirely: a private workbench around it holds every sdlc file (separated setup).
 
 ## See it run
@@ -84,7 +84,9 @@ Run `/sdlc:start` with no argument in a new session to resume where you left off
 | Command | Does |
 |---|---|
 | `/sdlc:setup` | Set the repo up once (`/sdlc:setup settings` shows every setting and changes one, `/sdlc:setup design` changes the design mode later, `/sdlc:setup deploy` how it deploys, `/sdlc:setup secrets` where its secrets live, `/sdlc:setup objects` turns on the domain model, `/sdlc:setup review-rounds` how many review rounds run before you decide, `/sdlc:setup review-budget` how long Review lets a command run, `/sdlc:setup models` which model each tier runs on, `/sdlc:setup mode` full or advisory, `/sdlc:setup skip` the review or PR steps this repo skips, `/sdlc:setup done` its Definition of Done, `/sdlc:setup team on|off` team mode, `/sdlc:setup checks solo|shared` how many checks a team gets, `/sdlc:setup approval` which plans wait for your approval, `/sdlc:setup guard` the opt-in guards) |
-| `/sdlc:start [request]` | Start work, or resume the active feature |
+| `/sdlc:start [request]` | Start work, or resume the active feature (`Q-<n>`: an approved queue item) |
+| `/sdlc:intake` | Collect waiting work (issues, todos, code-health and observe findings) into a queue you approve item by item (opt-in) |
+| `/sdlc:observe [feature]` | After a merge, check the feature against its record and queue what it finds; reads and reports only |
 | `/sdlc:status` | Where each feature stands |
 | `/sdlc:doctor` | Health check, with a fix for each problem |
 | `/sdlc:code-health [path …]` | Audit the whole codebase for what diff reviews never see (duplicated logic, slow data access, redundant tests, CI waste, dead code, stale rules and docs), and propose ranked fixes |
