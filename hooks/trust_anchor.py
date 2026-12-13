@@ -300,6 +300,8 @@ def config_notice(root, saved, replied):
         entry["review_budget"] = sdlc_scopes.budget_committed(gate)
     if "models_top" not in entry:  # likewise the committed top tier
         entry["models_top"] = sdlc_scopes.top_committed(gate)
+    if "control_app" not in entry:  # a record from before CLP-FR-014: the committed control app is the accepted one
+        entry["control_app"] = sdlc_scopes.app_committed(gate)
     known = [g for g in entry["guards"] if g in sdlc_scopes.GUARDS]  # compared here; the rest kept for the version
     foreign = [g for g in entry["guards"] if g not in sdlc_scopes.GUARDS]  # that knows them (a mixed-version repo)
     want_guards = sdlc_scopes.guards_configured(gate)
@@ -307,6 +309,7 @@ def config_notice(root, saved, replied):
     want_approval = sdlc_scopes.approval_configured(gate)
     want_budget = sdlc_scopes.budget_configured(gate)
     want_top = sdlc_scopes.models_configured(gate)["top"]
+    want_app = sdlc_scopes.app_configured(gate)
     order = sdlc_scopes.APPROVALS
     if replied:
         shown = entry.pop("shown", None)
@@ -314,7 +317,8 @@ def config_notice(root, saved, replied):
             entry.update(mode=shown["mode"], skip=list(shown["skip"]), approval=shown.get("approval", entry["approval"]),
                          guards=list(shown.get("guards", known)) + foreign,
                          review_budget=shown.get("review_budget", entry["review_budget"]),
-                         models_top=shown.get("models_top", entry["models_top"]))
+                         models_top=shown.get("models_top", entry["models_top"]),
+                         control_app=shown.get("control_app", entry["control_app"]))
             ACCEPTED.append(shown)  # said to the agent now: the session status line was built at its start
         entry["notices"] = []
         notice = None
@@ -335,6 +339,9 @@ def config_notice(root, saved, replied):
         if want_top == "session" and entry["models_top"] != "session":
             relaxed.append(f"models: top tier {entry['models_top']} → session (reviews run on the session's model, "
                            "which may be below it)")
+        if want_app != entry["control_app"]:  # either way: it moves where plan and queue approvals come from
+            relaxed.append(f"control_app: {entry['control_app'] or 'none'} → {want_app or 'none'} (who records "
+                           "plan and queue approvals)")
         if not relaxed:
             if (want_mode, want_skip, want_approval, want_guards, want_budget, want_top) != (
                     entry["mode"], sorted(entry["skip"]), entry["approval"], sorted(known), entry["review_budget"],
@@ -347,7 +354,7 @@ def config_notice(root, saved, replied):
         else:
             notice = "; ".join(relaxed) + " (.sdlc/config.json)"
             entry["shown"] = {"mode": want_mode, "skip": want_skip, "approval": want_approval, "guards": want_guards,
-                              "review_budget": want_budget, "models_top": want_top}
+                              "review_budget": want_budget, "models_top": want_top, "control_app": want_app}
             fresh = notice not in entry.get("notices", [])
             entry["notices"] = [notice]
             notice = notice if fresh else None

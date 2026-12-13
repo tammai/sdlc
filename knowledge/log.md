@@ -68,3 +68,4 @@
 - 2026-12-13 add knowledge/gotchas/claude-code-tools-vary-by-build.md — no Grep tool and a refused preview in Claude Code 2.1.346 (from 3.30.1 release distill)
 - 2026-12-13 update .claude/rules/skills.md — text the user must see verbatim is printed short and complete by a script (PR #223 smoke runs)
 - 2026-12-13 update .claude/rules/hooks.md — a guard's subprocesses share a budget inside the hook timeout (from 3.30.3 release distill)
+- 2026-12-13 update .claude/rules/hooks.md — a gate asking another process trusts only an echoing reply and fails closed (from 3.31.0 release distill)

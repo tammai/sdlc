@@ -493,7 +493,8 @@ def valid_record(entry):
             and entry.get("approval", APPROVALS[0]) in APPROVALS
             and isinstance(entry.get("guards", []), list)  # a guard name this version doesn't know is skipped, not damage
             and _budget_value(entry.get("review_budget", BUDGET_DEFAULT)) is not None
-            and entry.get("models_top", MODEL_DEFAULTS["top"]) in MODEL_CHOICES["top"])
+            and entry.get("models_top", MODEL_DEFAULTS["top"]) in MODEL_CHOICES["top"]
+            and _app_value(entry.get("control_app")) == entry.get("control_app"))
 
 
 # Model tiers (ADR 0040): config `"models": {"top": …, "standard": …}`. `session` dispatches without a model, so the
@@ -549,6 +550,61 @@ def models(root):
     except Exception:
         out["top"] = MODEL_DEFAULTS["top"]
     return out
+
+
+# The control app (spec 14, CLP-FR-014): config `"control_app": {"endpoint_file": "<path>"}` names the file where the app
+# writes its socket's path. While one is registered, plan and queue approvals count only when the app says the owner
+# approved them (hooks/control_app.py). Any change to it, added, changed or removed, waits for the user's reply to the
+# trust anchor: it moves where approvals come from. Until then the accepted value holds.
+APP_INVALID = "invalid"  # a `control_app` there but malformed: approvals are refused until it is fixed (fail closed)
+
+
+def _app_value(raw):
+    """A `control_app` config value as the anchor keeps it: None (no app), the endpoint file's path as written, or
+    APP_INVALID."""
+    if raw is None:
+        return None
+    if raw == APP_INVALID:
+        return APP_INVALID
+    path = raw.get("endpoint_file") if isinstance(raw, dict) else raw if isinstance(raw, str) else None
+    if not isinstance(path, str) or not path.strip() or "\n" in path:
+        return APP_INVALID
+    return path.strip()
+
+
+def app_configured(root):
+    """The control app the working config at `root` names, accepted or not (see _app_value)."""
+    try:
+        raw = _config(root)
+        return _app_value(raw.get("control_app") if isinstance(raw, dict) else None)
+    except Exception:
+        return APP_INVALID
+
+
+def app_committed(root):
+    """The control app HEAD's committed config names (None when git can't say)."""
+    try:
+        raw = _committed_config(root)
+        return _app_value(raw.get("control_app")) if isinstance(raw, dict) else None
+    except Exception:
+        return None
+
+
+def app_accepted(root):
+    """The control app the user accepted here: the trust anchor's record (without one, HEAD's committed config)."""
+    entry = _anchor_entry(root)
+    if entry and "control_app" in entry:
+        return entry["control_app"]
+    return app_committed(root)
+
+
+def control_app(root):
+    """The control app approvals are asked of at `root`: the accepted one, whatever config says until the user
+    replied to the trust anchor's notice. None when none is. Never raises (APP_INVALID on an error: fail closed)."""
+    try:
+        return app_accepted(gate_root(root) or root)
+    except Exception:
+        return APP_INVALID
 
 
 # Review's command budget in seconds (ADR 0040, ADR 0012): config `review_budget`. Under the default is stricter and
