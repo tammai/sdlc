@@ -43,7 +43,9 @@ Then show:
 - **Personal skills, commands and agents** that look unrelated to this project, with their tokens. Remedy: move them into `.claude/skills/` of the projects that use them. They can't be switched off per project. Don't move them.
 - **Synced plugins and claude.ai skills**, with their tokens. These are managed in claude.ai and can't be switched here. Report only.
 
-Ask: write the file (all, some, none)? Text written before a question dialog can be hidden behind it, so the table and the proposed file go inside the dialog, in the question's own text, never in an option's `preview` (Claude Code 2.1.346 refuses a `preview` it can't show, and a retry then dropped the table: 3.30.0 smoke). If the question tool still refuses it, end the message with the table and ask as plain text instead. A one-line summary instead of them is not this step.
+The script prints the table, the saving and the change to the file (the keys it adds; the whole file is its `proposed_settings`, which step 4 writes): write your verdicts with the Write tool to `.sdlc/.work/diet-verdicts.json` (in a repo without `.sdlc/`, a file in your temp or scratch folder instead, never one left in the repo) (`{"<plugin key>": {"verdict": "keep" | "off", "reason": "<one line>"}}`, one entry for each enabled plugin without a script `verdict`), then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/context_diet.py" --render .sdlc/.work/diet-verdicts.json`. It refuses, naming them, while a plugin has no verdict. Personal and synced sources come in the same table as `report` rows; say under it which personal ones look unrelated.
+
+Ask: write the file (all, some, none)? Text written before a question dialog can be hidden behind it, so the table and the proposed change go inside the dialog: the question's own text is the printed `question`, pasted whole, never in an option's `preview` (Claude Code 2.1.346 refuses one) and never retold in your words (a prose summary instead of the table is not this step: 3.30.0 and 3.30.1 smoke). If the question tool refuses that text, end the message with it and ask as plain text instead.
 
 ## 4. Apply, only on approval
 

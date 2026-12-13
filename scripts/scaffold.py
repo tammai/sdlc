@@ -3928,10 +3928,34 @@ def _is_link(path):
     return stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) in (0xA0000003, 0xA000000C)  # junction, link
 
 
+def eject_summary(plan):
+    """The dry run's plan as the few lines the user sees, every file named by folder: told to "show the plan in a few
+    lines", a session showed only a count (3.30.1 smoke)."""
+    def by_folder(paths):
+        groups = {}
+        for path in paths:
+            folder, _, name = path.rpartition("/")
+            groups.setdefault(folder + "/" if folder else "", []).append(name)
+        return [f"  - `{folder or './'}` ({len(names)}): " + ", ".join(names) for folder, names in sorted(groups.items())]
+    lines = [f"Deletes {len(plan['delete'])} file{'s' * (len(plan['delete']) != 1)}:"] + by_folder(plan["delete"])
+    if plan["ask"]:
+        lines += ["Asks before deleting (edited since sdlc wrote them):"] + by_folder(plan["ask"])
+    unmerge = {}
+    for key, entries in plan["unmerge"].items():  # `.claude/settings.json` and `.claude/settings.json#plugin`: one file
+        if entries:
+            unmerge[key.split("#")[0]] = unmerge.get(key.split("#")[0], 0) + len(entries)
+    if unmerge:
+        lines.append("Takes back sdlc's entries from: " + ", ".join(f"`{f}` ({n})" for f, n in sorted(unmerge.items())))
+    if plan["outside"]:
+        lines.append("Leaves alone (a link out of the repo; unmerge by hand): " + ", ".join(plan["outside"]))
+    lines.append("Keeps: " + (", ".join(f"`{k}`" for k in plan["keep"]) or "nothing sdlc-made is here to keep"))
+    return "\n".join(lines)
+
+
 def cmd_eject(p, a):
     plan = eject_plan(p)
     if not a.apply:
-        return plan
+        return dict(plan, summary=eject_summary(plan))
     extra = [rel(p.root, x) for x in a.also or []]
     unknown = [x for x in extra if x not in plan["ask"]]
     if unknown:

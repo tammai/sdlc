@@ -2,6 +2,18 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## 3.30.2 — 2026-12-13
+
+No migration: only plugin scripts and skill text changed.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1259 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test: not run for the release commit, by the maintainer's call.** The changed scripts and skill text are byte-identical to commit f6bcf20 of PR #223, which was smoke-tested in real Claude Code 2.1.346 sessions on Sonnet: C4's table in a plain TypeScript repo and a set-up repo (four rounds; in the last, both sessions pasted the printed question whole, with no `preview`), and H5's eject dry run, twice (the go-ahead question carried the summary whole). This closes the 3.30.1 known issues.
+
+- **Context diet prints its table.** `context_diet.py --render <verdicts.json>` takes the session's keep or off verdicts for the plugins the script leaves undecided and prints the Show step's question whole: the table, the proposed `.claude/settings.local.json` and the saving. It refuses while an enabled plugin has no verdict. The table has one row per enabled plugin and one each for the plugins already off, personal sources and synced ones (four names each, then how many more); the file shows as the keys it adds, saying when it is new; the saving names the language servers that stop. Each was added after a smoke run in which the session cut or added that text itself; in the fourth, two sessions pasted the printed question whole. The session pastes that text into the question instead of writing the table itself: in the 3.30.0 and 3.30.1 smoke tests it put the table in a `preview` the client refused, then retold it in prose.
+- **`/sdlc:eject`'s dry run names what it would do.** The plan now has a `summary`: every file it deletes or asks about, by folder, the files it takes entries back from, and what it keeps; the go-ahead question carries it whole. In the 3.30.1 smoke test a session showed only a count before asking.
+- **The runbook's plan-approval check names the track.** A one-function example is sized S and never reaches `Approve plan` unless the prompt says M.
+
 ## 3.30.1 — 2026-12-13
 
 No migration: the managed `sdlc.md` rule is regenerated on `/sdlc:upgrade`.
