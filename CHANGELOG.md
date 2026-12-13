@@ -2,7 +2,14 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.30.1 — 2026-12-13
+
+No migration: the managed `sdlc.md` rule is regenerated on `/sdlc:upgrade`.
+
+Checked on 2026-12-13 on macOS:
+- **Tests:** the full suite (1256 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test, scoped to what the release changed**, in three parallel groups in real Claude Code 2.1.346 sessions in tmux on Sonnet, loading the checkout with `--plugin-dir`, at commit ca61201: A and B; C1–C6 and C10, D5 and H in C's repo; E1–E4 and E12 (twice) in a set-up repo. G, F and K were not run: the only `scaffold.py` change is `enable-plugin`'s output, which C4 and a direct check cover. Every **must** item passed. The fixes held: a bare `/sdlc:setup` resumed both interrupted setups, no question used a `preview`, `owned` listed each key once, the deny reason named `rg` and `git grep` first, and in both E12 runs the `Approve plan` dialog came before any test or source write.
+- **Known issues** (should items): C4's plugin table is still not shown: with `preview` gone, the question held a prose summary of the proposed keys instead of the table. `/sdlc:eject`'s dry run showed a one-line count, without the files or what it keeps. The runbook's E12 example is small enough that a session sizes it S unless the prompt names M.
 
 Fixes for the should-level issues the 3.30.0 smoke test found:
 - **The secrets guard names `rg` and `git grep` first.** Its reason, and the managed `sdlc.md` rule, offered the Grep tool first, which a Claude Code 2.1.346 session doesn't have; it now comes last, "where the session has one". Regenerated on `/sdlc:upgrade`.
