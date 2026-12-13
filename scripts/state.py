@@ -390,6 +390,27 @@ def approval_store(root):
     return sdlc_scopes.gate_root(root) or root
 
 
+def app_approval(root, feature, app):
+    """`app` when the registered control app says the owner approved this feature's plan file as it reads now;
+    refused otherwise, with the app's reason."""
+    import control_app  # noqa: PLC0415  (sibling hook module: the control app's answer)
+    import sdlc_layout  # noqa: PLC0415
+    plan = sdlc_layout.paths(root, feature)["change"]
+    try:
+        digest = control_app.plan_digest(os.path.join(root, plan))
+    except OSError:
+        raise Refused(f"plan approval is the control app's (config control_app), and {plan} can't be read: write "
+                      "the plan there first") from None
+    ok, why = control_app.ask(app, "plan", root, feature, digest, plan)
+    if ok:
+        return "app"
+    raise Refused(f"plan approval is the control app's (config control_app): {why}. The owner approves {plan} as it "
+                  "reads now in the app, which shows it; don't ask in this session (the app denies the question). End "
+                  "the turn: the app sends a message once the owner has approved, or asked for changes; then run this "
+                  "advance again. Any edit to the plan needs approving again. In an --autopilot session: block the "
+                  "part and end.")
+
+
 def plan_approval_by(root, feature, text):
     """How the user approved this feature's plan, when config's `approval` needs it; None when it doesn't. Refused
     when it needs one and none is recorded. The track it is judged at is the stricter of `Track:` and the floor."""
@@ -399,6 +420,9 @@ def plan_approval_by(root, feature, text):
     track = (re.search(r"^Track:\s*(\S+)", text, re.M) or [None, ""])[1].upper()
     if not (sdlc_scopes.needs_approval(policy, track) or sdlc_scopes.needs_approval(policy, approval_floor(text))):
         return None
+    app = sdlc_scopes.control_app(root)
+    if app:  # CLP-FR-014: the control app's record of the owner's click, for the plan as it reads now, and only that
+        return app_approval(root, feature, app)
     store = approval_store(root)
     feature = plan_approval.key(store, root, feature)  # `<nested path>/<name>` for a nested repo's feature
     by = plan_approval.approved(store, feature)

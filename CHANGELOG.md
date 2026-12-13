@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **A control app can hold the approvals (CLP-FR-014).** Config `"control_app": {"endpoint_file": "<path>"}` registers one, through the trust anchor (added, changed or removed, it counts once you reply). Then leaving Define (`state.py advance <f> 2`) and an approved queue row (`intake.py set … approved`, `next`, `start`) count only when the app says, over its unix socket (`kind: approval`, `hooks/control_app.py`), that you clicked Approve for that plan file or row as it reads now; your answer in the session no longer does. A closed, slow (2 s) or off-script app approves nothing, and the refusal says why. `intake.py list` prints each row with the digest the app records. SDLC Loop's side (the reply and the Approve button) is its own work. Spec 14, wiki Configuration and Limitations.
+
 ## 3.30.3 — 2026-12-13
 
 No migration: only plugin scripts, hooks and skill text changed. Fixes for the open todo items: the separated workbench's, spec 14's and the secrets guard's review tickets, and three 3.18.0 smoke-test findings.
