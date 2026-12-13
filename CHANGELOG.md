@@ -7,7 +7,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 No migration: only plugin scripts, hooks and skill text changed. Fixes for the open todo items: the separated workbench's, spec 14's and the secrets guard's review tickets, and three 3.18.0 smoke-test findings.
 
 Checked on 2026-12-13 on macOS:
-- **Tests:** the full suite (1291 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
+- **Tests:** the full suite (1294 tests, 4 skipped, Python 3.10, `tests/run_parallel.py`), `claude plugin validate .` and `hosts.py check`.
 - **Smoke test:** SMOKE_PLACEHOLDER
 
 Fixes for the separated workbench's review tickets (2026-12-01-l-separated-workbench):
@@ -37,6 +37,8 @@ Spec 14's review tickets (the closed loop: intake, autopilot, observe):
 - **This repo's PR recorded under a repo name still needs its merge commit.** A `## PRs` line whose URL names one of the clone's remotes is read as this repo's, so `observe.py run` refuses until the merge commit is fetched, as it does for `(workbench)`.
 - **A recorded PR is listed once.** observe matches this repo's PRs by number, so a bare-number `(workbench): 9` and its branch PR in another URL spelling are one PR.
 - Tests now read a recorded PR in a cloned app repo's folder and pin the issue events' `per_page=100`. Two tickets stay as spec 14 Known gaps: the queue lock's three-writer stale-takeover race (closing it needs a compare-and-swap that Windows and WSL don't share) and a forged `## PRs` line claiming a merge (the state file is agent-writable; binding it needs the control app's store, CLP-FR-014).
+
+- **Setup's secrets step is checked by the scripts, not only the text** (3.30.3 smoke C10, which failed on the first release commit). Setup asked the secrets store as a tab beside the PRD question, before deploy, and `/sdlc:setup secrets` committed straight to main. Now `scaffold.py secrets --propose` and `--store` are refused until the deploy step is done, a question dialog that bundles the `Secrets` question with another is denied, and in a set-up repo `scaffold.py secrets --store` (and `scaffold.py deploy`, for `/sdlc:setup deploy`) commits on its own branch `sdlc/<step>` and merges it locally itself.
 
 ## 3.30.2 — 2026-12-13
 

@@ -27,6 +27,21 @@ class UserAnswerTest(ProjectTestCase):
         self.assertIsNone(self.ask(answers={"Accept?": "Accept"}))
         self.assertFalse(os.path.exists(self.path(".sdlc/.work/asked.json")))
 
+    def test_the_secrets_question_bundled_with_another_is_denied(self):
+        # 3.30.3 smoke C10: setup asked the secrets store as a tab beside the PRD; denied with or without a feature
+        self.write(".sdlc/config.json", "{}")
+        secrets = {"question": "Where do the secrets live?", "header": "Secrets",
+                   "options": [{"label": "none"}, {"label": "env-file"}]}
+        prd = {"question": "Use this PRD?", "header": "PRD", "options": [{"label": "Yes"}, {"label": "No"}]}
+        bundled = lambda: decision(HOOK, "AskUserQuestion", {"questions": [prd, secrets]}, self.root,  # noqa: E731
+                                   tool_use_id="toolu_2")
+        self.assertEqual(bundled(), "deny")
+        self.assertIsNone(decision(HOOK, "AskUserQuestion", {"questions": [secrets]}, self.root, tool_use_id="t3"))
+        self.assertIsNone(decision(HOOK, "AskUserQuestion", {"questions": [prd, QUESTION]}, self.root,
+                                   tool_use_id="t4"))
+        self.write(".sdlc/state/login.md", STATE)
+        self.assertEqual(bundled(), "deny")
+
 
 if __name__ == "__main__":
     unittest.main()

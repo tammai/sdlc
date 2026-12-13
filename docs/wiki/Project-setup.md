@@ -82,7 +82,7 @@ The codebase gets no sdlc file, hook, rule, CI or lint import. `scaffold.py sepa
 | Design system | UI projects only ([with impeccable](#setup-with-impeccable)). In builtin mode it can make Storybook the living design system instead (`storybook` in [Configuration](Configuration.md)) |
 | Knowledge folder | Greenfield: includes a scaling roadmap (growth steps and the trigger for each) |
 | Deploy | Asks for the target (for example GCP Cloud Run) and each environment, routine or not. Seeds `knowledge/runbooks/deploy.md` |
-| Secrets | Asks where the project's secrets live (`bitwarden`, `1password`, `doppler`, the deploy target's own store, a `.env` file…), stored as `secrets.store`. With Bitwarden, Define shows its checks on every change. Nothing is installed and no command is rewritten. `/sdlc:setup secrets` changes it |
+| Secrets | Asks where the project's secrets live (`bitwarden`, `1password`, `doppler`, the deploy target's own store, a `.env` file…), stored as `secrets.store`. With Bitwarden, Define shows its checks on every change. Nothing is installed and no command is rewritten. Asked after deploy, in a dialog of its own. `/sdlc:setup secrets` changes it, in one commit on its own branch, merged locally |
 | Review rounds | Asks how many review rounds (2 to 3) run before you're asked; stored as `review_rounds` |
 | Definition of Done | Asks for the team's own bar beyond tests and review (a changelog line, docs updated…), up to 10 items, stored as `done`; every change ticks each with its evidence before Ship. `/sdlc:setup done` changes it |
 
