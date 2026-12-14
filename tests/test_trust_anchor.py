@@ -229,7 +229,7 @@ class TrustAnchorTest(ProjectTestCase):
         self.stop()  # docs_dir differs from Base here: accepted, so only the criterion is left to show
         self.prompt()
         self.assertIsNone(self.stop())
-        self.write("docs/sdlc/changes/login.md", change + "- **AC-002** logout works\n")
+        self.write("docs/sdlc/changes/login.md", change.replace("works", "sometimes works"))
         self.write(".sdlc/state/login.md", STATE.format(track="M", risk="low", base=self.base, stage=4)
                    .replace("Status: active", "Status: done"))
         out = self.stop()
@@ -248,6 +248,87 @@ class TrustAnchorTest(ProjectTestCase):
         self.assertIsNone(self.stop())
         self.write("docs/sdlc/changes/login.md", change.replace("works", "sometimes works"))
         self.assertIn("criteria or tests changed", self.stop()["systemMessage"])
+
+    CHANGE = ("# Change\n\n## Why\n\nLogin.\n\n## Decisions\n\n- cookie session\n\n## Acceptance criteria\n\n"
+              "- **AC-001** login works\n\n## Acceptance tests\n\n| AC | Test | Run |\n|---|---|---|\n"
+              "| AC-001 | t/login.test.ts › logs in | npm test |\n\n## Must never break\n\n- existing sessions\n\n"
+              "## Out of scope\n\n- SSO\n")
+
+    def in_review(self, change=None):
+        self.write("docs/sdlc/changes/login.md", change or self.CHANGE)
+        self.write(".sdlc/config.json", json.dumps({"docs_dir": "docs/sdlc"}))
+        self.write(".sdlc/state/login.md", STATE.format(track="M", risk="low", base=self.base, stage=3))
+        self.stop()  # docs_dir differs from Base here: accepted, so only the change file is left to show
+        self.prompt()
+        self.assertIsNone(self.stop())
+
+    def edit_change(self, old, new):
+        path = os.path.join(self.root, "docs/sdlc/changes/login.md")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn(old, text)
+        self.write("docs/sdlc/changes/login.md", text.replace(old, new, 1))
+
+    def test_editing_the_change_files_prose_in_review_is_not_a_notice(self):
+        self.in_review()
+        self.edit_change("- cookie session\n", "- cookie session, rotated on login (round 1 fix)\n")
+        self.edit_change("Login.\n", "Login, with the review's reason.\n")
+        self.edit_change("- SSO\n", "- SSO\n- rate limiting: a ticket from round 1\n")
+        self.assertIsNone(self.stop())
+
+    def test_adding_an_ac_with_its_test_row_is_shown_without_blocking(self):
+        self.in_review()
+        self.edit_change("- **AC-001** login works\n", "- **AC-001** login works\n- **AC-002** logout works\n")
+        self.edit_change("| AC-001 | t/login.test.ts › logs in | npm test |\n",
+                         "| AC-001 | t/login.test.ts › logs in | npm test |\n"
+                         "| AC-002 | t/login.test.ts › logs out | npm test |\n")
+        self.edit_change("- existing sessions\n", "- existing sessions\n- the remember-me cookie\n")
+        out = self.stop()
+        self.assertNotIn("decision", out)
+        self.assertIn("Stricter process", out["systemMessage"])
+        self.assertIn("nothing removed or reworded", out["systemMessage"])
+        self.assertIsNone(self.stop())
+        # the addition is the new anchor: taking it out again is a notice
+        self.edit_change("- **AC-002** logout works\n", "")
+        self.assertEqual(self.stop()["decision"], "block")
+
+    def test_rewording_removing_or_loosening_what_verify_reads_still_blocks(self):
+        cases = [
+            ("- **AC-001** login works\n", "- **AC-001** login mostly works\n"),  # reworded AC
+            ("- **AC-001** login works\n", "- **AC-001** login works\n  (best effort)\n"),  # amended AC
+            ("| AC-001 | t/login.test.ts › logs in | npm test |\n", ""),  # a test row removed
+            # verify takes an AC's last row: a second row for AC-001 replaces its test
+            ("| AC-001 | t/login.test.ts › logs in | npm test |\n",
+             "| AC-001 | t/login.test.ts › logs in | npm test |\n| AC-001 | manual | eyeballed |\n"),
+            # a new AC whose only row is a departure sets a recorded test aside
+            ("| AC-001 | t/login.test.ts › logs in | npm test |\n",
+             "| AC-001 | t/login.test.ts › logs in | npm test |\n| AC-002 | departure D-001 | acceptance/x |\n"),
+            ("- existing sessions\n", ""),  # a must-never-break line dropped
+            ("- SSO\n", "- SSO\n- FR-003: later\n"),  # a requirement set aside
+        ]
+        for old, new in cases:
+            with self.subTest(new=new):
+                self.in_review()
+                self.edit_change(old, new)
+                out = self.stop()
+                self.assertEqual(out["decision"], "block")
+                self.assertIn("criteria or tests changed", out["systemMessage"])
+                self.prompt()
+
+    def test_an_anchor_from_before_the_criteria_model_carries_over_without_a_notice(self):
+        import hashlib  # noqa: PLC0415
+        self.in_review()
+        path = os.path.join(self.root, ".sdlc/.work/trust-anchor.json")
+        with open(path, encoding="utf-8") as f:
+            record = json.load(f)
+        old = hashlib.sha256(self.CHANGE.rstrip().encode("utf-8")).hexdigest()  # what 3.31.3 stored
+        for key in ("spec_model", "spec_model_seen"):
+            record["login"].pop(key, None)
+        record["login"]["spec"] = record["login"]["spec_seen"] = old
+        self.write(".sdlc/.work/trust-anchor.json", json.dumps(record))
+        self.assertIsNone(self.stop())
+        self.edit_change("- **AC-001** login works\n", "- **AC-001** login mostly works\n")
+        self.assertEqual(self.stop()["decision"], "block")
 
     def test_only_checker_reports_carry_a_verdict(self):
         # The relay's diff facts and Define's explorer reports share the folder and have no VERDICT line

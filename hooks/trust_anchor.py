@@ -8,7 +8,9 @@ check, so this can't prevent a change; it makes one visible. For each active fea
     without blocking, since they approved it already
   - `.sdlc/baseline.md` lists a failing test it didn't at the feature's `Base:` commit (it may only shrink)
   - the commands in `.sdlc/config.json` differ from those at `Base:` (a Base with no config: from those first seen)
-  - `change.md` above its review sections (its criteria and tests) changed after the feature entered Review (Stage 3)
+  - `change.md`'s AC entries, acceptance-test rows, must-never-break lines or Out of scope requirement IDs changed after
+    the feature entered Review (Stage 3); only adding ACs, their rows or must-never-break lines is shown without
+    blocking, like a stricter field; the record's prose (Why, Decisions, Failure modes) isn't watched
   - the feature left Review while code differed from its last full test run, or moved past Review without a
     passing full run of the current code, at every size (that run is Review's evidence)
   - leaving Review while the latest round of a review's report says `VERDICT: FAIL`, unless the user waived it
@@ -160,11 +162,20 @@ def check(root, name, text, anchor, shown):
     if spec is not None:  # the Definition of Done is ticked at Ship, after Review began: not part of the anchor
         import sdlc_scopes  # noqa: PLC0415  (one heading rule with ship.py)
         spec = re.sub(sdlc_scopes.DONE_HEADING + r".*?(?=^##\s|\Z)", "", spec, flags=re.M | re.S).rstrip()
-    digest = hashlib.sha256(spec.encode("utf-8")).hexdigest() if spec is not None else None
-    anchor["spec_seen"] = digest
+    model = spec_model(spec) if spec is not None else None
+    digest = hashlib.sha256(json.dumps(model, sort_keys=True).encode("utf-8")).hexdigest() if spec is not None else None
+    if "spec" in anchor and "spec_model" not in anchor and spec is not None and anchor["spec"] == hashlib.sha256(
+            spec.encode("utf-8")).hexdigest():  # an anchor from before 3.31.4 (the whole text's digest), unchanged
+        anchor.update(spec=digest, spec_model=model)
+    anchor["spec_seen"], anchor["spec_model_seen"] = digest, model
     if st is not None and st >= sdlc_layout.REVIEW:
         first = anchor.setdefault("spec", digest)
-        if digest != first:
+        anchor.setdefault("spec_model", model)
+        if digest != first and only_added(anchor.get("spec_model"), model):
+            anchor["spec"], anchor["spec_model"] = digest, model  # the new anchor: removing one later still shows
+            shown.append("change.md gained acceptance criteria, their test rows or must-never-break lines "
+                         "(nothing removed or reworded)")
+        elif digest != first:
             notices.append("change.md's criteria or tests changed after the feature entered Stage 3")
     prev = anchor.get("stage")
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -191,6 +202,66 @@ def check(root, name, text, anchor, shown):
     anchor["stage"] = st
     anchor["stop_time"] = now
     return notices
+
+
+AC_ENTRY = re.compile(r"^\s*[-*+]\s+\*\*(AC-\d{3})\*\*")  # spec_lock.AC_ENTRY's shape: `- **AC-001** …`
+TABLE_ROW = re.compile(r"^\s*\|\s*(AC-\d{3})\s*\|(.*?)\|(.*?)\|\s*$")  # verify.py's acceptance-table row
+# What verify reads as setting a requirement aside in `## Out of scope`: an FR or a spec criterion ID
+SET_ASIDE = re.compile(r"\bFR-\d{3}\b|\bF-[A-Z][A-Z0-9]*-[0-9]+\.AC[0-9]+\b")
+WATCHED = ("Acceptance criteria", "Acceptance tests", "Must never break", "Out of scope")
+
+
+def section_lines(text, heading):
+    m = re.search(rf"^##[ \t]+{re.escape(heading)}[ \t]*$(.*?)(?=^##\s|\Z)", text, re.M | re.S | re.I)
+    return None if m is None else [line.rstrip() for line in m.group(1).splitlines() if line.strip()]
+
+
+def spec_model(text):
+    """What verification and the reviews trust in a change file: its AC entries, acceptance-test rows, must-never-break
+    lines and the Out of scope lines that set a requirement aside. Why, Decisions, Failure modes and the rest of Out of
+    scope are the record's prose, edited through Review without a notice. A file with none of those sections (an
+    intents spec.md) is watched whole."""
+    found = {h: section_lines(text, h) for h in WATCHED}
+    if all(v is None for v in found.values()):
+        return {"whole": [line.rstrip() for line in text.splitlines() if line.strip()]}
+    acs, other, current = {}, [], None
+    for line in found["Acceptance criteria"] or []:
+        m = AC_ENTRY.match(line)
+        if m:
+            current = m.group(1)
+            acs[current] = acs.get(current, "") + line  # a repeated ID keeps both: any change to either shows
+        elif current:
+            acs[current] += "\n" + line
+        else:
+            other.append(line)
+    return {"acs": acs, "ac_other": other, "rows": found["Acceptance tests"] or [],
+            "never": found["Must never break"] or [],
+            "aside": sorted(line for line in found["Out of scope"] or [] if SET_ASIDE.search(line))}
+
+
+def only_added(before, after):
+    """True when `after` only adds checks to `before`: new ACs, test rows for new ACs (verify takes an AC's last row,
+    so a row added for an AC that had one, or a departure row, can relax it), new must-never-break lines. Nothing
+    removed, reworded or set aside. Order doesn't count."""
+    from collections import Counter  # noqa: PLC0415
+    if not before or not after or set(before) != set(after) or "whole" in after:
+        return False
+    if after["ac_other"] != before["ac_other"] or after["aside"] != before["aside"]:
+        return False
+    if any(after["acs"].get(ac) != text for ac, text in before["acs"].items()):
+        return False
+    if Counter(before["never"]) - Counter(after["never"]):
+        return False
+    old_rows = Counter(before["rows"])
+    if old_rows - Counter(after["rows"]):
+        return False
+    had_row = {m.group(1) for m in map(TABLE_ROW.match, before["rows"]) if m}
+    for line in (Counter(after["rows"]) - old_rows).elements():
+        m = TABLE_ROW.match(line)
+        if not m or m.group(1) in had_row or m.group(1) in before["acs"] or re.search(
+                r"departure\s+D-\d{3,}", m.group(2), re.I):
+            return False
+    return True
 
 
 # The reviews' reports (review.md); the folder also holds the diff facts and explorer reports, with no VERDICT
@@ -367,7 +438,7 @@ def accept(anchor):
     """The user has seen the notices: what they flagged becomes the new anchor."""
     anchor["fields"] = anchor.get("fields_seen", anchor.get("fields", {}))
     for seen, ok in (("baseline_seen", "baseline_ok"), ("commands_seen", "commands_ok"), ("spec_seen", "spec"),
-                     ("untested_seen", "untested_ok")):
+                     ("spec_model_seen", "spec_model"), ("untested_seen", "untested_ok")):
         if seen in anchor:
             anchor[ok] = anchor[seen]
     anchor["notices"] = []

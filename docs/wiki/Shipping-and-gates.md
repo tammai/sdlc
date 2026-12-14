@@ -49,7 +49,8 @@ The agent explains what changed and why, then asks in a `Trust anchor` dialog. I
 | `Track:` down, `Risk:` high → low, or `Top model:`, `Base:`, `Process:` changed | Once |
 | A failing test added to `.sdlc/baseline.md` (a baseline config's `baseline` moved elsewhere isn't watched: Ship waives only what it listed at `Base:`), or the commands, `docs_dir` or Definition of Done (`done`) in `.sdlc/config.json` changed since `Base:`, or since the trust anchor first saw them when `Base:` has no config (ticking the change file's `## Definition of Done` at Ship is not a notice) | Once |
 | `.sdlc/config.json` relaxed, with or without a feature: `mode` to advisory, a new `skip`, a lower `approval`, a guard off, a longer `review_budget`, or `models` top to `session`. Until you answer, the accepted value holds (a stricter change counts at once, without a notice) | Once |
-| Change file edited above `## Review` (criteria, tests) after Review started | Once |
+| Change file's acceptance criteria, `## Acceptance tests` rows, `## Must never break` lines or requirement IDs set aside in `## Out of scope` reworded, removed or added after Review started (its Why, Decisions, Failure modes and other prose are not watched) | Once |
+| Only added after Review started: a new AC, a test row for a new AC, a must-never-break line ("Stricter process: …"). A second row for an AC that had one, or a departure row, blocks: verify takes an AC's last row | No |
 | Leaving Review without a passing full run of the current code, or with code changed since that run | Once |
 | Leaving Review while a review's latest report says `VERDICT: FAIL`, unless a `waived round <N>` deviation covers it | Once |
 | `verify records disagree`: `verify.json` differs from the hook's copy, or is missing/damaged | Once |
