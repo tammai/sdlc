@@ -411,6 +411,20 @@ def app_approval(root, feature, app):
                   "part and end.")
 
 
+def risk_high(text):
+    return bool(re.search(r"^Risk:\s*high\b", text, re.M | re.I))
+
+
+def app_stop(root, track, text):
+    """Whether this feature's plan waits for the control app though config `approval` adds no stop: the high-risk M
+    stop every policy makes (flow-define.md), which the app holds once it is registered, so a chat answer can't lift
+    it and the app is asked for every plan that stops (CLP-FR-014, 3.31.2)."""
+    import sdlc_scopes  # noqa: PLC0415
+    if track != "M" or not risk_high(text) or sdlc_scopes.advisory(sdlc_scopes.gate_root(root) or root):
+        return False
+    return bool(sdlc_scopes.control_app(root))
+
+
 def plan_approval_by(root, feature, text):
     """How the user approved this feature's plan, when config's `approval` needs it; None when it doesn't. Refused
     when it needs one and none is recorded. The track it is judged at is the stricter of `Track:` and the floor."""
@@ -418,9 +432,10 @@ def plan_approval_by(root, feature, text):
     import sdlc_scopes  # noqa: PLC0415
     policy = approval_policy(root)
     track = (re.search(r"^Track:\s*(\S+)", text, re.M) or [None, ""])[1].upper()
-    if not (sdlc_scopes.needs_approval(policy, track) or sdlc_scopes.needs_approval(policy, approval_floor(text))):
-        return None
     app = sdlc_scopes.control_app(root)
+    if not (sdlc_scopes.needs_approval(policy, track) or sdlc_scopes.needs_approval(policy, approval_floor(text))
+            or app_stop(root, track, text)):
+        return None
     if app:  # CLP-FR-014: the control app's record of the owner's click, for the plan as it reads now, and only that
         return app_approval(root, feature, app)
     store = approval_store(root)
@@ -638,8 +653,8 @@ def apply(a, text, backlog_raw):
             new_track = a.value.split()[0].upper() if a.value.split() else ""  # `m` is M, as the hooks read it
             floor = approval_floor(text)
             judged = max((t for t in (old, floor) if t in TRACKS), key=TRACKS.index, default=old)
-            if (stage == 1 and sdlc_scopes.needs_approval(policy, judged)
-                    and not sdlc_scopes.needs_approval(policy, new_track)):
+            if (stage == 1 and (sdlc_scopes.needs_approval(policy, judged) or app_stop(a.root, judged, text))
+                    and not (sdlc_scopes.needs_approval(policy, new_track) or app_stop(a.root, new_track, text))):
                 plan_approval_by(a.root, a.feature, text)  # refuses until the user approved the plan as it stands
                 if floor and new_track in TRACKS:
                     text = set_floor(text, new_track)  # the approved downsize: the plan the user saw is the new size
@@ -653,6 +668,10 @@ def apply(a, text, backlog_raw):
                     text = with_floor(with_floor(text, floor or old), new_track)
                 if stage == 1 and judged in TRACKS and TRACKS.index(new_track) > TRACKS.index(judged):
                     forget = a.feature  # a bigger plan than any approval recorded (under any policy) covered
+        if a.field == "Risk" and stage == 1:  # lowering the risk can't step around the app's high-risk M stop
+            track = (re.search(r"^Track:\s*(\S+)", text, re.M) or [None, ""])[1].upper()
+            if app_stop(a.root, track, text) and not app_stop(a.root, track, f"Risk: {a.value}"):
+                plan_approval_by(a.root, a.feature, text)
         text = set_slice_gates(text, a.value) if a.field == "Slice gates" else set_line(text, a.field, a.value)
         if a.field == "Status" and a.value == "done":
             return text, None, {"type": "feature_done"}

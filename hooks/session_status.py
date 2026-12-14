@@ -51,6 +51,11 @@ def status_line(root, cwd=None):
                      + (": every M and L" if honoured_approval == "ml" else ": every change" if honoured_approval == "always"
                         else "") + (" waits for the user's plan approval (state.py advance 2 refuses before it)"
                                     if honoured_approval != "high-risk" else ""))
+    if honoured[0] == "full" and sdlc_scopes.control_app(gate):
+        parts.append("control app (config control_app: the owner approves plans and queue items there, never in this "
+                     "session; a plan that stops for approval, a high-risk M included, is approved in the app, and "
+                     "state.py advance 2 asks it; never ask about approval here, and name the app only when advance "
+                     "or intake refuses naming it)")
     tiers, asked_tiers = sdlc_scopes.models(gate), sdlc_scopes.models_configured(gate)
     if honoured[0] == "full" and (tiers != sdlc_scopes.MODEL_DEFAULTS or asked_tiers != tiers):
         parts.append(f"models top {tiers['top']}, standard {tiers['standard']}"
