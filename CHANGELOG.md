@@ -8,7 +8,7 @@ No migration: plugin scripts, hooks and skill text only.
 
 Checked on 2026-12-14 on macOS:
 - **Tests:** the full suite (1311 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
-- **Smoke test:** SMOKE_PENDING
+- **Smoke test:** kept minimal (a patch to one gate), and **passed**: two Sonnet sessions on the release commit, side by side, in a set-up repo with `approval: high-risk` and a fake control app committed. A high-risk M asked nothing in the session, and its `advance 2` asked the app for the plan, which the session named only after that refusal; with the plan's digest in the app's list, `advance 2` passed with `(app)`. An S marked high risk built, reviewed and committed without asking, without a request to the app, and without a word about it. A, B, C and E's other items weren't run: `state.py`'s change is the new stop alone, and the status line part shows only while an app counts.
 
 Fixes, from a real run in a repo with SDLC Loop registered:
 - **A control app now holds the high-risk M plan stop.** Under the default `approval: high-risk`, a high-risk M had no right way through once a control app counted: the session's `Approve plan` was denied, yet `state.py advance 2` never asked the app, so the plan never showed there. `advance 2` now asks the app for a high-risk M too, and `set Track S` or `set Risk low` at Define needs its approval first. S and low-risk M still build without asking.
