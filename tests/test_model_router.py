@@ -56,9 +56,20 @@ class ModelRouterTest(ProjectTestCase):
                          ["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_dispatch_without_a_model_is_denied(self):
-        out = self.dispatch(subagent_type="sdlc:code-reviewer")
+        out = self.dispatch(subagent_type="general-purpose")
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertIn("name the subagent's model", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_an_sdlc_agent_whose_frontmatter_names_its_tier_needs_no_model(self):
+        # agents/code-reviewer.md says `model: opus`, which Claude Code runs it on: no second dispatch to name it
+        self.assertIsNone(self.dispatch(subagent_type="sdlc:code-reviewer"))
+        # only this plugin's own file counts: a bare name or another plugin's agent of that name still names one
+        for agent in ("code-reviewer", "other:code-reviewer"):
+            self.assertEqual(self.dispatch(subagent_type=agent)["hookSpecificOutput"]["permissionDecision"], "deny")
+        # a declared model below a raised floor is still below it
+        self.write(".sdlc/config.json", json.dumps({"models": {"top": "fable"}}))
+        self.assertEqual(self.dispatch(subagent_type="sdlc:code-reviewer")
+                         ["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_a_review_agent_without_a_model_is_told_to_use_opus(self):
         # One refusal names the only model it takes, so the agent's next dispatch goes through
@@ -72,7 +83,7 @@ class ModelRouterTest(ProjectTestCase):
         os.remove(self.path(".sdlc/login/state.md"))
         self.write(".sdlc/config.json", json.dumps({"docs_dir": "docs/sdlc"}))
         self.write(".sdlc/state/login.md", "# login\nStatus: active\nProcess: 3\nTrack: M\nRisk: low\nTop model: opus\n")
-        out = self.dispatch(subagent_type="sdlc:code-reviewer")
+        out = self.dispatch(subagent_type="sdlc:ui-reviewer")
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_fable_with_the_users_opt_in_goes_ahead(self):
@@ -125,7 +136,7 @@ class ModelRouterTest(ProjectTestCase):
     def test_a_session_top_tier_counts_only_once_accepted(self):
         # #199 review: `session` can put reviews below opus, so it waits for the user's reply like a longer budget
         self.models(top="session", accept=False)
-        out = self.dispatch(subagent_type="sdlc:code-reviewer")
+        out = self.dispatch(subagent_type="sdlc:ui-reviewer")
         self.assertIn("model: opus", out["hookSpecificOutput"]["permissionDecisionReason"])  # the accepted top holds
         self.models(top="session")
         self.assertIsNone(self.dispatch(subagent_type="sdlc:code-reviewer"))
