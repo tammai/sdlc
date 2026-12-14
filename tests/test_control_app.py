@@ -169,6 +169,56 @@ class PlanApprovalTest(ControlAppCase):
         self.assertIn("malformed", out)
 
 
+class HighRiskMTest(PlanApprovalTest):
+    """The high-risk M stop every policy makes (flow-define.md) is the app's once one is registered (3.31.2): the
+    app is asked for it, as for the stops config `approval` adds; S and low-risk M still build without asking."""
+
+    def new(self, track="M", risk="high", name="login"):
+        code, out = self.py(STATE_PY, "new", name, "--track", track, "--risk", risk, "--footprint", "1",
+                            "--task", "Build it | AC-001 | a.py")
+        self.assertEqual(code, 0, out)
+        import sdlc_layout
+        self.plan = sdlc_layout.paths(self.root, name)["change"]
+        self.write(self.plan, "# Plan\n\nBuild it.\n")
+
+    def register(self, accept=True):
+        self.write_config(accept=accept, approval="high-risk", control_app={"endpoint_file": self.app.endpoint})
+
+    # the inherited tests run here too, on a high-risk M under the default policy; these add what differs
+    def test_no_app_registered_keeps_the_sessions_own_approval(self):
+        self.write_config(approval="high-risk", control_app=None)
+        self.new()
+        code, out = self.advance()  # the stop is the flow's, unchecked, as before
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.app.requests, [])
+
+    def test_a_malformed_control_app_refuses_approvals(self):
+        self.write_config(approval="high-risk", control_app={"endpoint": "typo"})
+        self.new()
+        code, out = self.advance()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("malformed", out)
+
+    def test_s_and_low_risk_m_never_ask_the_app(self):
+        self.register()
+        for track, risk in (("S", "high"), ("M", "low")):
+            with self.subTest(track=track, risk=risk):
+                self.new(track, risk, name=f"f-{track.lower()}-{risk}")
+                code, out = self.py(STATE_PY, "advance", f"f-{track.lower()}-{risk}", "2", "--gate", "pass")
+                self.assertEqual(code, 0, out)
+        self.assertEqual(self.app.requests, [])
+
+    def test_resizing_or_lowering_the_risk_cant_step_around_the_apps_stop(self):
+        self.register()
+        self.new()
+        for field, value in (("Track", "S"), ("Risk", "low")):
+            code, out = self.py(STATE_PY, "set", "login", field, value)
+            self.assertNotEqual(code, 0, f"{field}: {out}")
+            self.assertIn("control app", out)
+        self.app.approved.add(("plan", self.real, "login", self.digest()))
+        self.assertEqual(self.py(STATE_PY, "set", "login", "Risk", "low")[0], 0)
+
+
 class QueueApprovalTest(ControlAppCase):
     def setUp(self):
         super().setUp()
@@ -233,6 +283,17 @@ class SetupAndQuestionTest(ControlAppCase):
         code, out, raw = scaffold(self.root, "control-app", "off", json=True)
         self.assertEqual(code, 0, raw)
         self.assertNotIn("control_app", self.read_json(".sdlc/config.json"))
+
+    def test_the_status_line_names_the_app_only_once_it_counts(self):
+        scaffold(self.root, "init", "--kind", "greenfield", "--host", "claude-code")
+        start = {"hook_event_name": "SessionStart", "cwd": self.root, "source": "startup"}
+        status = [sys.executable, os.path.join(HOOKS, "session_status.py")]
+        self.write_config(control_app={"endpoint_file": self.app.endpoint}, accept=False)
+        self.assertNotIn("control app", run_hook(status, start, self.root, {"PYTHONUTF8": "1"})[2])
+        self.register()
+        raw = run_hook(status, start, self.root, {"PYTHONUTF8": "1"})[2]
+        self.assertIn("control app", raw)
+        self.assertIn("never ask about approval here", raw)
 
     def test_the_sessions_approval_questions_are_denied_while_an_app_counts(self):
         self.register()
