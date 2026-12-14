@@ -2,6 +2,17 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## 3.31.3 — 2026-12-14
+
+No migration: plugin scripts, hooks and skill text only.
+
+Checked on 2026-12-14 on macOS:
+- **Tests:** the full suite (1318 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** kept minimal (one new command), and **passed**: a Sonnet session in `--permission-mode auto` on the change's commit, in a set-up repo with `approval: high-risk` and a fake control app, wrote a high-risk M plan and ran `state.py await-approval` on the first try without the permission check blocking it; the app was asked for the plan, the session ended its turn naming the app only after that refusal, and with the plan's digest in the app's list `await-approval` moved the feature to Build with `(app)` in the Gate log. A, B, C and E's other items weren't run: the change is the new subcommand and the text that points to it.
+
+Fix, from SDLC Loop's real-app trial:
+- **`state.py await-approval <feature>` leaves Define for a plan the control app approves.** Under Claude Code's auto mode, the permission check blocked `state.py advance <f> 2 --gate pass` the first time, reading it as the agent passing its own plan through the approval gate, so each app-approved plan cost an extra question and an autopilot session could stall. `await-approval` asks the app and moves to Build only on its record of the owner's approval; it is refused at another stage, without an app, or for a plan that doesn't stop. The app's refusal, the session status line and the skills point to it; `advance 2` still asks the app as before.
+
 ## 3.31.2 — 2026-12-14
 
 No migration: plugin scripts, hooks and skill text only.

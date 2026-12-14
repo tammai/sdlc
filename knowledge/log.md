@@ -70,3 +70,4 @@
 - 2026-12-13 update .claude/rules/hooks.md — a guard's subprocesses share a budget inside the hook timeout (from 3.30.3 release distill)
 - 2026-12-13 update .claude/rules/hooks.md — a gate asking another process trusts only an echoing reply and fails closed (from 3.31.0 release distill)
 - 2026-12-14 update .claude/rules/hooks.md — moving approvals to the control app covers prose-only stops and is said in the status line (from 3.31.2 release distill)
+- 2026-12-14 update .claude/rules/scripts.md — a wait-for-approval command never reads as self-approval (from 3.31.3 release distill)
