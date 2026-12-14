@@ -219,6 +219,39 @@ class HighRiskMTest(PlanApprovalTest):
         self.assertEqual(self.py(STATE_PY, "set", "login", "Risk", "low")[0], 0)
 
 
+class AwaitApprovalTest(PlanApprovalTest):
+    """`state.py await-approval <f>` (3.31.3): leaving Define for a plan the control app approves, without a
+    `--gate pass` an agent's permission check reads as self-approval. It asks the app and moves only on its record."""
+
+    def advance(self):
+        return self.py(STATE_PY, "await-approval", "login")
+
+    def test_no_app_or_no_stop_leaves_it_to_the_flow(self):
+        self.write_config(approval="ml", control_app=None)
+        self.new()
+        code, out = self.advance()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("no plan approval waits for the control app", out)
+        self.register()
+        self.write_config(approval="high-risk", control_app={"endpoint_file": self.app.endpoint})
+        code, out = self.advance()  # a low-risk M doesn't stop
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("no plan approval waits for the control app", out)
+        self.assertEqual(self.app.requests, [])
+
+    def test_only_at_define(self):
+        self.register()
+        self.new()
+        self.app.approved.add(("plan", self.real, "login", self.digest()))
+        self.assertEqual(self.advance()[0], 0)
+        code, out = self.advance()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("Stage 2", out)
+
+    def test_no_app_registered_keeps_the_sessions_own_approval(self):
+        pass  # await-approval is the app's command alone: test_no_app_or_no_stop_leaves_it_to_the_flow
+
+
 class QueueApprovalTest(ControlAppCase):
     def setUp(self):
         super().setUp()

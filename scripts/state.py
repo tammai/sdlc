@@ -406,9 +406,10 @@ def app_approval(root, feature, app):
         return "app"
     raise Refused(f"plan approval is the control app's (config control_app): {why}. The owner approves {plan} as it "
                   "reads now in the app, which shows it; don't ask in this session (the app denies the question). End "
-                  "the turn: the app sends a message once the owner has approved, or asked for changes; then run this "
-                  "advance again. Any edit to the plan needs approving again. In an --autopilot session: block the "
-                  "part and end.")
+                  "the turn: the app sends a message once the owner has approved, or asked for changes; then run "
+                  f"this command again (to leave Define: `state.py await-approval {feature}`, which only asks the "
+                  "app and approves nothing). Any edit to the plan needs approving again. In an --autopilot session: "
+                  "block the part and end.")
 
 
 def risk_high(text):
@@ -425,17 +426,25 @@ def app_stop(root, track, text):
     return bool(sdlc_scopes.control_app(root))
 
 
+def plan_stops(root, text):
+    """Whether this feature's plan waits for an approval before Build: config `approval` (judged at the stricter of
+    `Track:` and the floor), or the control app's high-risk M stop."""
+    import sdlc_scopes  # noqa: PLC0415
+    policy = approval_policy(root)
+    track = (re.search(r"^Track:\s*(\S+)", text, re.M) or [None, ""])[1].upper()
+    return (sdlc_scopes.needs_approval(policy, track) or sdlc_scopes.needs_approval(policy, approval_floor(text))
+            or app_stop(root, track, text))
+
+
 def plan_approval_by(root, feature, text):
     """How the user approved this feature's plan, when config's `approval` needs it; None when it doesn't. Refused
     when it needs one and none is recorded. The track it is judged at is the stricter of `Track:` and the floor."""
     import plan_approval  # noqa: PLC0415  (sibling hook: the user's recorded approval)
     import sdlc_scopes  # noqa: PLC0415
-    policy = approval_policy(root)
-    track = (re.search(r"^Track:\s*(\S+)", text, re.M) or [None, ""])[1].upper()
-    app = sdlc_scopes.control_app(root)
-    if not (sdlc_scopes.needs_approval(policy, track) or sdlc_scopes.needs_approval(policy, approval_floor(text))
-            or app_stop(root, track, text)):
+    if not plan_stops(root, text):
         return None
+    policy = approval_policy(root)
+    app = sdlc_scopes.control_app(root)
     if app:  # CLP-FR-014: the control app's record of the owner's click, for the plan as it reads now, and only that
         return app_approval(root, feature, app)
     store = approval_store(root)
@@ -454,6 +463,14 @@ def plan_approval_by(root, feature, text):
 def apply(a, text, backlog_raw):
     """(new state.md text, new backlog.md text or None, event or None) for one command."""
     stage = check(text)
+    if a.cmd == "await-approval":  # a plan the control app approves: asks it, and leaves Define only on its record
+        import sdlc_scopes  # noqa: PLC0415
+        if stage != 1:
+            raise Refused(f"await-approval runs at Define (Stage 1); {a.feature} is at Stage {stage}")
+        if not (sdlc_scopes.control_app(a.root) and plan_stops(a.root, text)):
+            raise Refused("no plan approval waits for the control app here (no control_app accepted, or this plan "
+                          f"doesn't stop for approval): leave Define as the flow says (advance {a.feature} 2 …)")
+        a.cmd, a.stage, a.gate, a.verified = "advance", 2, "pass", None  # the app's record is the gate's pass
     if a.cmd == "advance":
         if a.stage not in STAGES:
             raise Refused(f"no Stage {a.stage}")
@@ -1127,6 +1144,9 @@ def main(argv=None):
     s.add_argument("--gate", choices=["pass", "fail"]); s.add_argument("--note")
     s.add_argument("--verified", nargs="*", metavar="COMMIT TREE",
                    help="the commit and tree verify passed on; with neither, the last passing run's (verify.py status)")
+    s = sub.add_parser("await-approval", help="control app: ask it whether the owner approved the plan; on its "
+                       "record, leave Define for Build. It approves nothing itself")
+    s.add_argument("feature"); s.add_argument("--note")
     s = sub.add_parser("verified"); s.add_argument("feature"); s.add_argument("commit"); s.add_argument("tree")
     s = sub.add_parser("log"); s.add_argument("feature"); s.add_argument("text")
     s.add_argument("--type", choices=["note", "review_done", "observed"], default="note")  # observed: spec 14
