@@ -2,6 +2,18 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## 3.31.2 — 2026-12-14
+
+No migration: plugin scripts, hooks and skill text only.
+
+Checked on 2026-12-14 on macOS:
+- **Tests:** the full suite (1311 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** SMOKE_PENDING
+
+Fixes, from a real run in a repo with SDLC Loop registered:
+- **A control app now holds the high-risk M plan stop.** Under the default `approval: high-risk`, a high-risk M had no right way through once a control app counted: the session's `Approve plan` was denied, yet `state.py advance 2` never asked the app, so the plan never showed there. `advance 2` now asks the app for a high-risk M too, and `set Track S` or `set Risk low` at Define needs its approval first. S and low-risk M still build without asking.
+- **The session status line says `control app` while one counts**, telling the agent never to ask about approval in the session and to name the app only when an advance or `intake.py` refuses naming it. An agent had told the owner to approve two S plans in the app, though nothing waited there.
+
 ## 3.31.1 — 2026-12-14
 
 No migration: plugin scripts, hooks and command text only.
