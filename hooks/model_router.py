@@ -4,7 +4,8 @@
 PreToolUse on Agent/Task. Each tier's model comes from config `models` (ADR 0040): `top` (default opus; fable or
 session) for every review agent and team mode's analyst, `standard` (default sonnet; opus, fable or session) for the
 rest. Denies, with the reason Claude sees:
-  - no `model`, unless the tier is `session` (the subagent then runs on the session's model) or the agent only reads
+  - no `model`, unless the sdlc agent's own frontmatter names one (code-reviewer: opus), which is then checked as if
+    the dispatch named it, or the tier is `session` (the subagent then runs on the session's model) or the agent only reads
     (Explore, Plan, code-explorer, claude-code-guide: an omitted model inherits the session's, the strongest at hand)
   - `model: haiku`                               (the cheap tier is sonnet)
   - `model: fable` unless config names fable for a tier or every active state.md says `Top model: fable`
@@ -46,6 +47,26 @@ def family(model):
     return next((f for f in ("fable", "opus", "sonnet", "haiku") if f in model), None)
 
 
+def declared_model(subagent_type):
+    """The `model:` an sdlc agent's own frontmatter names, which Claude Code runs it on when the dispatch names none
+    (code-reviewer: opus); None for another plugin's agent, `inherit` or an unreadable file. Read from this plugin's
+    agents/ folder, never the repo's, so a repo file can't lower a tier."""
+    kind = str(subagent_type or "")
+    name = kind[len("sdlc:"):] if kind.startswith("sdlc:") else ""
+    if not re.fullmatch(r"[a-z0-9-]+", name):
+        return None
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agents", name + ".md")
+    try:
+        with open(path, encoding="utf-8") as f:
+            head = f.read(4096)
+    except OSError:
+        return None
+    m = re.match(r"---\s*\n(.*?)\n---", head, re.S)
+    found = re.search(r"^model:\s*(\S+)\s*$", m.group(1), re.M) if m else None
+    value = found.group(1).strip().lower() if found else ""
+    return value if family(value) else None
+
+
 def problem(tool_input, states, cfg=None):
     cfg = cfg or DEFAULTS
     agent = str(tool_input.get("subagent_type") or "").split(":")[-1]
@@ -56,7 +77,7 @@ def problem(tool_input, states, cfg=None):
     tier = "top" if agent in ALWAYS_TOP else "standard"
     want = cfg.get(tier, DEFAULTS[tier])
     floor = want if want in RANK else DEFAULTS[tier]  # `session`: the router can't see the session's model
-    model = str(tool_input.get("model") or "").strip().lower()
+    model = str(tool_input.get("model") or "").strip().lower() or declared_model(tool_input.get("subagent_type"))
     if not model:
         if want == "session" or (tier == "standard" and agent.lower() in READ_ONLY):
             return None

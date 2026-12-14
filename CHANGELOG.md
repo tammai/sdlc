@@ -2,6 +2,18 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## 3.31.4 — 2026-12-14
+
+No migration: plugin hooks and skill text only. A trust-anchor record from 3.31.3 carries over without a notice.
+
+Checked on 2026-12-14 on macOS:
+- **Tests:** the full suite (1323 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** kept minimal (two hook changes), and **passed**: Sonnet sessions loading the checkout with `--plugin-dir`, in a throwaway repo with an M feature in Stage 3. Editing the change file's Decisions and adding an Out of scope ticket raised nothing; adding AC-002 with its test row showed "Stricter process" without blocking; rewording AC-001 blocked once with the `Trust anchor` notice. A `sdlc:code-reviewer` dispatch with no `model` went through (`dispatches.jsonl`: not denied) and the subagent ran on Opus. A, B, C and E's other items weren't run: the changes are the two hooks' checks.
+
+Fixes, from the questions real features kept asking:
+- **The trust anchor stops only when the criteria are loosened.** "change.md's criteria or tests changed after the feature entered Stage 3" fired on any edit above `## Review`, including the Decisions, Out of scope tickets and test-first ACs that Review's own fix rounds write, so nearly every review round with a fix cost an extra `Trust anchor` question. It now watches the AC entries, `## Acceptance tests` rows, `## Must never break` lines and the Out of scope lines that set an `FR-nnn` or spec criterion aside. Only adding ACs, rows for those new ACs or must-never-break lines is shown as "Stricter process" without blocking; rewording or removing one, setting a requirement aside, a second row for an existing AC (verify takes an AC's last row) or a departure row still blocks.
+- **The model router takes an sdlc agent's own model.** A `sdlc:code-reviewer` dispatch without `model` was denied ("name the subagent's model") although its frontmatter says `opus`, which Claude Code runs it on, so each review cost a second dispatch. With no `model`, an `sdlc:` agent's frontmatter model, read from the plugin, is checked as if the dispatch named it; `inherit` agents, other plugins' agents and a raised floor (`top=fable`) still need one.
+
 ## 3.31.3 — 2026-12-14
 
 No migration: plugin scripts, hooks and skill text only.
