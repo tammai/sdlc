@@ -69,3 +69,4 @@
 - 2026-12-13 update .claude/rules/skills.md — text the user must see verbatim is printed short and complete by a script (PR #223 smoke runs)
 - 2026-12-13 update .claude/rules/hooks.md — a guard's subprocesses share a budget inside the hook timeout (from 3.30.3 release distill)
 - 2026-12-13 update .claude/rules/hooks.md — a gate asking another process trusts only an echoing reply and fails closed (from 3.31.0 release distill)
+- 2026-12-14 update .claude/rules/hooks.md — moving approvals to the control app covers prose-only stops and is said in the status line (from 3.31.2 release distill)
