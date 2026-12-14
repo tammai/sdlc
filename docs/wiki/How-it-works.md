@@ -35,7 +35,7 @@ flowchart LR
     end
 ```
 
-A later session, a reviewer or a teammate can pick up the work from these two files alone. Everything above `## Review` is frozen once Review starts, except the `## Definition of Done` checklist, ticked at Ship. Field-by-field layout: [Where things live](Where-things-live.md#statemd).
+A later session, a reviewer or a teammate can pick up the work from these two files alone. Once Review starts, the acceptance criteria, their tests, the must-never-break lines and the requirements set aside in Out of scope are frozen: a change there is shown to you by the trust anchor (adding a criterion with its test, or a must-never-break line, is shown without stopping). The prose around them (Why, Decisions, Failure modes) can be updated as review fixes land. Field-by-field layout: [Where things live](Where-things-live.md#statemd).
 
 ## Tracks
 
