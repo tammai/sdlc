@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, scaffold
+from helpers import anchor_asks, HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 SHIP = os.path.join(PLUGIN_ROOT, "scripts", "ship.py")
@@ -214,7 +214,7 @@ class DefinitionOfDoneTest(ProjectTestCase):
         self.write(".sdlc/config.json", json.dumps({"commands": {"test": "python3 -c \"print('ok')\""},
                                                    "done": DONE[:1]}))
         _, out, raw, _ = run_hook(hook, stop, self.root)
-        self.assertEqual((out or {}).get("decision"), "block", raw)
+        self.assertTrue(anchor_asks(out), raw)
         self.assertIn("done (Definition of Done)", raw)  # code review DOD13
 
     # AC-005
