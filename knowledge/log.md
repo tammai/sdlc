@@ -71,3 +71,5 @@
 - 2026-12-13 update .claude/rules/hooks.md — a gate asking another process trusts only an echoing reply and fails closed (from 3.31.0 release distill)
 - 2026-12-14 update .claude/rules/hooks.md — moving approvals to the control app covers prose-only stops and is said in the status line (from 3.31.2 release distill)
 - 2026-12-14 update .claude/rules/scripts.md — a wait-for-approval command never reads as self-approval (from 3.31.3 release distill)
+- 2026-12-16 update .claude/rules/hooks.md — a Stop hook asks for the user's word in a systemMessage carried by the next prompt, never a block (from 3.31.5 release distill)
+- 2026-12-16 update .claude/rules/scripts.md — make the work folder before writing into it; exit 127/9009 is can't-run, not a failure (from 3.31.5 release distill)
