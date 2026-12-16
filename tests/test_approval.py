@@ -7,7 +7,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, run_hook, scaffold
+from helpers import anchor_reply, anchor_asks, HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 STATE_PY = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
@@ -128,10 +128,9 @@ class ApprovalTest(ApprovalBase):
         self.config(approval="high-risk", accept=False)  # fewer stops: waits
         self.assertEqual(sdlc_scopes.approval(self.root), "ml")
         _, out, raw, _ = run_hook(HOOK("trust_anchor.py"), stop, self.root, UTF8)
-        self.assertEqual((out or {}).get("decision"), "block", raw)
+        self.assertTrue(anchor_asks(out), raw)
         self.assertIn("approval", raw)
-        run_hook(HOOK("trust_anchor.py"), {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "ok"},
-                 self.root, UTF8)
+        anchor_reply(self.root, UTF8)
         self.assertEqual(sdlc_scopes.approval(self.root), "high-risk")
 
     # AC-007

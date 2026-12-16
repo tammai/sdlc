@@ -63,6 +63,6 @@ Round 1 reports **every** finding, with no length limit: its root cause, every p
 
 `## Review` is written once, as the change file's last section: what was recommended and why, what was chosen and by whom, each verdict, the highs with their fixes, the tickets, drift, and `manual` ACs. Above it, the criteria, their tests and the must-never-break lines stay as Define wrote them, except a criterion a fix adds with its test; Decisions and Out of scope can record what Review decided. The end-of-Review message lists every deviation and `manual` AC, so you see them without opening files.
 
-The [trust anchor](Shipping-and-gates.md#21-the-trust-anchor-stopped-me) gives a notice if a feature leaves Review without a passing full run of the current code, or with an unwaived `VERDICT: FAIL`.
+The [trust anchor](Shipping-and-gates.md#21-the-trust-anchor-asks-for-your-ok) gives a notice if a feature leaves Review without a passing full run of the current code, or with an unwaived `VERDICT: FAIL`.
 
 You can ask for a **QA round** (`qa-tester`) anytime; you decide what its failures mean.

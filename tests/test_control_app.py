@@ -12,7 +12,7 @@ import tempfile
 import threading
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, decision, git, run_hook, scaffold
+from helpers import anchor_reply, HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, decision, git, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 STATE_PY = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
@@ -290,8 +290,7 @@ class TrustAnchorTest(ControlAppCase):
         self.register(accept=False)
         self.stop()  # the anchor shows it
         self.assertIsNone(sdlc_scopes.control_app(self.root))  # not yet accepted: approvals stay the session's
-        run_hook(ANCHOR, {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "ok"}, self.root,
-                 {"PYTHONUTF8": "1"})
+        anchor_reply(self.root, {"PYTHONUTF8": "1"})
         self.assertEqual(sdlc_scopes.control_app(self.root), self.app.endpoint)
         self.write_config(accept=False, approval="ml", control_app=None)  # removing it: back to notice-level
         self.stop()

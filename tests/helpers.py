@@ -84,6 +84,23 @@ class ProjectTestCase(unittest.TestCase):
 SCAFFOLD = os.path.join(PLUGIN_ROOT, "scripts", "scaffold.py")
 
 
+def anchor_asks(out):
+    """True when a trust_anchor.py Stop said a new notice: it never blocks, it asks the user's OK in its systemMessage."""
+    return "sdlc needs your OK" in (out or {}).get("systemMessage", "")
+
+
+def anchor_reply(cwd, env_extra=None, prompt="ok"):
+    """The user's reply to trust_anchor.py's notices, as run_hook returns it: the first prompt after a notice carries it
+    to the agent and accepts nothing; the next prompt accepts it (with no notice waiting, one prompt does)."""
+    hook = [sys.executable, os.path.join(HOOKS, "trust_anchor.py")]
+    payload = {"hook_event_name": "UserPromptSubmit", "cwd": cwd, "prompt": prompt}
+    result = run_hook(hook, payload, cwd, env_extra)
+    if "sdlc trust anchor, from the last stop" in ((result[1] or {}).get("hookSpecificOutput") or {}).get(
+            "additionalContext", ""):
+        result = run_hook(hook, payload, cwd, env_extra)
+    return result
+
+
 def git(cwd, *args, env=None):
     """git in `cwd` as a test author (a fixed identity), raising when it fails; its stdout, stripped."""
     p = subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd, check=True,

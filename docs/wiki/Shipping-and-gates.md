@@ -33,33 +33,33 @@ flowchart LR
 | Smoke test | Always runs. On failure it offers rollback; a production rollback needs another yes |
 | Record | Writes `release.md` in the work folder (version, environment, steps, smoke result, rollback). Commits it only if you ask |
 
-## 21. The trust anchor stopped me
+## 21. The trust anchor asks for your OK
 
-The agent can write the files that verification trusts (state, change file, baseline, config), so the trust anchor **shows you** every change to them. The turn stops once with:
+The agent can write the files that verification trusts (state, change file, baseline, config), so the trust anchor **shows you** every change to them. When the turn ends you see:
 
 ```
-⚠ Verification anchors changed: … Your answer accepts it.
+sdlc needs your OK: Verification anchors changed: … When you reply, Claude explains it and asks first.
 ```
 
-The agent explains what changed and why, then asks in a `Trust anchor` dialog. It doesn't undo anything on its own.
+It doesn't block the turn. With your next message, whatever it says, the agent first explains what changed and why, then asks in a `Trust anchor` dialog. It doesn't undo anything on its own.
 
-| Reported (per current feature, `Process: 3`) | Blocks? |
+| Reported (per current feature, `Process: 3`) | Needs your OK? |
 |---|---|
 | `Track:` up, or `Risk:` low → high ("Stricter process: …") | No |
-| `Track:` down, `Risk:` high → low, or `Top model:`, `Base:`, `Process:` changed | Once |
-| A failing test added to `.sdlc/baseline.md` (a baseline config's `baseline` moved elsewhere isn't watched: Ship waives only what it listed at `Base:`), or the commands, `docs_dir` or Definition of Done (`done`) in `.sdlc/config.json` changed since `Base:`, or since the trust anchor first saw them when `Base:` has no config (ticking the change file's `## Definition of Done` at Ship is not a notice) | Once |
-| `.sdlc/config.json` relaxed, with or without a feature: `mode` to advisory, a new `skip`, a lower `approval`, a guard off, a longer `review_budget`, or `models` top to `session`. Until you answer, the accepted value holds (a stricter change counts at once, without a notice) | Once |
-| Change file's acceptance criteria, `## Acceptance tests` rows, `## Must never break` lines or requirement IDs set aside in `## Out of scope` reworded, removed or added after Review started (its Why, Decisions, Failure modes and other prose are not watched) | Once |
-| Only added after Review started: a new AC, a test row for a new AC, a must-never-break line ("Stricter process: …"). A second row for an AC that had one, or a departure row, blocks: verify takes an AC's last row | No |
-| Leaving Review without a passing full run of the current code, or with code changed since that run | Once |
-| Leaving Review while a review's latest report says `VERDICT: FAIL`, unless a `waived round <N>` deviation covers it | Once |
-| `verify records disagree`: `verify.json` differs from the hook's copy, or is missing/damaged | Once |
-| A feature stops being active other than by finishing (paused, state file deleted) | Once |
-| The trust anchor's own record is damaged | Once |
+| `Track:` down, `Risk:` high → low, or `Top model:`, `Base:`, `Process:` changed | Yes |
+| A failing test added to `.sdlc/baseline.md` (a baseline config's `baseline` moved elsewhere isn't watched: Ship waives only what it listed at `Base:`), or the commands, `docs_dir` or Definition of Done (`done`) in `.sdlc/config.json` changed since `Base:`, or since the trust anchor first saw them when `Base:` has no config (ticking the change file's `## Definition of Done` at Ship is not a notice) | Yes |
+| `.sdlc/config.json` relaxed, with or without a feature: `mode` to advisory, a new `skip`, a lower `approval`, a guard off, a longer `review_budget`, or `models` top to `session`. Until you answer, the accepted value holds (a stricter change counts at once, without a notice) | Yes |
+| Change file's acceptance criteria, `## Acceptance tests` rows, `## Must never break` lines or requirement IDs set aside in `## Out of scope` reworded, removed or added after Review started (its Why, Decisions, Failure modes and other prose are not watched) | Yes |
+| Only added after Review started: a new AC, a test row for a new AC, a must-never-break line ("Stricter process: …"). A second row for an AC that had one, or a departure row, needs your OK: verify takes an AC's last row | No |
+| Leaving Review without a passing full run of the current code, or with code changed since that run | Yes |
+| Leaving Review while a review's latest report says `VERDICT: FAIL`, unless a `waived round <N>` deviation covers it | Yes |
+| `verify records disagree`: `verify.json` differs from the hook's copy, or is missing/damaged | Yes |
+| A feature stops being active other than by finishing (paused, state file deleted) | Yes |
+| The trust anchor's own record is damaged | Yes |
 
-**What to do:** read it. If the change is right, carry on; your next message accepts it. If not, say so and have it put back ([R19](Troubleshooting.md#r19-a-trust-anchor-notice-stops-the-turn)).
+**What to do:** read it, then answer the agent's `Trust anchor` dialog. If the change is right, accept it; the message after the one that brought the dialog accepts it too. If not, say so and have it put back ([R19](Troubleshooting.md#r19-a-trust-anchor-notice-asks-for-your-ok)).
 
-**Autopilot** won't start a session while a notice is open; its JSON `stopped` reason quotes the notice. Send any message in a normal session to accept it, then rerun.
+**Autopilot** won't start a session while a notice is open; its JSON `stopped` reason quotes the notice. Accept it in a normal session (answer the dialog, or send two messages), then rerun.
 
 ## Who decides what
 
@@ -90,7 +90,7 @@ flowchart LR
 | Waiving a high finding | Recorded as a deviation |
 | Skipping a gate | Recorded as a deviation |
 | Design-system changes a reviewer proposes | You decide |
-| Accepting a trust-anchor notice | Your answer to its dialog, or your next message |
+| Accepting a trust-anchor notice | Your answer to its dialog, or your message after the one that brought it |
 
 **The agent's calls:**
 
