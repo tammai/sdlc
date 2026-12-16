@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **A trust-anchor notice no longer blocks the turn.** Claude Code labels a blocked Stop "Stop hook reported a problem", so a request for the user's OK read like an error. The notice now shows at the turn's end as "sdlc needs your OK: …"; the user's next prompt carries it to the agent, which explains what changed and asks in the `Trust anchor` dialog before the request, and that prompt accepts nothing. The dialog's answer, or the prompt after it, accepts it. Only `autopilot.py --queue`'s headless session (`SDLC_AUTOPILOT`) still blocks once, so the agent records the notice as the open question (CLP-FR-008).
+
 ## 3.31.4 — 2026-12-14
 
 No migration: plugin hooks and skill text only. A trust-anchor record from 3.31.3 carries over without a notice.

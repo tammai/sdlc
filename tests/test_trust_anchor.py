@@ -6,7 +6,7 @@ import sys
 import unittest
 from datetime import datetime, timezone
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, ask_user_question, run_hook
+from helpers import HOOKS, anchor_asks, anchor_reply, PLUGIN_ROOT, ProjectTestCase, ask_user_question, run_hook
 
 sys.path.insert(0, HOOKS)
 import verify_freshness as vf  # noqa: E402  (the tree the hook computes)
@@ -53,18 +53,46 @@ class TrustAnchorTest(ProjectTestCase):
         return out
 
     def prompt(self):
-        run_hook(HOOK, {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "ok"}, self.root)
+        """The user's reply: the prompt that carries a notice to the agent, then the one that accepts it."""
+        anchor_reply(self.root)
+
+    def record(self):
+        with open(self.path(".sdlc/.work/trust-anchor.json"), encoding="utf-8") as f:
+            return json.load(f)
 
     def test_lowering_risk_reaches_the_user_once_and_a_prompt_accepts_it(self):
         self.state(risk="high")
         self.assertIsNone(self.stop())
         self.state(risk="low")
         out = self.stop()
-        self.assertEqual(out["decision"], "block")
+        self.assertNotIn("decision", out)  # never a block: Claude Code would label it "Stop hook reported a problem"
+        self.assertTrue(anchor_asks(out), out)
         self.assertIn("Risk: high → low", out["systemMessage"])
-        self.assertNotIn("decision", self.stop(active=True) or {})  # no loop: a shown notice doesn't block again
-        self.prompt()
+        self.assertIsNone(self.stop())  # said once
+        # The next prompt carries it to the agent, which asks; that prompt accepts nothing
+        _, out, raw, _ = run_hook(HOOK, {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "go"},
+                                  self.root)
+        context = out["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Risk: high → low", context)
+        self.assertIn("AskUserQuestion", context)
+        self.assertIn("--autopilot session no one can answer", context)  # a headless run says it, never asks
+        self.assertTrue(self.record()["login"]["notices"])
         self.assertIsNone(self.stop())
+        self.prompt()  # the reply after it accepts
+        self.assertEqual(self.record()["login"]["notices"], [])
+        self.assertIsNone(self.stop())
+
+    def test_a_headless_queue_session_still_blocks_once_so_the_agent_records_it(self):
+        # autopilot.py --queue sets SDLC_AUTOPILOT: no one sees the label and no prompt follows (CLP-FR-008)
+        self.state(risk="high")
+        self.stop()
+        self.state(risk="low")
+        payload = {"hook_event_name": "Stop", "cwd": self.root, "stop_hook_active": False}
+        _, out, raw, _ = run_hook(HOOK, payload, self.root, {"SDLC_AUTOPILOT": "1"})
+        self.assertEqual(out["decision"], "block", raw)
+        self.assertIn("--autopilot session no one can answer", out["reason"])
+        _, out, raw, _ = run_hook(HOOK, dict(payload, stop_hook_active=True), self.root, {"SDLC_AUTOPILOT": "1"})
+        self.assertIsNone(out, raw)  # once
 
     def ask(self, header="Trust anchor", answer="Accept", record=True, use_id="toolu_1"):
         """An AskUserQuestion round trip: user_answer.py sees the call (unless `record` is off), then this hook sees
@@ -76,9 +104,8 @@ class TrustAnchorTest(ProjectTestCase):
         self.state(risk="high")
         self.stop()
         self.state(risk="low")
-        out = self.stop()
-        self.assertIn("AskUserQuestion", out["reason"])
-        self.assertIn("--autopilot session no one can answer", out["reason"])  # a headless run ends, never asks
+        self.assertTrue(anchor_asks(self.stop()))
+        run_hook(HOOK, {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "go"}, self.root)
         self.ask(header="Color")  # an answer to another question accepts nothing
         self.ask(record=False, use_id="toolu_unseen")  # nor one user_answer.py never saw asked
         with open(self.path(".sdlc/.work/trust-anchor.json"), encoding="utf-8") as f:
@@ -233,7 +260,7 @@ class TrustAnchorTest(ProjectTestCase):
         self.write(".sdlc/state/login.md", STATE.format(track="M", risk="low", base=self.base, stage=4)
                    .replace("Status: active", "Status: done"))
         out = self.stop()
-        self.assertEqual(out["decision"], "block")
+        self.assertTrue(anchor_asks(out), out)
         self.assertIn("criteria or tests changed", out["systemMessage"])
         self.prompt()  # accepted: a finished feature isn't checked again
         self.assertIsNone(self.stop())
@@ -276,7 +303,7 @@ class TrustAnchorTest(ProjectTestCase):
         self.edit_change("- SSO\n", "- SSO\n- rate limiting: a ticket from round 1\n")
         self.assertIsNone(self.stop())
 
-    def test_adding_an_ac_with_its_test_row_is_shown_without_blocking(self):
+    def test_adding_an_ac_with_its_test_row_is_shown_as_stricter(self):
         self.in_review()
         self.edit_change("- **AC-001** login works\n", "- **AC-001** login works\n- **AC-002** logout works\n")
         self.edit_change("| AC-001 | t/login.test.ts › logs in | npm test |\n",
@@ -290,9 +317,9 @@ class TrustAnchorTest(ProjectTestCase):
         self.assertIsNone(self.stop())
         # the addition is the new anchor: taking it out again is a notice
         self.edit_change("- **AC-002** logout works\n", "")
-        self.assertEqual(self.stop()["decision"], "block")
+        self.assertTrue(anchor_asks(self.stop()))
 
-    def test_rewording_removing_or_loosening_what_verify_reads_still_blocks(self):
+    def test_rewording_removing_or_loosening_what_verify_reads_is_still_a_notice(self):
         cases = [
             ("- **AC-001** login works\n", "- **AC-001** login mostly works\n"),  # reworded AC
             ("- **AC-001** login works\n", "- **AC-001** login works\n  (best effort)\n"),  # amended AC
@@ -311,7 +338,7 @@ class TrustAnchorTest(ProjectTestCase):
                 self.in_review()
                 self.edit_change(old, new)
                 out = self.stop()
-                self.assertEqual(out["decision"], "block")
+                self.assertTrue(anchor_asks(out), out)
                 self.assertIn("criteria or tests changed", out["systemMessage"])
                 self.prompt()
 
@@ -328,7 +355,7 @@ class TrustAnchorTest(ProjectTestCase):
         self.write(".sdlc/.work/trust-anchor.json", json.dumps(record))
         self.assertIsNone(self.stop())
         self.edit_change("- **AC-001** login works\n", "- **AC-001** login mostly works\n")
-        self.assertEqual(self.stop()["decision"], "block")
+        self.assertTrue(anchor_asks(self.stop()))
 
     def test_only_checker_reports_carry_a_verdict(self):
         # The relay's diff facts and Define's explorer reports share the folder and have no VERDICT line
@@ -352,7 +379,7 @@ class TrustAnchorTest(ProjectTestCase):
         self.assertIsNone(self.stop())
         self.write(".sdlc/config.json", json.dumps({"commands": {"test": "true"}, "docs_dir": "docs/sdlc"}))
         out = self.stop()  # a change after that is still a notice
-        self.assertEqual(out["decision"], "block")
+        self.assertTrue(anchor_asks(out), out)
         self.assertIn("differ from Base", out["systemMessage"])
         self.prompt()
         self.assertIsNone(self.stop())

@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 
-from helpers import HOOKS, ProjectTestCase, run_hook, scaffold
+from helpers import anchor_reply, anchor_asks, HOOKS, ProjectTestCase, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 HOOK = lambda name: [sys.executable, os.path.join(HOOKS, name)]  # noqa: E731  (as hooks.json runs them)
@@ -19,7 +19,7 @@ class GuardsTest(ProjectTestCase):
     def stop(self):
         _, out, raw, _ = run_hook(HOOK("trust_anchor.py"), {"hook_event_name": "Stop", "cwd": self.root,
                                                             "stop_hook_active": False}, self.root, UTF8)
-        return (out or {}).get("decision") == "block", raw
+        return anchor_asks(out), raw
 
     # AC-002
     def test_turning_a_guard_off_waits_for_the_trust_anchor(self):
@@ -34,8 +34,7 @@ class GuardsTest(ProjectTestCase):
         hit, raw = self.stop()
         self.assertTrue(hit, raw)
         self.assertIn("s-tests", raw)
-        run_hook(HOOK("trust_anchor.py"), {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "ok"},
-                 self.root, UTF8)
+        anchor_reply(self.root, UTF8)
         self.assertEqual(sdlc_scopes.guards(self.root), [])
 
     # AC-002 (code review r2 R2-1): a guard name this version doesn't know isn't damage

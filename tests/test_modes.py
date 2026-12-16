@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, flow_text, rmtree, run_hook, scaffold
+from helpers import anchor_reply, anchor_asks, HOOKS, PLUGIN_ROOT, ProjectTestCase, decision, flow_text, rmtree, run_hook, scaffold
 
 sys.path.insert(0, HOOKS)
 HOOK = lambda name: ["python3", os.path.join(HOOKS, name)]  # noqa: E731
@@ -118,7 +118,7 @@ class ModesTest(ProjectTestCase):
         self.write(".sdlc/state/login.md", STATE.format(stage=2).replace("Risk: low", "Risk: high").replace(
             "Track: M", "Track: S"))
         _, out, raw, _ = run_hook(HOOK("trust_anchor.py"), stop, self.root)
-        self.assertNotEqual((out or {}).get("decision"), "block", raw)
+        self.assertFalse(anchor_asks(out), raw)
 
     # AC-004
     def test_advisory_silences_the_always_on_layer(self):
@@ -155,11 +155,10 @@ class ModesTest(ProjectTestCase):
     def stop_blocked(self):
         stop = {"hook_event_name": "Stop", "cwd": self.root, "stop_hook_active": False}
         _, out, raw, _ = run_hook(HOOK("trust_anchor.py"), stop, self.root)
-        return (out or {}).get("decision") == "block", raw
+        return anchor_asks(out), raw
 
     def reply(self):
-        run_hook(HOOK("trust_anchor.py"), {"hook_event_name": "UserPromptSubmit", "cwd": self.root, "prompt": "ok"},
-                 self.root)
+        anchor_reply(self.root)
 
     def test_relaxing_mode_or_skip_raises_a_trust_anchor_notice(self):
         import sdlc_scopes
@@ -479,8 +478,7 @@ class ModesTest(ProjectTestCase):
         self.stop_blocked()
         self.config(skip=["pr"], accept=False)
         self.assertTrue(self.stop_blocked()[0])
-        _, out, raw, _ = run_hook(HOOK("trust_anchor.py"), {"hook_event_name": "UserPromptSubmit", "cwd": self.root,
-                                                            "prompt": "ok"}, self.root)
+        _, out, raw, _ = anchor_reply(self.root)
         context = (out or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
         self.assertIn("skip pr", context, raw)
 
@@ -492,8 +490,7 @@ class ModesTest(ProjectTestCase):
         self.config(mode="advisory", accept=False)
         self.assertTrue(self.stop_blocked()[0])
         self.config(mode="full", accept=False)  # changed back before the reply
-        _, out, raw, _ = run_hook(HOOK("trust_anchor.py"), {"hook_event_name": "UserPromptSubmit", "cwd": self.root,
-                                                            "prompt": "ok"}, self.root)
+        _, out, raw, _ = anchor_reply(self.root)
         context = (out or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
         self.assertNotIn("advisory: no sdlc hook", context, raw)
         self.assertIn("full, nothing skipped", context, raw)  # said, and as the hooks enforce it

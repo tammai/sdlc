@@ -20,7 +20,7 @@ Situation by situation: what to type, what happens, where you decide. Concepts: 
 | **Review** | Choose reviews, act on findings | [6](Everyday-work.md#6-choose-the-reviews-and-act-on-findings) |
 | | Turn won't finish: "re-run tests" | [7](Everyday-work.md#7-the-stop-hook-says-re-run-tests) |
 | | Answer review comments | [8](Everyday-work.md#8-handle-review-feedback) |
-| | Understand a "Verification anchors changed" stop | [21](Shipping-and-gates.md#21-the-trust-anchor-stopped-me) |
+| | Understand a "Verification anchors changed" stop | [21](Shipping-and-gates.md#21-the-trust-anchor-asks-for-your-ok) |
 | **Ship** | Skip process on purpose | [9](Shipping-and-gates.md#9-skip-a-gate-deliberately) |
 | | Merge and deploy | [10](Shipping-and-gates.md#10-merge-and-deploy) |
 | | Know who decides what | [Who decides what](Shipping-and-gates.md#who-decides-what) |

@@ -18,9 +18,13 @@ check, so this can't prevent a change; it makes one visible. For each active fea
   - a feature seen active stopped being active, other than by finishing (`Status: done`); one that finished since the
     last Stop gets every check above once more on the next, so a criterion changed in the turn that ships still shows
 Only current features (`Process: 3`) are anchored; an older one is migrated by `state.py migrate`, and a current one whose `Process:`
-line changes keeps its anchor, so the change is a notice. A new notice blocks the stop once, with a systemMessage so the user sees it; it doesn't block again. The user's
-reply accepts it: the values its notices showed become the new anchor. Only the user's reply clears a notice: a prompt, or their
-answer to an AskUserQuestion headed `Trust anchor` that user_answer.py saw asked without answers. A damaged record is a notice too; a deleted one can't be told from a first run (Known
+line changes keeps its anchor, so the change is a notice. A new notice doesn't block the stop (Claude Code labels a blocked
+Stop "Stop hook reported a problem", which reads as an error, not a question): the user sees it as a systemMessage, and
+the next prompt carries it to the agent, which explains it and asks before the user's request; that prompt accepts
+nothing. Only autopilot.py --queue's headless session (SDLC_AUTOPILOT), where no one sees it and no prompt follows,
+blocks once, so the agent records it and ends. After it, the user's reply accepts it: the values its notices showed become the new anchor. Only the user's
+reply clears a notice: a later prompt, or their answer to an AskUserQuestion headed `Trust anchor` that user_answer.py
+saw asked without answers. A damaged record is a notice too; a deleted one can't be told from a first run (Known
 gaps in spec 02). State: .sdlc/.work/trust-anchor.json. Any error: no output.
 """
 import hashlib
@@ -36,6 +40,7 @@ import verify_freshness as vf  # sibling hook: project root, git, worktree trees
 
 STATE = os.path.join(".sdlc", ".work", "trust-anchor.json")
 HEADER = "Trust anchor"  # the AskUserQuestion header whose answer accepts the notices
+ASK = "_ask"  # the record's notices said at a Stop that the next prompt still has to carry to the agent
 # Base: the baseline and commands are compared at it. Process: 3 marks a current feature, the only kind the hooks act on
 FIELDS = ("Track", "Risk", "Top model", "Base", "Process")
 # Ordered weakest first: a move up one of these only adds checks, so it needs no second word from the user
@@ -464,6 +469,16 @@ def main():
         corrupt = True
     if corrupt:  # its own record was damaged: start over, but say so
         saved = {}
+    pending = saved.pop(ASK, None)
+    if event == "UserPromptSubmit" and isinstance(pending, dict) and isinstance(pending.get("msg"), str):
+        # The prompt right after a notice: the agent hears of it now and asks; this prompt accepts nothing
+        sdlc_scopes.write_record(root, STATE, saved)
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": (
+            f"sdlc trust anchor, from the last stop: {printable(pending['msg'])} Before the user's request, tell "
+            f"them what changed and why, then ask with AskUserQuestion, header `{HEADER}`, without `answers` (options "
+            "such as Accept, Undo it); don't undo or redo it on your own. Their answer, or their next message, "
+            "accepts it. In an --autopilot session no one can answer: say what changed; don't ask.")}}))
+        return
     relaxed = config_notice(root, saved, replied)
     advisory = sdlc_scopes.advisory(sdlc_scopes.gate_root(root) or root)
     features, left, finished = {}, [], {}
@@ -514,16 +529,21 @@ def main():
         new, shown = [printable(n) for n in new], [printable(n) for n in shown]  # values come from agent-written files
         if shown and not new:
             print(json.dumps({"systemMessage": "Stricter process: " + "; ".join(shown) + "."}))
-        if new:
+        if new:  # said, never blocked: the next prompt carries it to the agent, which asks
             msg = "Verification anchors changed: " + "; ".join(new + shown) + "."
-            if data.get("stop_hook_active"):
-                print(json.dumps({"systemMessage": "⚠ " + msg}))
+            if isinstance(pending, dict) and isinstance(pending.get("msg"), str):
+                msg = pending["msg"] + " " + msg  # an earlier stop's, still not carried to the agent
+            if os.environ.get("SDLC_AUTOPILOT") and not data.get("stop_hook_active"):
+                # autopilot.py --queue's headless session: no one sees the label, and no prompt follows, so the
+                # agent hears of it now, records it as the open question and ends (CLP-FR-008)
+                print(json.dumps({"decision": "block", "systemMessage": "⚠ " + msg, "reason": msg + " In this "
+                                  "--autopilot session no one can answer: say what changed and end; don't ask."}))
             else:
-                print(json.dumps({"decision": "block", "systemMessage": "⚠ " + msg + " Your answer accepts it.",
-                                  "reason": msg + " Tell the user what changed and why, then ask with AskUserQuestion, "
-                                  f"header `{HEADER}`, without `answers` (options such as Accept, Undo it); don't undo "
-                                  "or redo it on your own. Their answer, or their next message, accepts it. In an --autopilot "
-                                  "session no one can answer: say what changed and end; don't ask."}))
+                saved[ASK] = {"msg": msg}
+                print(json.dumps({"systemMessage": "sdlc needs your OK: " + msg + " When you reply, Claude explains "
+                                  "it and asks first."}))
+        elif isinstance(pending, dict):
+            saved[ASK] = pending  # not carried yet: a Stop with nothing new keeps it for the next prompt
     written = sdlc_scopes.write_record(root, STATE, saved)  # a fresh file swapped in: never through a FIFO or a link
     if ACCEPTED and written and event in ("UserPromptSubmit", "PostToolUse"):
         # what the hooks now enforce (config as it is, as far as accepted), not what the notice showed

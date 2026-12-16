@@ -78,7 +78,7 @@ For deeper scanners (Claude Security, Semgrep, and others, not bundled), see `sk
 |---|---|
 | See everything | `/sdlc:status`: one line per feature (track · phase · last gate), open questions, deviations, scaffold drift. Changes nothing |
 | Resume | `/sdlc:start` with no argument. One active feature: resumes it in its phase. Several: asks which |
-| Pause | Ask the agent. It runs `state.py set <feature> Status paused`, which raises one trust-anchor notice ([21](Shipping-and-gates.md#21-the-trust-anchor-stopped-me)). Ask again to set it `active` |
+| Pause | Ask the agent. It runs `state.py set <feature> Status paused`, which raises one trust-anchor notice ([21](Shipping-and-gates.md#21-the-trust-anchor-asks-for-your-ok)). Ask again to set it `active` |
 | Take over someone else's | The state file names `Owner:` and `Tool:`. The agent asks first, then records the handover as a deviation |
 
 A new session needs no re-explaining: the two record files carry everything.
