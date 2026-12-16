@@ -126,6 +126,32 @@ class ObserveTest(ObserveCase):
         self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
         self.assertFalse(os.path.exists(self.path("gh-writes.log")))
 
+    def test_run_without_a_work_folder_and_a_command_missing_here(self):
+        """An S feature in the new layout has no `.sdlc/state/<name>/` until something writes there, and a test
+        command this machine lacks (exit 127) says nothing about the feature: inconclusive, not regressed."""
+        f = "2026-12-03-s-unit-tests"
+        self.git("init", "-q", "-b", "main")
+        self.write(".sdlc/config.json", json.dumps({"docs_dir": "docs/sdlc"}))
+        self.write(f".sdlc/state/{f}.md", state(f))
+        self.write(f"docs/sdlc/changes/{f}.md", "# Tests\n\n## Acceptance tests\n\n| AC | Test | Run |\n|---|---|---|\n"
+                   "| AC-001 | t › passes | `python3 -c \"print('ok')\"` |\n"
+                   "| AC-002 | t › windows | `sdlc-no-such-tool-here test` |\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "merge of tests")
+        merge = self.git("rev-parse", "HEAD")
+        self.gh({"prs": [{"headRefName": f, "state": "MERGED", "url": "u1", "mergeCommit": {"oid": merge},
+                          "mergedAt": "2026-12-03T00:00:00Z"}],
+                 "runs": {merge: [{"name": "ci", "status": "completed", "conclusion": "success"}]}, "issue": {}})
+        code, out = self.run_py(OBSERVE, "run", f)
+        self.assertEqual(code, 0, out)
+        checks = {c["check"]: c for c in out["checks"]}
+        self.assertEqual(checks["AC-001"]["result"], "pass")
+        self.assertEqual(checks["AC-002"]["result"], "inconclusive", checks["AC-002"])
+        self.assertIn("can't run here", checks["AC-002"]["evidence"])
+        self.assertEqual(out["verdict"], "inconclusive")
+        self.assertEqual(out["report"], f".sdlc/state/{f}/observe.md")
+        self.assertIn("Verdict: inconclusive", self.read(f".sdlc/state/{f}/observe.md"))
+
     def test_observed_is_an_event_type_and_keeps_contract_3(self):
         code, out = self.run_py(STATE_PY, "new", "obs", "--track", "M", "--risk", "low", "--footprint", "1",
                                 "--task", "Build | AC-001 | a.py")

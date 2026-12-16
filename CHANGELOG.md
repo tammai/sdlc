@@ -2,6 +2,12 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Fixes, from SDLC Loop's first `observe.py run` on a real repo:
+- **Observe writes `observe.md` for a feature with no work folder.** An S feature in the new layout has only `.sdlc/state/<name>.md`, so `observe.py run` failed with `FileNotFoundError` on `.sdlc/state/<name>/.tmp-…` after running every check, and wrote no verdict, event or queue row. It now makes the folder first.
+- **A test command this machine lacks is inconclusive, not a regression.** A Windows test row (`dotnet test …`) observed on a Mac exited 127 at head and at the merge, so the feature read `regressed` and queued high-priority rows for a tool that was never there. Exit 127 (9009 from cmd.exe) is now `inconclusive`, its evidence saying the command can't run here, and it isn't rerun at the merge commit.
+
 ## 3.31.4 — 2026-12-14
 
 No migration: plugin hooks and skill text only. A trust-anchor record from 3.31.3 carries over without a notice.

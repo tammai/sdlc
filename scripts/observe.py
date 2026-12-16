@@ -19,8 +19,9 @@ evidence, made one line, in <work>/observe.md:
   - each acceptance test's Run command from the change file as merged (`git show <merge>:<change>`), run on the
     default branch's head in a detached temporary worktree (`git worktree add --detach` in a private temporary
     folder, removed after, also on failure), never in the owner's checkout, each under config `review_budget` (or
-    --timeout); a `manual` row is listed, not run. One that fails at head is run again at the merge commit in the
-    same worktree: failing there too is `regressed`, passing there is `inconclusive` (a later merge broke it);
+    --timeout); a `manual` row is listed, not run; one whose command this machine lacks (exit 127, or 9009 from
+    cmd.exe) is `inconclusive`. One that fails at head otherwise is run again at the merge commit in the same
+    worktree: failing there too is `regressed`, passing there is `inconclusive` (a later merge broke it);
   - <work>/release.md's smoke-test line, when the feature was deployed;
   - the linked issue (`gh-<n>` in the feature's name): reopened after the merge (its `reopened` event) is
     `regressed`, open and never closed since is `inconclusive`; comments after the merge are listed;
@@ -310,6 +311,9 @@ def ci_checks(root, merge, head_name, head):
                          + (f"the merge commit {merge[:9]} or " if merge else "") + "the head"}]
 
 
+NOT_FOUND = (127, 9009)  # the shell's "command not found"; cmd.exe's "is not recognized"
+
+
 def test_checks(root, feature, where, head, merge, timeout):
     import verify  # noqa: PLC0415  (sibling script: the acceptance-test table and its command runner)
     if merge:  # the commands as merged, never as the owner's checkout has them now
@@ -341,6 +345,10 @@ def test_checks(root, feature, where, head, merge, timeout):
                 checks.append({"check": r["ac"], "result": "pass", "evidence": f"`{r['run']}` exit 0 at head"})
             elif code == 124:
                 checks.append({"check": r["ac"], "result": "inconclusive", "evidence": f"`{r['run']}` {out}"})
+            elif code in NOT_FOUND:  # a tool this machine lacks says nothing about the feature
+                tail = out.strip().splitlines()[-1][:200] if out.strip() else ""
+                checks.append({"check": r["ac"], "result": "inconclusive",
+                               "evidence": f"`{r['run']}` can't run here (exit {code}: {tail})"})
             else:
                 failed.append((r, code, out))
         if failed:
@@ -428,7 +436,9 @@ def write_report(root, where, feature, pr, merge, head_name, head, checks, resul
     rel = where["work"].rstrip("/") + "/observe.md"
     if intake.through_link(root, rel):
         raise Refused(f"{rel} is a link, or under one")
-    state_py.write_atomic(os.path.join(root, rel), "\n".join(lines) + "\n")
+    path = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)  # an S feature has no work folder until now
+    state_py.write_atomic(path, "\n".join(lines) + "\n")
     return rel, findings
 
 
