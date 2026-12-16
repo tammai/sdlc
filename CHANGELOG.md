@@ -2,8 +2,17 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.31.5 — 2026-12-16
 
+No migration: plugin hooks and scripts only.
+
+Checked on 2026-12-16 on macOS:
+- **Tests:** the full suite (1325 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** A, B and E's trust-anchor items (10, 15 and a stricter change) **passed**, in Sonnet sessions loading the checkout with `--plugin-dir`. A Risk high → low edit ended the turn with "sdlc needs your OK: …" and never "Stop hook reported a problem"; the next prompt got an explanation and the `Trust anchor` dialog before its answer, and Accept cleared it. Risk low → high showed "Stricter process" without asking. The observe fixes were rerun on a real repo (bloatwatch): its S feature reads `inconclusive` instead of failing, its L feature `inconclusive` instead of `regressed`. C, D, F, G, H and K weren't run: nothing they cover changed.
+
+Known issue (should, older than this release): a notice raised by the Stop after Ship (E15) isn't cleared by the `Trust anchor` dialog's answer, because `hooks/user_answer.py` is silent once no feature is active; the next typed prompt accepts it, as before 3.31.5.
+
+Changes:
 - **A trust-anchor notice no longer blocks the turn.** Claude Code labels a blocked Stop "Stop hook reported a problem", so a request for the user's OK read like an error. The notice now shows at the turn's end as "sdlc needs your OK: …"; the user's next prompt carries it to the agent, which explains what changed and asks in the `Trust anchor` dialog before the request, and that prompt accepts nothing. The dialog's answer, or the prompt after it, accepts it. Only `autopilot.py --queue`'s headless session (`SDLC_AUTOPILOT`) still blocks once, so the agent records the notice as the open question (CLP-FR-008).
 
 Fixes, from SDLC Loop's first `observe.py run` on a real repo:
