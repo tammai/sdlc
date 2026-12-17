@@ -2,6 +2,11 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Fixes:
+- **A feature started from a GitHub issue closes it on merge (#244).** A feature named for `gh-<n>` shipped a PR whose body had no `Closes #<n>`, so merging it left the issue open and `/sdlc:observe` always read it `inconclusive`, queueing a new row. `ship.py` now ends the commit message (which `gh pr create --fill` turns into the PR body) with `Closes #<n>`, and in a workbench the workbench's PR body too; an app repo's PR doesn't name it.
+
 ## 3.31.5 — 2026-12-16
 
 No migration: plugin hooks and scripts only.
