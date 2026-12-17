@@ -752,6 +752,19 @@ class WorkbenchShip(WorkbenchShipCase):
         self.assertIn("2. api", body)
         self.assertIn("3. web", body)
 
+    def test_workbench_pr_body_closes_the_issue_the_feature_is_named_for(self):
+        # gh-244: the issue is the workbench's, so its PR closes it; an app repo's PR doesn't name it
+        import ship
+        import sdlc_scopes
+        sdlc_scopes.ensure_work_dir(self.root)  # ship() makes it before ship_repos runs
+        out = ship.ship_repos(self.root, "2026-12-17-s-gh-9-x", ".sdlc/feat/change.md", "Shop checkout", [],
+                              "feat-x", [])
+        with open(out[0]["pr_body"], encoding="utf-8") as f:
+            self.assertTrue(f.read().endswith("\nCloses #9\n"))
+        out = ship.ship_repos(self.root, "feat", ".sdlc/feat/change.md", "Shop checkout", [], "feat-x", [])
+        with open(out[0]["pr_body"], encoding="utf-8") as f:
+            self.assertNotIn("Closes", f.read())
+
     def fake_gh(self, states):
         """SDLC_GH: a gh stand-in answering `pr view --json state,mergedAt -- <url>` from `states`."""
         data = self.write("gh-states.json", json.dumps(states))

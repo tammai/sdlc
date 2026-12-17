@@ -371,6 +371,32 @@ class ShipTest(ProjectTestCase):
         self.assertIn("AC-001: tests/t.py not found", out)
 
 
+class IssueFeatureShipTest(ProjectTestCase):
+    """gh-244: a feature named for a GitHub issue ships a message (`gh pr create --fill`'s PR body) that closes it."""
+    NAME = "2026-12-17-s-gh-7-div"
+
+    def test_commit_message_closes_the_issue_the_feature_is_named_for(self):
+        ready_feature(self)
+        os.rename(self.path(".sdlc/login"), self.path(f".sdlc/{self.NAME}"))
+        with open(self.path(f".sdlc/{self.NAME}/state.md"), encoding="utf-8") as f:
+            state = f.read().replace("# Feature: login", f"# Feature: {self.NAME}")
+        self.write(f".sdlc/{self.NAME}/state.md", state)
+        p = subprocess.run([sys.executable, SCRIPT, "--root", self.root, self.NAME, "--review", "No review ran."],
+                           capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        with open(self.path(".sdlc/.work/commit-msg.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), f"Change\n\nRecord: .sdlc/{self.NAME}/change.md\n\nCloses #7\n")
+
+    def test_closes_reads_the_issue_as_observe_does(self):
+        sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
+        import ship
+        self.assertEqual(ship.closes("2026-12-17-s-gh-7-div"), "Closes #7")
+        self.assertEqual(ship.closes("2026-12-17-m-gh-244"), "Closes #244")
+        self.assertEqual(ship.closes("2026-12-17-s-q2-div"), None)
+        self.assertEqual(ship.closes("2026-12-17-s-ugh-7-div"), None)  # not a gh- source
+        self.assertEqual(ship.closes("login"), None)
+
+
 class FailingTestsTest(unittest.TestCase):
     """The waiver's parser: each runner's failing tests and the count its own summary gives."""
     SAMPLES = {

@@ -24,7 +24,8 @@ Usage: ship.py [--root DIR] FEATURE [--message SUBJECT] [--review TEXT] [--note 
      gets that row set to `done: <feature>` in <docs>/queue.md; with no queue or no such row nothing more happens.
   6. Stages every changed and untracked file except .sdlc/.work/, state.py's control contract and what the tests
      leave behind (`__pycache__`, caches), and writes the commit message (SUBJECT, by default the change file's
-     title, then `Record: <change>`) to .sdlc/.work/commit-msg.txt.
+     title, then `Record: <change>`, and `Closes #<n>` for a feature named for issue `gh-<n>`, so `gh pr create
+     --fill` carries it into the PR body) to .sdlc/.work/commit-msg.txt.
   7. In a workbench, each repo the feature branched (`## Repos`) is checked to be on its feature branch, staged the
      same way, given its own message (.sdlc/.work/commit-msg-<repo>.txt) naming the change file, and a PR body
      (.sdlc/.work/pr-<repo>.md) linking the others; `repos` lists them with the workbench in merge order: workbench,
@@ -390,7 +391,8 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
         git(root, "add", "-A", "--", *files)
     sdlc_scopes.ensure_work_dir(root)  # the folder ignores itself, whoever makes it
     with open(os.path.join(root, MESSAGE), "w", encoding="utf-8", newline="\n") as f:
-        f.write(f"{message}\n\nRecord: {paths['change']}\n" + (f"\nUI evidence:\n{evidence}\n" if evidence else ""))
+        f.write(f"{message}\n\nRecord: {paths['change']}\n" + (f"\nUI evidence:\n{evidence}\n" if evidence else "")
+                + (f"\n{closes(feature)}\n" if closes(feature) else ""))
     out = {"ok": True, "head": head, "tree": tree, "branch": branch, "staged": files, "message": MESSAGE}
     if written:
         out["capabilities"] = written
@@ -645,6 +647,13 @@ def codebase_files(repo, base):
     return {f for f in tracked + untracked if f}
 
 
+def closes(feature):
+    """`Closes #<n>` for a feature named for GitHub issue <n> (`gh-<n>`, read as observe.py reads it), so merging its
+    PR closes the issue and observe can pass it (gh-244); None for any other feature."""
+    m = re.search(r"(?<![a-z0-9])gh-(\d+)(?![0-9])", feature)
+    return f"Closes #{m.group(1)}" if m else None
+
+
 def neutral_body(root, change, message, name):
     """A separated codebase's PR body: the title, the change's acceptance criteria without their ids, and the
     commands its verify plan ran (relative to the codebase); nothing of sdlc, the workbench or the record."""
@@ -699,7 +708,8 @@ def ship_repos(root, feature, change, message, workbench_files, workbench_branch
             f.write(neutral_body(root, change, message, name) if name == code else
                     f"{message}\n\nOne sdlc feature across repos: `{feature}`, recorded in the workbench "
                     f"(`{change}`).\n\nMerge order:\n" + "\n".join(plan) + "\n\nThe other PRs of this feature:\n"
-                    + ("\n".join(others) or "- none") + "\n")
+                    + ("\n".join(others) or "- none") + "\n"
+                    + (f"\n{closes(feature)}\n" if name == sdlc_scopes.WORKBENCH_SCOPE and closes(feature) else ""))
         out.append({**e, "pr_body": body,
                     "record": f"state.py pr {feature} \"{name}\" <url> (after gh pr create in {e['path']})"})
     return out
