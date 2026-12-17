@@ -2,7 +2,17 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.31.6 — 2026-12-17
+
+No migration: plugin scripts only.
+
+Checked on 2026-12-17 on macOS:
+- **Tests:** the full suite (1328 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** A, B, E1–E6 and K1, K4 **passed**, in Sonnet sessions loading the checkout with `--plugin-dir`. In a workbench, S feature `2026-12-17-s-gh-5-subtract` committed the workbench with `Closes #5`, and `pr-workbench.md` ended with it; the api repo's message and PR body had no `Closes`. C, D, F, G and H weren't run: nothing they cover changed.
+
+Known issues (should, older than this release):
+- An S fix started directly from an issue (`/sdlc:start gh-3: …`) may be named without `gh-3`: `s-track.md`'s naming rule has no ticket form, unlike `flow-define.md`'s, so no `Closes` line is written. A queue item sourced `gh-<n>` keeps the number, and so did the workbench run.
+- `/sdlc:setup` on a Python repo can commit `__pycache__/*.pyc` in its stack step, before the gitignore step adds `__pycache__/`.
 
 Fixes:
 - **A feature started from a GitHub issue closes it on merge (#244).** A feature named for `gh-<n>` shipped a PR whose body had no `Closes #<n>`, so merging it left the issue open and `/sdlc:observe` always read it `inconclusive`, queueing a new row. `ship.py` now ends the commit message (which `gh pr create --fill` turns into the PR body) with `Closes #<n>`, and in a workbench the workbench's PR body too; an app repo's PR doesn't name it.
