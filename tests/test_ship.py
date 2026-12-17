@@ -387,6 +387,15 @@ class IssueFeatureShipTest(ProjectTestCase):
         with open(self.path(".sdlc/.work/commit-msg.txt"), encoding="utf-8") as f:
             self.assertEqual(f.read(), f"Change\n\nRecord: .sdlc/{self.NAME}/change.md\n\nCloses #7\n")
 
+    def test_s_and_m_names_keep_the_issue_so_ship_can_close_it(self):
+        # 3.31.6 smoke E: `/sdlc:start gh-3: …` on S was named without gh-3, as s-track.md had no ticket form
+        refs = os.path.join(PLUGIN_ROOT, "skills", "orchestrator", "references")
+        for name, form in (("s-track.md", "`<yyyy-mm-dd>-s-<ticket>-<slug>`"),
+                           ("flow-define.md", "`<yyyy-mm-dd>-<track>-<ticket>-<slug>`")):
+            with open(os.path.join(refs, name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertTrue(form in text and "`gh-42`" in text, name)
+
     def test_closes_reads_the_issue_as_observe_does(self):
         sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
         import ship
