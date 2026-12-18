@@ -617,6 +617,13 @@ def apply(a, text, backlog_raw):
     if a.cmd == "deviation":  # its own section: the sdlc-invariants CI check reads Deviations
         return append_to_section(text, "Deviations", f"{today()} {a.text}"), None, {"type": "deviation_logged",
                                                                                     "text": a.text}
+    if a.cmd == "surface":  # an export or dependency verify found undeclared: declared, so S's code review fires
+        lines = surface_lines([a.spec])
+        span = section(text.split("\n"), "Public Surface")
+        have = [l for l in (text.split("\n")[span[0]:span[1]] if span else [])
+                if l.startswith("- ") and l[2:].strip().strip("`").lower() != "none"]
+        text = set_section(text, "Public Surface", [""] + have + [l for l in lines if l not in have])
+        return text, None, {"type": "surface_declared", "surface": lines[0][2:]}
     if a.cmd == "slice":
         slice_id = a.id.upper()
         if not re.fullmatch(r"B\d+", slice_id):
@@ -1151,6 +1158,8 @@ def main(argv=None):
     s = sub.add_parser("log"); s.add_argument("feature"); s.add_argument("text")
     s.add_argument("--type", choices=["note", "review_done", "observed"], default="note")  # observed: spec 14
     s = sub.add_parser("deviation"); s.add_argument("feature"); s.add_argument("text")
+    s = sub.add_parser("surface", help='declare an export or dependency in ## Public Surface: "<kind> <name> — <AC>"')
+    s.add_argument("feature"); s.add_argument("spec")
     s = sub.add_parser("cite", help="record each cited criterion's lock hash under ## Criteria (Define)")
     s.add_argument("feature"); s.add_argument("ids", nargs="+")
     s = sub.add_parser("question", help="ask the spec's owner: a spec-gap finding, the running part blocked")
