@@ -143,6 +143,30 @@ class ShipTest(ProjectTestCase):
         self.assertIn("Stage 4: baseline failures waived (listed in .sdlc/baseline.md): "
                       "tests.test_div.T.test_div_by_zero", text)
 
+    def test_the_build_gate_passes_a_baseline_listed_failure_when_waived(self):
+        # smoke test 3.31.7 G: flow-build said "log it and pass the gate", but `advance 3 --gate pass --verified`
+        # refused with no passing verify, and the agent passed a head and tree it read by hand
+        self.failing("test", "test_div_by_zero")
+        self.baseline("| (root) | tests/test_div.py › T.test_div_by_zero | returns Infinity | b8392a3 |")
+        state = [sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "state.py"), "--root", self.root, "advance",
+                 "login", "3", "--gate", "pass", "--verified"]
+        p = subprocess.run(state, capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("--waive-baseline", p.stdout + p.stderr)
+        self.assertIn("Current: Stage 2", self.state_text())
+        p = subprocess.run(state + ["--waive-baseline"], capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        text = self.state_text()
+        self.assertIn("Current: Stage 3", text)
+        self.assertIn("Stage 2: pass — baseline failures waived (listed in .sdlc/baseline.md): "
+                      "tests.test_div.T.test_div_by_zero", text)
+        self.assertRegex(text, r"Verified: [0-9a-f]+ tree [0-9a-f]{40}")
+        self.failing("test", "test_div_by_zero", "test_new")  # a failure the baseline doesn't list: still refused
+        self.write(".sdlc/login/state.md", text.replace("Current: Stage 3", "Current: Stage 2"))
+        p = subprocess.run(state + ["--waive-baseline"], capture_output=True, encoding="utf-8")
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("test_new", p.stdout + p.stderr)
+
     def move_baseline(self, to="docs/baseline.md", commit=True):
         """Config's `baseline` names `to`, holding the baseline written so far; `commit`: the move is in Base:."""
         os.makedirs(os.path.dirname(self.path(to)), exist_ok=True)

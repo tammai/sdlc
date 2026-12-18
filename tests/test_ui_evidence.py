@@ -24,7 +24,7 @@ class UiEvidenceTest(test_ship.ShipTest):
         self.write(".sdlc/login/state.md", test_ship.STATE.format(base=base).replace(
             "## Tasks\n\n1. **Store**\n   - Files: `src/store.py`",
             "## Tasks\n\n1. **Store**\n   - Files: `src/store.py`, `src/App.tsx`").replace(
-            "## Deviations\n-\n", "## Deviations\n- App What: a screen. Why: the test. Effect: none.\n"))
+            "## Public Surface\n\n- none", "## Public Surface\n\n- export `App` — AC-001"))
         import sdlc_layout
         self.work = sdlc_layout.paths(self.root, "login")["work"]
 

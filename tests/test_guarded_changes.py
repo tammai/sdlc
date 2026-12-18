@@ -41,8 +41,7 @@ class GuardedChangesTest(test_verify.VerifyTest):
         self.state = test_verify.STATE.format(base=base)
         self.spec("AC-001")
         self.plan([("AC-001", "tests/t.py › ok", RUN)], tasks=["1. t " + " ".join(f"`{f}`" for f in FILES)],
-                  deviations=[f"- {d} What: a dependency. Why: the test. Effect: none."
-                              for d in ("b", "c", "flask", "uvicorn")])
+                  surface=[f"- dependency `{d}` — AC-001" for d in ("b", "c", "d", "flask", "uvicorn")])
         self.write("tests/t.py", "ok\n")
         code, out, _ = self.verify("red", "AC-001")
         self.assertEqual(code, 0, out)
