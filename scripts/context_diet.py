@@ -5,7 +5,8 @@ Every enabled skill, agent and command is listed by name and description in each
 plugins can add MCP servers. This estimates that cost per source (plugins, personal skills, claude.ai-synced
 plugins and skills) and reads what the project is, so /sdlc:context-diet (skills/setting-up-projects/references/trimming-context.md) can propose what to switch off.
 Only two verdicts are decided here: standalone copies of plugins sdlc bundles, and LSPs by language.
-Read-only. Usage: python3 context_diet.py [--home DIR] [--root DIR] [--render VERDICTS_JSON]
+Reads only, except one record: in an sdlc repo, --render saves its question to .sdlc/.work/diet-question.json
+(user_answer.py holds the diet question to it) and a scan without it removes that file. Usage: python3 context_diet.py [--home DIR] [--root DIR] [--render VERDICTS_JSON]
 Prints one JSON object. With --render, the agent's keep/off verdicts for the plugins left undecided give instead the
 Show step's question text whole (table, proposed settings.local.json, saving), so the user sees the table, not a
 retelling. Stdlib only, Python 3.9+.
@@ -15,9 +16,13 @@ import json
 import math
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
 import gitq  # noqa: E402  (hooks/: the one way to run git)
+import sdlc_scopes  # noqa: E402  (hooks/: .sdlc/.work records, written as the hooks write them)
+
+QUESTION = ".sdlc/.work/diet-question.json"  # what --render printed: user_answer.py holds the diet question to it
 
 DUPLICATES = {"code-review"}  # bundled in sdlc (code-simplifier moved to sdlc-extras; security-guidance is a companion, ADR 0041)
 LSP_LANGUAGES = {
@@ -326,6 +331,11 @@ def main():
         except ValueError as e:
             print(f"context_diet.py --render: {e}", file=sys.stderr)
             sys.exit(2)
+    if os.path.isdir(os.path.join(root, ".sdlc")):  # an sdlc repo: the question the hook holds the dialog to, or none
+        if a.render:
+            sdlc_scopes.write_record(root, QUESTION, {"question": out["question"], "at": time.time()})
+        elif os.path.isfile(os.path.join(root, QUESTION)):
+            os.remove(os.path.join(root, QUESTION))
     print(json.dumps(out, indent=1, ensure_ascii=False))
 
 
