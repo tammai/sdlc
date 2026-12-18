@@ -533,6 +533,16 @@ def cmd_config(p, a):
     return {"config": effective_config(p.config), "overrides": p.config or {}}
 
 
+# What a setup step never commits, besides what the tests leave behind (verify.GENERATED): sdlc's scratch and a
+# virtualenv, untracked until the gitignore step ignores them (smoke tests 3.31.6 E and 3.31.7 C)
+STEP_LEFT_OUT = re.compile(r"^\.sdlc/\.work/|(^|/)\.venv/")
+
+
+def step_leftover(f):
+    import verify  # noqa: PLC0415  (sibling script: what the tests leave behind, as Ship leaves it out)
+    return bool(verify.GENERATED.search(f) or STEP_LEFT_OUT.search(f))
+
+
 def cmd_step_done(p, a):
     """Records a setup step done, or with --pending held open for a reason (impeccable loading next session): a
     pending step isn't done, so a resumed setup runs it again, and the setup can't be marked complete until it is."""
@@ -570,13 +580,12 @@ def cmd_step_done(p, a):
               if x.startswith("?? ") and x.endswith("/") and os.path.exists(os.path.join(p.root, x[3:], ".git"))]
     if nested:
         out["nested_repos"] = nested
-    import verify  # noqa: PLC0415  (sibling script: what the tests leave behind, as Ship leaves it out)
     if code == 0 and branch.strip() == SETUP_BRANCH and not nested:
-        # never `add -A` alone: a step that ran the tests (stack) comes before the gitignore step, so its
-        # __pycache__ and caches would go in (smoke test 3.31.6 E); the paths are literal, never pathspec magic
+        # never `add -A` alone: steps before the gitignore step leave files it will ignore (step_leftover); the
+        # paths are literal, never pathspec magic
         changed = [f for f in (gitq.run(p.root, "ls-files", "-z", "--others", "--exclude-standard")[1].split("\0")
                                + gitq.run(p.root, "ls-files", "-z", "--modified", "--deleted")[1].split("\0"))
-                   if f and not verify.GENERATED.search(f)]
+                   if f and not step_leftover(f)]
         if changed:
             gitq.run(p.root, "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul", input="\0".join(changed),
                      env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"})
@@ -589,7 +598,7 @@ def cmd_step_done(p, a):
         return out
     code, status, _ = gitq.run(p.root, "status", "--porcelain", "--untracked-files=all")
     loose = sorted({line[3:] for line in status.splitlines()
-                    if line[3:] and line[3:] != LOCK and not verify.GENERATED.search(line[3:])}) if code == 0 else []
+                    if line[3:] and line[3:] != LOCK and not step_leftover(line[3:])}) if code == 0 else []
     if loose:
         out["uncommitted"] = loose[:20]
         out["commit"] = f"commit this step now (chore(sdlc): setup – {a.step}), before the next one"

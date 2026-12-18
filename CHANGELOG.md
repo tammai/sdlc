@@ -6,7 +6,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 Fixes:
 - **An S fix started from an issue keeps its number in the name.** `/sdlc:start gh-3: …` on S was named `<date>-s-<slug>`, without `gh-3`, so Ship wrote no `Closes #3` (3.31.6's known issue, found by its smoke test). `s-track.md` now names an S feature `<date>-s-<ticket>-<slug>` with a ticket, as `flow-define.md` does for M and L.
-- **Setup no longer commits what the tests leave behind.** On `sdlc/setup`, `step-done` committed each step with `git add -A`, so the stack step, which runs the tests before the gitignore step, committed `__pycache__/*.pyc` (3.31.6's known issue, found by its smoke test). It now leaves out what Ship leaves out (`__pycache__`, `.pyc`, `.pytest_cache` and the other tool caches, `node_modules`), and so does its list of a step left uncommitted.
+- **Setup no longer commits what the tests leave behind.** On `sdlc/setup`, `step-done` committed each step with `git add -A`, so the stack step, which runs the tests before the gitignore step, committed `__pycache__/*.pyc` (3.31.6's known issue, found by its smoke test). It now leaves out what Ship leaves out (`__pycache__`, `.pyc`, `.pytest_cache` and the other tool caches, `node_modules`), and also `.venv/` and sdlc's own `.sdlc/.work/` (the context diet's `diet-verdicts.json` went into the `context-diet` commit, 3.31.7's smoke test); so does its list of a step left uncommitted.
 
 ## 3.31.6 — 2026-12-17
 
