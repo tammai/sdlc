@@ -43,12 +43,13 @@ class VerifyTest(ProjectTestCase):
         self.acs = acs
         self.change()
 
-    def plan(self, rows, tasks=(), deviations=()):
+    def plan(self, rows, tasks=(), deviations=(), surface=()):
         """The rows go in change.md; the tasks, surface and deviations in the state file, the agent's record."""
         self.rows = rows
         self.change()
         self.write(".sdlc/login/state.md", self.state + "\n## Tasks\n\n" + "\n".join(tasks) +
-                   "\n\n## Public Surface\n\n- none\n\n## Gate log\n-\n\n## Deviations\n\n" + "\n".join(deviations) + "\n")
+                   "\n\n## Public Surface\n\n" + ("\n".join(surface) or "- none") +
+                   "\n\n## Gate log\n-\n\n## Deviations\n\n" + "\n".join(deviations) + "\n")
 
     def record(self):
         try:
@@ -176,6 +177,33 @@ class VerifyTest(ProjectTestCase):
         code, out, rec = self.verify()
         self.assertEqual(code, 0, out)
         self.assertEqual(rec["last"]["drift"][0]["covered"], True)
+
+    def test_an_undeclared_export_is_declared_never_a_deviation(self):
+        # smoke test 3.31.7 E: an S fix changed an export's signature, left Public Surface `- none` and covered the
+        # drift with a deviation, so S's code review (it fires on a Public Surface) never ran
+        self.spec()
+        tasks = ["1. **Store** — FR-001\n   - Files: `src/store.js`"]
+        dev = ["- sneaky (task 1) — What: signature widened · Why: fix · Effect: none on ACs"]
+        self.plan([], tasks=tasks, deviations=dev)
+        self.write("src/store.js", "export function sneaky(a) { return a }\n")
+        p = subprocess.run([sys.executable, SCRIPT, "--root", self.root, "--json"], capture_output=True,
+                           encoding="utf-8", errors="replace")
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        found = [x for x in json.loads(p.stdout)["problems"] if x["code"] == "surface_undeclared"]
+        self.assertEqual(len(found), 1, p.stdout)
+        self.assertIn("sneaky", found[0]["message"])
+        self.assertIn('state.py surface login "export sneaky', found[0]["fix"])
+        state = os.path.join(PLUGIN_ROOT, "scripts", "state.py")
+        p = subprocess.run([sys.executable, state, "--root", self.root, "surface", "login", "export sneaky — AC-001"],
+                           capture_output=True, encoding="utf-8", errors="replace")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("## Public Surface\n\n- export `sneaky` — AC-001\n\n## Gate log", self.read_state())
+        code, out, _ = self.verify()
+        self.assertEqual(code, 0, out)
+        p = subprocess.run([sys.executable, state, "--root", self.root, "surface", "login", "the add function"],
+                           capture_output=True, encoding="utf-8", errors="replace")
+        self.assertEqual(p.returncode, 1)  # free text the drift check couldn't read is refused, nothing written
+        self.assertIn("<kind> <name> — <AC>", p.stdout + p.stderr)
 
     def test_a_base_commit_missing_from_the_clone_fails_with_a_message_not_a_traceback(self):
         # todo (2026-11-26-s-ship-baseline-config-path): diff_stats raised `fatal: bad object` through verify

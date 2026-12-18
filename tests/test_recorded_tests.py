@@ -54,7 +54,7 @@ class AcceptanceBundleTest(test_verify.VerifyTest):
         self.plan([("AC-001", "acceptance/http/F-APP-01.AC1.yaml",
                     "contracts.py run-http acceptance/http/F-APP-01.AC1.yaml")],
                   tasks=["1. t `server.py` `built` `acceptance/manifest.json` `acceptance/http/F-APP-01.AC1.yaml`"],
-                  deviations=["- H (server.py) What: the stand-in build. Why: a fixture. Effect: none."])
+                  surface=["- export `H` — AC-001"])
 
     def test_a_recorded_http_test_runs_against_the_started_build(self):
         import socket
@@ -178,7 +178,7 @@ class AcceptanceBundleTest(test_verify.VerifyTest):
         self.bundle(runner="maestro")
         self.plan([("AC-001", "acceptance/http/F-APP-01.AC1.yaml", "maestro test acceptance/http/F-APP-01.AC1.yaml")],
                   tasks=["1. t `server.py` `built` `acceptance/manifest.json` `acceptance/http/F-APP-01.AC1.yaml`"],
-                  deviations=["- H (server.py) What: the stand-in build. Why: a fixture. Effect: none."])
+                  surface=["- export `H` — AC-001"])
         import tempfile
         empty = tempfile.mkdtemp(prefix="sdlc-bin-")  # outside the project, so it is no drift
         self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
@@ -339,7 +339,7 @@ class DepartureTest(AcceptanceBundleTest):
     def table(self, rows):
         self.plan(rows, tasks=["1. t `server.py` `built` `done` `tests/t.py` `docs/departures.yaml` "
                                "`acceptance/manifest.json` `acceptance/http/F-APP-01.AC1.yaml`"],
-                  deviations=["- H (server.py) What: the stand-in build. Why: a fixture. Effect: none."])
+                  surface=["- export `H` — AC-001"])
 
     def test_a_decided_departure_sets_the_recorded_test_aside(self):
         code, out, rec = self.verify("red", "AC-001")  # the builder test, not the recorded one, runs red

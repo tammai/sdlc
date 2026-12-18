@@ -13,8 +13,9 @@ Usage: verify.py [--root DIR] [--feature NAME] [--timeout S] [--json] [red AC-nn
   that only parts not started yet own (backlog.md's ACs column) waits, and so does a task whose ACs are all theirs:
   the run records them as `skipped` and can't be reused for Review; with no part in progress everything is checked. Then drift from the plan (the state file's
   `## Tasks` and `## Public Surface`; plan.md on 1.x): a changed file no task or acceptance test names, a task whose
-  files didn't change, an export or dependency the Public Surface doesn't list; each needs a `## Deviations` line
-  (`state.py deviation`) naming it, with What:, Why: and Effect:. A Base: git can't resolve, or HEAD doesn't descend
+  files didn't change: each needs a `## Deviations` line (`state.py deviation`) naming it, with What:, Why: and Effect:;
+  an export or dependency the Public Surface doesn't list is declared there (`state.py surface`), never excused
+  (`surface_undeclared`). A Base: git can't resolve, or HEAD doesn't descend
   from, fails drift unchecked (`base_missing`, `base_not_ancestor`, `drift_unchecked`). Then the test lock (spec 03 S4), wherever the red
   step wrote one: a test file locked at its red run that changed or was deleted fails the run, unless a
   `test-change <file> What: … Why: …` deviation names it and `red --at` ran its ACs with the file as it is now. An AC
@@ -444,9 +445,12 @@ def drift(root, feature, later=()):
               if any("/" in f or "." in f for f in files) and not files & every
               and not (task_acs.get(n) and task_acs[n] <= later_acs)]
     surface = facts.get("surface") or {}
-    items += [(n, "surface") for n in surface.get("undeclared_exports", []) + surface.get("undeclared_dependencies", [])]
     deviations = section(plan_text, "Deviations") or ""
-    return [{"item": i, "kind": k, "covered": covered(i, deviations)} for i, k in items]
+    out = [{"item": i, "kind": k, "covered": covered(i, deviations)} for i, k in items]
+    # an undeclared export or dependency is declared, never excused: S's code review fires on a Public Surface
+    return out + [{"item": n, "kind": "surface", "surface": kind, "covered": False}
+                  for kind, key in (("export", "undeclared_exports"), ("dependency", "undeclared_dependencies"))
+                  for n in surface.get(key, [])]
 
 
 _BRANCHED = {}
@@ -616,7 +620,11 @@ def full(root, feature, timeout=1800, whole=False):
         notes.append(P.problem("drift_not_checked", "no plan (the state file's ## Tasks) or no Base:, so drift "
                                "wasn't checked", severity="warning"))
     for d in drifted or []:
-        if not d["covered"]:
+        if d["kind"] == "surface":
+            failures.append(P.problem("surface_undeclared", f"drift: {d['item']} is public surface the plan doesn't "
+                                      "declare; a deviation can't cover it", target=d["item"],
+                                      fix=f'state.py surface {feature} "{d["surface"]} {d["item"]} — AC-…"'))
+        elif not d["covered"]:
             failures.append(P.problem("drift_unrecorded", f"drift: {d['item']} has no Deviations entry with What:, "
                                       "Why: and Effect:", target=d["item"],
                                       fix=f'state.py deviation {feature} "{d["item"]} What: … Why: … Effect: …"'))

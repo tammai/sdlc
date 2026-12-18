@@ -57,6 +57,7 @@ One JSON object per line, appended, never rewritten. Every event has `ts` (UTC, 
 | `slice_done` | `slice done` | `slice`, `commit` (null: it runs before the part's commit, which names the part) |
 | `slice_blocked` | `slice block` | `slice`, `reason` |
 | `deviation_logged` | `deviation` | `text` |
+| `surface_declared` | `surface` | `surface` (the `## Public Surface` entry, e.g. ``export `add` — AC-001``) |
 | `blocker_raised`, `blocker_resolved` | `blocker` | `text` |
 | `field_set` | `set` | `field`, `value` |
 | `feature_started` | `new` (writes the state file from Define's answers) | `state` (its path) |

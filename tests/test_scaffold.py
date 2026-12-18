@@ -185,13 +185,16 @@ class ScaffoldTest(ProjectTestCase):
         self.write("src/__pycache__/calc.cpython-310.pyc", "bytecode")
         self.write(".pytest_cache/v/cache/lastfailed", "{}")
         self.write("tests/stray.pyc", "bytecode")
+        self.write(".venv/lib/site.py", "env\n")  # smoke test 3.31.7 C: a virtualenv and sdlc's scratch, both
+        self.write(".sdlc/.work/diet-verdicts.json", "{}")  # untracked before the gitignore step, went in too
         out = self.sc("step-done", "stack")
         self.assertEqual(out["committed"], "chore(sdlc): setup – stack")
         files = self.git("show", "--name-only", "--format=", "HEAD").split()
         self.assertIn("src/calc.py", files)
         if os.name != "nt":
             self.assertIn("src/odd[1]*.txt", self.git("show", "--name-only", "--format=", "HEAD").splitlines())
-        self.assertFalse([f for f in files if "__pycache__" in f or ".pytest_cache" in f or f.endswith(".pyc")], files)
+        self.assertFalse([f for f in files if "__pycache__" in f or ".pytest_cache" in f or f.endswith(".pyc")
+                          or f.startswith((".venv/", ".sdlc/.work/"))], files)
         # off the setup branch, the step's list of what to commit leaves them out too
         self.git("switch", "-q", "-c", "other")
         self.write("src/more.py", "y = 1\n")
