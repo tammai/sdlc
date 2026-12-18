@@ -6,6 +6,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 Fixes:
 - **An S fix started from an issue keeps its number in the name.** `/sdlc:start gh-3: …` on S was named `<date>-s-<slug>`, without `gh-3`, so Ship wrote no `Closes #3` (3.31.6's known issue, found by its smoke test). `s-track.md` now names an S feature `<date>-s-<ticket>-<slug>` with a ticket, as `flow-define.md` does for M and L.
+- **The context-diet question carries its table, or isn't asked.** A third smoke test in a row (3.30.0, 3.30.1, 3.31.7) saw the session retell `context_diet.py --render`'s table as one line of prose, against `trimming-context.md`. `--render` now saves its question to `.sdlc/.work/diet-question.json`, and `user_answer.py` denies a plugin question that doesn't carry that table whole, for an hour after it printed it; the question asked, the record goes.
 - **Setup no longer commits what the tests leave behind.** On `sdlc/setup`, `step-done` committed each step with `git add -A`, so the stack step, which runs the tests before the gitignore step, committed `__pycache__/*.pyc` (3.31.6's known issue, found by its smoke test). It now leaves out what Ship leaves out (`__pycache__`, `.pyc`, `.pytest_cache` and the other tool caches, `node_modules`), and so does its list of a step left uncommitted.
 
 ## 3.31.6 — 2026-12-17

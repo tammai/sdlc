@@ -6,7 +6,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import PLUGIN_ROOT, ProjectTestCase
+from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "context_diet.py")
 
@@ -105,6 +105,36 @@ class ContextDietTest(ProjectTestCase):
         text = json.loads(p.stdout)["question"]
         self.assertIn("(a new file).", text)
         self.assertNotIn("everything else in it stays", text)
+
+    def test_the_diet_question_is_asked_with_the_rendered_table_whole(self):
+        # smoke tests 3.30.0, 3.30.1 and 3.31.7 C4: the instruction alone didn't hold; a session retold the table in
+        # one line of prose, so a hook now holds the question until it carries the table
+        subprocess.run(["git", "init", "-q", self.path("project")], check=True)
+        self.write("project/.sdlc/config.json", "{}")
+        p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"},
+                         "playwright@claude-plugins-official": {"verdict": "off", "reason": "no browser tests here"}})
+        self.assertEqual(p.returncode, 0, p.stderr)
+        text = json.loads(p.stdout)["question"]
+        record = self.path("project/.sdlc/.work/diet-question.json")
+        with open(record, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["question"], text)
+        hook = [sys.executable, os.path.join(HOOKS, "user_answer.py")]
+
+        def ask(header, question):
+            return run_hook(hook, {"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion",
+                                   "tool_use_id": "toolu_1", "cwd": self.path("project"), "tool_input": {"questions": [
+                                       {"header": header, "question": question, "multiSelect": False, "options": [
+                                           {"label": "All", "description": "write it"},
+                                           {"label": "None", "description": "leave it"}]}]}},
+                            self.path("project"), {"PYTHONUTF8": "1"})[1]
+
+        out = ask("Context diet", "Turn off playwright and the rust language server (~900 tokens/call)?")
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny", out)
+        self.assertIn("diet-question.json", out["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertIsNone(ask("Layout", "Where should sdlc's docs live?"))  # another question passes
+        self.assertIsNone(ask("Context diet", text + "\n\nWrite the file?"))  # the table whole passes
+        self.assertFalse(os.path.exists(record))  # asked: the next plugin question isn't held
+        self.assertIsNone(ask("Plugins", "Turn on sdlc-extras?"))
 
     def test_render_refuses_an_enabled_plugin_left_without_a_verdict(self):
         p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"}})
