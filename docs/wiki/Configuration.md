@@ -55,7 +55,7 @@ Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differ
 | `accept` | A spec-backed repo's acceptance run: `start` (the command that starts the app) and `base_url` (where the tests reach it); per package too. Doctor warns when unset |
 | `spec_lock` | Path to the criteria lock, when it isn't the one `*criteria.lock.json` git tracks |
 | `min_plugin_version` | Teammates on an older plugin get a warning |
-| `intake.labels` | `/sdlc:intake` collects only GitHub issues carrying one of these labels (default: every open issue) |
+| `intake.labels` | `/sdlc:intake` collects only GitHub issues carrying one of these labels (default: every open issue). Separately, any collected issue's `priority:`, `size:` and `type:` labels prefill its row ([The closed loop](Big-work-and-autopilot.md#21-the-closed-loop-intake-and-observe)) |
 | `observe.signals` | Outside services `/sdlc:observe` reads through their MCP servers (Sentry, PostHog, …); off by default |
 
 Why it's designed this way: ADRs [0001](../adr/0001-project-setup-upgrade-eject.md), [0002](../adr/0002-record-the-repos-own-commands.md), [0005](../adr/0005-greenfield-monorepo-layout.md), [0006](../adr/0006-split-sdlc-docs-from-machinery.md), [0007](../adr/0007-multi-tool-adapters.md). `scaffold.py` reference: [runbook](../runbook.md#setup-upgrade-eject-internals).

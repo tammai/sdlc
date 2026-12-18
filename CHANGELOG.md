@@ -2,6 +2,10 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+- **Intake reads an issue's `priority:`, `size:` and `type:` labels.** `intake.py collect` gives each issue candidate `priority` (`high`, `normal`, `low`), `size` (`S`, `M`, `L`) and `type` (a lowercase name) from those labels, case aside; no label, no key. Two labels that disagree (`size:S` and `size:L`) or a value outside these (`size:XL`) leave the key out with a line in `errors` naming the issue and label. `/sdlc:intake` takes the size and priority as given instead of judging them, and writes the type into the row's reason. `intake.labels` filters as before. The SDLC Loop app reads the same three keys. Spec 14 CLP-FR-002 and 004, wiki.
+
 ## 3.31.7 — 2026-12-18
 
 No migration: plugin scripts, hooks and process text only. A feature in flight that excused an undeclared export or dependency with a deviation fails `verify.py` until it declares it (`state.py surface`). Lines `scaffold.py gitignore --add` recorded before this release stay sdlc's: eject still takes back a stack line an earlier setup wrote that way.
