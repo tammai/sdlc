@@ -37,6 +37,7 @@ sdlc/
 │   ├── memory_sync.py       a lesson written to Claude Code's auto-memory is copied into knowledge/memory/ and indexed (original)
 │   ├── stuck_turn.py        the same shell failure three times in one Build turn: one nudge to systematic-debugging (original, idea from TokenEconomizer)
 │   ├── user_answer.py       records the user's AskUserQuestion answer, which lifts the trust-anchor, review-cap, plan-approval and allow-change gates; denies pre-filled answers (original)
+│   ├── doctor_table.py      Stop: a turn that ran doctor.py --format md and didn't copy its table into the reply is sent back once (original)
 │   ├── plan_approval.py     Define's stop before Build: `advance 2` waits for the user's `Approve plan` answer or typed phrase; also records `approve Q-<n>` for the queue (original, ADR 0031)
 │   ├── guarded_changes.py   holds an edit to a guarded file until the user's `Allow change` answer (original, ADR 0032)
 │   ├── secrets_guard.py     denies reads and recursive searches that would print a local .env or .dev.vars into chat (original)
