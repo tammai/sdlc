@@ -42,6 +42,21 @@ class DiffStatsTest(ProjectTestCase):
         f = self.file(self.stats(), "a.py")
         self.assertEqual((f["added_comments"], f["added_code"]), (4, 3))  # def, return and x = """...""" are code
 
+    def test_what_the_tests_leave_behind_is_not_a_changed_file(self):
+        # smoke test 3.31.7 G: Review's "Changed files" listed __pycache__, .pytest_cache and node_modules
+        self.write("src/calc.py", "def add(a, b):\n    return a + b\n")
+        self.write("src/__pycache__/calc.cpython-310.pyc", "bytecode")
+        self.write(".pytest_cache/v/cache/lastfailed", "{}")
+        self.write(".mypy_cache/x.json", "{}")
+        self.write("node_modules/x/index.js", "export function leaked() {}\n")
+        r = self.stats()
+        paths = [f["path"] for f in r["files"]]
+        self.assertIn("src/calc.py", paths)
+        self.assertEqual([p for p in paths if p != "src/calc.py"], [], paths)
+        self.assertFalse([f for f in r["flags"] if "leaked" in f or "node_modules" in f], r["flags"])
+        self.assertEqual(r["changed_files"], ["src/calc.py"])
+        self.assertEqual(r["new_files"], ["src/calc.py"])
+
     def test_modified_file_counts_only_added_lines(self):
         self.write("src/existing.ts", "export function old() { return 1 }\n// why: cache\nconst c = new Map()\n")
         self.git("commit", "-qam", "change")
