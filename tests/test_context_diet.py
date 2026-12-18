@@ -172,6 +172,7 @@ class ContextDietTest(ProjectTestCase):
         text = json.loads(self.render(keep).stdout)["question"]
         row = next(r for r in text.splitlines() if r.startswith("| synced from claude.ai (1)"))
         self.assertEqual(row.split("|")[2].strip(), "0")
+        self.assertNotIn("smoke", text)  # a provenance note is the code's, never the user's (3.32.0 smoke)
         # set already: the row says so and the file isn't changed for it
         self.write("project/.claude/settings.local.json", json.dumps({"disableClaudeAiConnectors": True}))
         p = self.render(dict(keep, **{"claude.ai connectors": {"verdict": "off", "reason": "x"}}))
