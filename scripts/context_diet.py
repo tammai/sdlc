@@ -23,7 +23,7 @@ import gitq  # noqa: E402  (hooks/: the one way to run git)
 import sdlc_scopes  # noqa: E402  (hooks/: .sdlc/.work records, written as the hooks write them)
 
 # what Claude Code turns off per project beside plugins, in settings.local.json (its settings docs): the claude.ai
-# connectors, the claude.ai-synced skills (pdf and xlsx always sync) and each personal skill by name
+# connectors, the claude.ai-synced skills and each personal skill by name
 SWITCHES = ("disableClaudeAiConnectors", "syncClaudeAiSkills")
 QUESTION = ".sdlc/.work/diet-question.json"  # what --render printed: user_answer.py holds the diet question to it
 
@@ -412,8 +412,7 @@ def render(scan, verdicts, root):
                 extra_saving += s["tokens"]
                 mcp_off += len(mcp)
             label = s["name"]
-            note = " (pdf and xlsx always sync)" if key == "claude.ai skills" and verdict == "off" else ""
-            rows.append((0, -s["tokens"], label, mcp, s["tokens"], verdict, reason + note))
+            rows.append((0, -s["tokens"], label, mcp, s["tokens"], verdict, reason))
         elif setting:
             rows.append((1, -s["tokens"], key, mcp, s["tokens"], "report",
                          f"off here with `\"{setting}\": {str(not on).lower()}`"))
@@ -421,13 +420,15 @@ def render(scan, verdicts, root):
             continue
         others.add(id(s))
     for kind, label, reason in (("personal", "personal skills, commands and agents", "a skill turns off here by name (`skillOverrides`)"),
-                                ("synced", "synced from claude.ai", "managed in claude.ai")):
+                                ("synced", "synced from claude.ai",
+                                 "claude.ai's own plugins, not listed in a terminal session (3.32.0 smoke)")):
         group = sorted([s for s in scan["sources"] if s["kind"] == kind and id(s) not in others],
                        key=lambda s: -s["tokens"])
         if group:
-            names = shortlist([f"{s['name']} {s['tokens']}" for s in group])
-            rows.append((2, 0, f"{label} ({len(group)})", [], sum(s["tokens"] for s in group), "report",
-                         f"{reason}: {names}"))
+            listed = kind != "synced"  # what the session pays: a synced plugin's skills never reached the listing
+            names = shortlist([f"{s['name']} {s['tokens']}" if listed else s["name"] for s in group])
+            rows.append((2, 0, f"{label} ({len(group)})", [], sum(s["tokens"] for s in group) if listed else 0,
+                         "report", f"{reason}: {names}"))
     table = ["| Source | Est. tokens/call | Verdict | Reason |", "|---|---|---|---|"]
     for _, _, label, mcp, tokens, verdict, reason in sorted(rows, key=lambda r: r[:3]):
         cost = str(tokens) + (f" + {len(mcp)} MCP" if mcp else "")
@@ -457,7 +458,7 @@ def render(scan, verdicts, root):
     text = "\n".join(table + [
         "", f"Saving: about {saving} tokens per call"
         + (f", and {mcp_off - connectors} MCP server{'s' * (mcp_off - connectors != 1)}" if mcp_off - connectors else "")
-        + (f", and {connectors} claude.ai connector{'s' * (connectors != 1)}" if connectors else "")
+        + (f", and every claude.ai connector ({connectors} connected)" if connectors else "")
         + (f", and {lsps} language server{'s' * (lsps != 1)} no longer start{'s' * (lsps == 1)} here" if lsps else "")
         + (" (nothing to turn off)" if not adds else "") + ".",
         "", "Proposed change to `.claude/settings.local.json`: " + (

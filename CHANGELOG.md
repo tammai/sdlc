@@ -6,6 +6,7 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 Features:
 - **The context diet turns off claude.ai connectors and skills here too.** `/sdlc:context-diet` reported the claude.ai connectors, the claude.ai-synced skills and personal skills as out of reach, though they were most of what a session loaded (3.31.7's smoke test). Claude Code turns each off per project, so the table now has a row for the connectors and one for the claude.ai skills, and a personal skill can be turned off by name: off adds `disableClaudeAiConnectors: true`, `syncClaudeAiSkills: false` or `skillOverrides` to `.claude/settings.local.json`.
+- **The context diet's synced-plugins row counts 0, and the connectors' saving says all of them.** claude.ai's own plugins (`~/.claude/plugins/synced`) never reached a terminal session's listing, yet their row claimed about 15,000 tokens per call; and turning the connectors off removed all 32 claude.ai connectors, not only the 5 connected (3.32.0's smoke test).
 
 ## 3.31.7 — 2026-12-18
 

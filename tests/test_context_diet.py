@@ -163,9 +163,15 @@ class ContextDietTest(ProjectTestCase):
         rows = {r.split("|")[1].strip(): r.split("|")[3].strip() for r in text.splitlines() if r.startswith("| ")}
         self.assertEqual((rows["claude.ai connectors"], rows["claude.ai skills"], rows["wrangler"]), ("off",) * 3)
         self.assertIn("personal skills, commands and agents (1)", rows)  # brand stays in the group row
-        self.assertIn("2 claude.ai connectors", text)
+        self.assertIn("every claude.ai connector (2 connected)", text)  # off removes them all, not only these
         self.assertIn('`"disableClaudeAiConnectors": true`', text)
-        self.assertIn("pdf and xlsx", text)  # always synced
+        self.assertNotIn("pdf and xlsx", text)  # 3.32.0 smoke: with syncClaudeAiSkills off, none synced
+        # claude.ai's own plugins never reached a terminal session's listing (3.32.0 smoke): 0, not their size
+        self.write("home/.claude/plugins/synced/b1/figma/.claude-plugin/plugin.json", "{}")
+        self.write("home/.claude/plugins/synced/b1/figma/skills/f/SKILL.md", "---\nname: f\ndescription: Figma\n---\n")
+        text = json.loads(self.render(keep).stdout)["question"]
+        row = next(r for r in text.splitlines() if r.startswith("| synced from claude.ai (1)"))
+        self.assertEqual(row.split("|")[2].strip(), "0")
         # set already: the row says so and the file isn't changed for it
         self.write("project/.claude/settings.local.json", json.dumps({"disableClaudeAiConnectors": True}))
         p = self.render(dict(keep, **{"claude.ai connectors": {"verdict": "off", "reason": "x"}}))
