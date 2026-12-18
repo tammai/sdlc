@@ -2,7 +2,9 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.31.7 — 2026-12-18
+
+No migration: plugin scripts, hooks and process text only. A feature in flight that excused an undeclared export or dependency with a deviation fails `verify.py` until it declares it (`state.py surface`). Lines `scaffold.py gitignore --add` recorded before this release stay sdlc's: eject still takes back a stack line an earlier setup wrote that way.
 
 Fixes:
 - **An S fix started from an issue keeps its number in the name.** `/sdlc:start gh-3: …` on S was named `<date>-s-<slug>`, without `gh-3`, so Ship wrote no `Closes #3` (3.31.6's known issue, found by its smoke test). `s-track.md` now names an S feature `<date>-s-<ticket>-<slug>` with a ticket, as `flow-define.md` does for M and L.
