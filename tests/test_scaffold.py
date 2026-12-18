@@ -170,6 +170,34 @@ class ScaffoldTest(ProjectTestCase):
         self.assertEqual(out["nested_repos"], ["app"])
         self.assertEqual(self.git("log", "-1", "--format=%s"), "chore(sdlc): setup – guardrails")
 
+    def test_step_done_leaves_out_what_the_tests_leave_behind(self):
+        # smoke test 3.31.6 E: the stack step ran the tests and committed __pycache__/*.pyc before the gitignore step
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@t")
+        self.git("config", "user.name", "t")
+        self.write("README.md", "x\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "start")
+        self.git("switch", "-q", "-c", "sdlc/setup")
+        self.init()
+        self.write("src/calc.py", "x = 1\n")
+        self.write("src/odd[1]*.txt", "a name git would read as a glob\n") if os.name != "nt" else None
+        self.write("src/__pycache__/calc.cpython-310.pyc", "bytecode")
+        self.write(".pytest_cache/v/cache/lastfailed", "{}")
+        self.write("tests/stray.pyc", "bytecode")
+        out = self.sc("step-done", "stack")
+        self.assertEqual(out["committed"], "chore(sdlc): setup – stack")
+        files = self.git("show", "--name-only", "--format=", "HEAD").split()
+        self.assertIn("src/calc.py", files)
+        if os.name != "nt":
+            self.assertIn("src/odd[1]*.txt", self.git("show", "--name-only", "--format=", "HEAD").splitlines())
+        self.assertFalse([f for f in files if "__pycache__" in f or ".pytest_cache" in f or f.endswith(".pyc")], files)
+        # off the setup branch, the step's list of what to commit leaves them out too
+        self.git("switch", "-q", "-c", "other")
+        self.write("src/more.py", "y = 1\n")
+        out = self.sc("step-done", "rules")
+        self.assertEqual(out["uncommitted"], ["src/more.py"])
+
     def test_commands_need_a_lock(self):
         self.assertIn("init", self.sc("migrations", expect=1)["error"])
 

@@ -570,8 +570,16 @@ def cmd_step_done(p, a):
               if x.startswith("?? ") and x.endswith("/") and os.path.exists(os.path.join(p.root, x[3:], ".git"))]
     if nested:
         out["nested_repos"] = nested
+    import verify  # noqa: PLC0415  (sibling script: what the tests leave behind, as Ship leaves it out)
     if code == 0 and branch.strip() == SETUP_BRANCH and not nested:
-        gitq.run(p.root, "add", "-A")
+        # never `add -A` alone: a step that ran the tests (stack) comes before the gitignore step, so its
+        # __pycache__ and caches would go in (smoke test 3.31.6 E); the paths are literal, never pathspec magic
+        changed = [f for f in (gitq.run(p.root, "ls-files", "-z", "--others", "--exclude-standard")[1].split("\0")
+                               + gitq.run(p.root, "ls-files", "-z", "--modified", "--deleted")[1].split("\0"))
+                   if f and not verify.GENERATED.search(f)]
+        if changed:
+            gitq.run(p.root, "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul", input="\0".join(changed),
+                     env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"})
         msg = f"chore(sdlc): setup – {a.step}" + (" (pending)" if a.pending else "")
         code, _, err = gitq.run(p.root, "commit", "-q", "-m", msg)
         if code == 0:
@@ -580,7 +588,8 @@ def cmd_step_done(p, a):
             out["commit_error"] = err.strip()[-300:] or f"git commit exited {code}"
         return out
     code, status, _ = gitq.run(p.root, "status", "--porcelain", "--untracked-files=all")
-    loose = sorted({line[3:] for line in status.splitlines() if line[3:] and line[3:] != LOCK}) if code == 0 else []
+    loose = sorted({line[3:] for line in status.splitlines()
+                    if line[3:] and line[3:] != LOCK and not verify.GENERATED.search(line[3:])}) if code == 0 else []
     if loose:
         out["uncommitted"] = loose[:20]
         out["commit"] = f"commit this step now (chore(sdlc): setup – {a.step}), before the next one"
