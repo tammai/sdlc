@@ -2,6 +2,11 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Features:
+- **The context diet turns off claude.ai connectors and skills here too.** `/sdlc:context-diet` reported the claude.ai connectors, the claude.ai-synced skills and personal skills as out of reach, though they were most of what a session loaded (3.31.7's smoke test). Claude Code turns each off per project, so the table now has a row for the connectors and one for the claude.ai skills, and a personal skill can be turned off by name: off adds `disableClaudeAiConnectors: true`, `syncClaudeAiSkills: false` or `skillOverrides` to `.claude/settings.local.json`.
+
 ## 3.31.7 — 2026-12-18
 
 No migration: plugin scripts, hooks and process text only. A feature in flight that excused an undeclared export or dependency with a deviation fails `verify.py` until it declares it (`state.py surface`). Lines `scaffold.py gitignore --add` recorded before this release stay sdlc's: eject still takes back a stack line an earlier setup wrote that way.

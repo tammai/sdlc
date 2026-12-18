@@ -19,6 +19,6 @@ Every token in tier 1, and every enabled plugin's skills, agents and commands, i
 |---|---|---|
 | `CLAUDE.md` over ~60 lines | `/sdlc:knowledge-audit` | Proposes moves (file → tier, with a reason) and shows line counts before and after. Nothing applied without your OK |
 | Lessons from a finished feature | `/sdlc:revise-claude-md` | Files each lesson in the right tier |
-| Too many plugins/skills loaded | `/sdlc:context-diet` | Estimates cost per source and, after your OK, turns off what this project doesn't use (this project only), including standalone copies of plugins sdlc bundles. Personal skills can only be moved into the projects that use them; synced claude.ai plugins are managed in claude.ai |
+| Too many plugins/skills loaded | `/sdlc:context-diet` | Estimates cost per source and, after your OK, turns off what this project doesn't use (this project only), including standalone copies of plugins sdlc bundles. It can also turn off, here only, the claude.ai connectors, the claude.ai-synced skills and personal skills by name; synced claude.ai plugins are managed in claude.ai |
 
 Check `/context` in a new session for the real numbers.
