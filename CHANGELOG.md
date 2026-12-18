@@ -6,6 +6,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 Fixes:
 - **An S fix started from an issue keeps its number in the name.** `/sdlc:start gh-3: …` on S was named `<date>-s-<slug>`, without `gh-3`, so Ship wrote no `Closes #3` (3.31.6's known issue, found by its smoke test). `s-track.md` now names an S feature `<date>-s-<ticket>-<slug>` with a ticket, as `flow-define.md` does for M and L.
+- **Build's gate passes a baseline-only failure by the book.** `flow-build.md` said to log a failure the baseline lists and pass the gate, but `state.py advance <f> 3 --gate pass --verified` refused with no passing verify, so the agent read a head and tree by hand (3.31.7's smoke test). `advance` now takes `--waive-baseline` with a bare `--verified`: Ship's own baseline check, its waived tests in the gate's note.
+- **The built-in code review is called with no target.** `flow-review.md` wrote `code-review high --max-findings all <target>` without saying what the target is; an agent passed Base's commit and reviewed the wrong diff (3.31.7's smoke test).
 - **Setup no longer commits what the tests leave behind.** On `sdlc/setup`, `step-done` committed each step with `git add -A`, so the stack step, which runs the tests before the gitignore step, committed `__pycache__/*.pyc` (3.31.6's known issue, found by its smoke test). It now leaves out what Ship leaves out (`__pycache__`, `.pyc`, `.pytest_cache` and the other tool caches, `node_modules`), and so does its list of a step left uncommitted.
 
 ## 3.31.6 — 2026-12-17
