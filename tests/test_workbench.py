@@ -765,6 +765,26 @@ class WorkbenchShip(WorkbenchShipCase):
         with open(out[0]["pr_body"], encoding="utf-8") as f:
             self.assertNotIn("Closes", f.read())
 
+    def test_a_task_path_written_inside_a_repo_names_that_repos_file(self):
+        # 3.31.7 smoke test K4: a task named `calc.py` (for `api/calc.py`) was drift twice, the file and the task
+        import verify
+        self.assertEqual(self.state("repo", "feat", "api")[0], 0)
+        state = self.path(".sdlc/feat/state.md")
+        with open(state, encoding="utf-8") as f:
+            text = f.read()
+        with open(state, "w", encoding="utf-8") as f:
+            f.write(text.replace("`api/a.py`", "`a.py`"))
+        self.write("api/a.py", "x = 1\n")
+        items = [d["item"] for d in verify.drift(self.root, "feat") or []]
+        self.assertNotIn("api/a.py", items)
+        self.assertFalse([i for i in items if i.startswith("task")], items)
+        # a test row written from inside the repo is named with the workbench-root path it needs
+        self.write("api/tests/t.py", "")
+        problem = verify.file_missing("AC-001", "tests/t.py", self.root)
+        self.assertIn("`api/tests/t.py`", str(problem))
+        self.assertIn("cd api", problem.fix)
+        self.assertEqual(str(verify.file_missing("AC-001", "nowhere.py", self.root)), "AC-001: nowhere.py not found")
+
     def fake_gh(self, states):
         """SDLC_GH: a gh stand-in answering `pr view --json state,mergedAt -- <url>` from `states`."""
         data = self.write("gh-states.json", json.dumps(states))
