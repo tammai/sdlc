@@ -38,6 +38,9 @@ PLUGIN_ROOT = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.di
 CONFIG = ".sdlc/config.json"
 LOCK = ".sdlc/scaffold.lock.json"
 SETUP_BRANCH = "sdlc/setup"  # setup works here; step-done commits each step on it
+# the steps each mode runs first, after detect: an agent folded them into detect's commit unrecorded, so a resumed
+# setup would do them again (3.31.7 smoke test C6)
+FIRST_STEPS = {"greenfield": ("stack", "skeleton", "commands"), "brownfield": ("stack", "commands")}
 SCRATCH = ".sdlc/.work"  # gitignored scratch: the lock's and config's temp copies go here while they're saved
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
@@ -549,6 +552,9 @@ def cmd_step_done(p, a):
     setup = p.require_lock().setdefault("setup", {"completed_steps": [], "complete": False})
     setup.setdefault("completed_steps", [])
     pending = setup.setdefault("pending", {})
+    first = FIRST_STEPS.get(setup.get("kind"), ())
+    missing = [] if p.config.get("mode") == "advisory" or a.step in first or a.step == "detect" else [
+        s for s in first if s not in setup["completed_steps"] and s not in pending]
     if a.pending:
         pending[a.step] = a.pending
         if a.step in setup["completed_steps"]:
@@ -566,6 +572,10 @@ def cmd_step_done(p, a):
         setup["complete"] = True
     p.save()
     out = {"completed_steps": setup["completed_steps"], "complete": setup.get("complete", False)}
+    if missing:
+        out["unrecorded"] = missing
+        out["record"] = (f"{', '.join(missing)} not recorded: each step is its own `step-done` as it ends, one that "
+                         "doesn't apply too; record them now, before the next step")
     if pending:
         out["pending"] = pending
     import gitq  # noqa: PLC0415  (hooks/: the one way to run git)

@@ -556,6 +556,18 @@ class ScaffoldTest(ProjectTestCase):
         # a line for the project's own files (a stack's `.venv/`, `.env`) stays the project's: eject keeps it
         self.assertEqual(self.read(".gitignore"), "node_modules/\n.sdlc/.work/\n.env\n")
 
+    def test_a_step_after_the_modes_first_steps_names_the_unrecorded_ones(self):
+        # 3.31.7 smoke test C6: stack, skeleton and commands went into detect's commit, never recorded
+        self.init("greenfield")
+        self.sc("step-done", "detect")
+        self.sc("step-done", "stack")
+        out = self.sc("step-done", "ci")
+        self.assertEqual(out["unrecorded"], ["skeleton", "commands"])
+        self.assertIn("record them now", out["record"])
+        self.sc("step-done", "skeleton")
+        self.assertNotIn("unrecorded", self.sc("step-done", "commands"))
+        self.assertNotIn("unrecorded", self.sc("step-done", "rules"))
+
     def test_gitignore_untracks_what_was_committed_before_the_ignore(self):
         self.init()
         git = ["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t"]
