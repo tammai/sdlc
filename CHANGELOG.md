@@ -2,7 +2,9 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.31.7 — 2026-12-18
+
+No migration: plugin scripts, hooks and process text only. A feature in flight that excused an undeclared export or dependency with a deviation fails `verify.py` until it declares it (`state.py surface`). Lines `scaffold.py gitignore --add` recorded before this release stay sdlc's: eject still takes back a stack line an earlier setup wrote that way.
 
 Fixes:
 - **An S fix started from an issue keeps its number in the name.** `/sdlc:start gh-3: …` on S was named `<date>-s-<slug>`, without `gh-3`, so Ship wrote no `Closes #3` (3.31.6's known issue, found by its smoke test). `s-track.md` now names an S feature `<date>-s-<ticket>-<slug>` with a ticket, as `flow-define.md` does for M and L.
@@ -16,6 +18,10 @@ Fixes:
 - **Review's diff facts leave out what the tests leave behind.** `diff_stats.py` listed `__pycache__`, `.pytest_cache`, `.mypy_cache` and `node_modules` files as changed and new files, and read exports from them (3.31.7's smoke test). It now applies the same filter as verify, Ship and setup, which moved into `diff_stats.py` (`GENERATED`).
 - **An undeclared export or dependency is declared, never excused.** An S fix changed an exported function's signature, left Public Surface `- none` and covered `verify.py`'s drift with a deviation, so the code review S runs on a Public Surface never ran (3.31.7's smoke test). That drift is now `surface_undeclared`, which no deviation covers: declare it with the new `state.py surface <feature> "<kind> <name> — <AC>"` (event `surface_declared`). A feature in flight that excused one this way fails `verify.py` until it is declared.
 - **Setup no longer commits what the tests leave behind.** On `sdlc/setup`, `step-done` committed each step with `git add -A`, so the stack step, which runs the tests before the gitignore step, committed `__pycache__/*.pyc` (3.31.6's known issue, found by its smoke test). It now leaves out what Ship leaves out (`__pycache__`, `.pyc`, `.pytest_cache` and the other tool caches, `node_modules`), and also `.venv/` and sdlc's own `.sdlc/.work/` (the context diet's `diet-verdicts.json` went into the `context-diet` commit, 3.31.7's smoke test); so does its list of a step left uncommitted.
+
+Checked on 2026-12-18 on macOS:
+- **Tests:** the full suite (1342 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** A, B, C, E, G, H and K1, K4 **passed**, in Sonnet sessions. The first two runs found should items, each fixed before release (every entry above that names 3.31.7's smoke test). B2, C6, H5 and K1, K4 were then run again on the release commit, loaded from a `git archive` copy. On Sonnet, `/sdlc:doctor`'s first reply still summarised the table; the new Stop hook sent it back once, and the second reply led with the table. D and F weren't run: nothing they cover changed.
 
 ## 3.31.6 — 2026-12-17
 
