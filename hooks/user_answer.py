@@ -27,6 +27,34 @@ KEEP = 50  # recorded ids; a PostToolUse follows its PreToolUse within the same 
 TOOL = "AskUserQuestion"
 QUEUE_HEADER = "Approve item"  # plan_approval.py's queue question (spec 14, CLP-FR-005)
 SECRETS_HEADER = "Secrets"  # setup's secrets question: a dialog of its own (scaffold.py SECRETS_HEADER; 3.30.3 C10)
+DIET = os.path.join(".sdlc", ".work", "diet-question.json")  # context_diet.py --render's question (QUESTION there)
+DIET_AGE = 3600  # seconds a rendered question holds the dialog; an older one is a setup abandoned, not this one
+
+
+def diet_retold(root, questions):
+    """A plugin question asked while context_diet.py's rendered question waits, without its table whole: the reason to
+    deny it (3.30.0, 3.30.1 and 3.31.7 smoke: the table came back as one line of prose). The table asked: the record
+    goes, so later plugin questions aren't held. None when there's nothing to hold."""
+    import time  # noqa: PLC0415
+    path = os.path.join(root, DIET)
+    try:
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+        rows = [" ".join(l.split()) for l in str(rec["question"]).splitlines() if l.startswith("|")]
+        fresh = time.time() - float(rec["at"]) < DIET_AGE
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not rows or not fresh:
+        return None
+    texts = [" ".join(f"{q.get('header') or ''}\n{q.get('question') or ''}".split()) for q in questions]
+    if not any(w in t.lower() for t in texts for w in ("plugin", "diet", "settings.local")):
+        return None
+    if any(all(r in t for r in rows) for t in texts):
+        os.remove(path)
+        return None
+    return (f"sdlc: the context-diet question's text is the `question` context_diet.py --render printed, pasted whole "
+            f"(saved in {DIET.replace(os.sep, '/')}): the table, the saving and the proposed change, never retold in "
+            "your words or a summary. Ask again with that text as the question.")
 
 
 def asks_queue_item(tool_input):
@@ -88,6 +116,11 @@ def main():
             "permissionDecisionReason": "sdlc: ask the secrets store in a dialog of its own, its question alone with "
                                         "the four options `scaffold.py secrets --propose` printed, after the deploy "
                                         "step; ask the other questions in their own call."}}))
+        return
+    retold = diet_retold(root, questions)
+    if retold:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": retold}}))
         return
     approvals = {"approve plan", QUEUE_HEADER.lower()}
     if any((q.get("header") or "").strip().lower() in approvals for q in questions) and sdlc_scopes.control_app(root):

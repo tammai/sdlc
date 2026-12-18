@@ -617,6 +617,13 @@ def apply(a, text, backlog_raw):
     if a.cmd == "deviation":  # its own section: the sdlc-invariants CI check reads Deviations
         return append_to_section(text, "Deviations", f"{today()} {a.text}"), None, {"type": "deviation_logged",
                                                                                     "text": a.text}
+    if a.cmd == "surface":  # an export or dependency verify found undeclared: declared, so S's code review fires
+        lines = surface_lines([a.spec])
+        span = section(text.split("\n"), "Public Surface")
+        have = [l for l in (text.split("\n")[span[0]:span[1]] if span else [])
+                if l.startswith("- ") and l[2:].strip().strip("`").lower() != "none"]
+        text = set_section(text, "Public Surface", [""] + have + [l for l in lines if l not in have])
+        return text, None, {"type": "surface_declared", "surface": lines[0][2:]}
     if a.cmd == "slice":
         slice_id = a.id.upper()
         if not re.fullmatch(r"B\d+", slice_id):
@@ -994,13 +1001,23 @@ def create(a):
     return event
 
 
-def current_verified(root, feature):
-    """[head, tree] of the passing verify run the code still matches (verify.py status), else Refused with why."""
+def current_verified(root, feature, waive_base=None):
+    """([head, tree], note) of the passing verify run the code still matches (verify.py status), else Refused with
+    why. With `waive_base` (--waive-baseline; the state's Base:, "" when it has none), a run failing only on tests
+    the baseline lists counts, by Ship's own check, and note names the waived tests for the gate."""
     import verify  # noqa: PLC0415  (only this path needs it; it pulls in the whole verify plan)
     st = verify.status(root, feature)
-    if not st["reuse"]:
-        raise Refused(f"no current passing verify to record ({st['reason']}): run verify.py, or pass --verified <commit> <tree>")
-    return [st["head"], st["tree"]]
+    if st["reuse"]:
+        return [st["head"], st["tree"]], None
+    if waive_base is None:
+        raise Refused(f"no current passing verify to record ({st['reason']}): run verify.py, or pass --verified <commit> "
+                      "<tree>; if only the test step fails and the baseline lists every failure, add --waive-baseline")
+    import ship  # noqa: PLC0415  (sibling script: the one baseline waiver, as Ship applies it)
+    try:
+        head, tree, waiver = ship.verified(root, feature, 1800, True, waive_base or None)
+    except ship.Refused as e:
+        raise Refused(str(e))
+    return [head, tree], (waiver.split(": ", 1)[1] if waiver else None)
 
 
 def run(a):
@@ -1021,8 +1038,13 @@ def run(a):
     bom = backlog_raw is not None and backlog_raw.startswith("﻿")
     if bom:
         backlog_raw = backlog_raw[1:]
+    if a.cmd == "advance" and getattr(a, "waive_baseline", False) and a.verified != []:
+        raise Refused("--waive-baseline goes with a bare --verified: it checks verify's own run against the baseline")
     if a.cmd == "advance" and a.verified == []:  # bare --verified: what verify.py recorded, not what the caller guesses
-        a.verified = current_verified(a.root, a.feature)
+        a.verified, waived = current_verified(a.root, a.feature,
+                                              (field(text, "Base") or "") if a.waive_baseline else None)
+        if waived:
+            a.note = f"{a.note}; {waived}" if a.note else waived
     new, new_backlog, event = apply(a, text, backlog_raw)
     check(new)
     effects = {k: event.pop(k) for k in ("_write", "_move", "_forget") if event and k in event}
@@ -1144,6 +1166,8 @@ def main(argv=None):
     s.add_argument("--gate", choices=["pass", "fail"]); s.add_argument("--note")
     s.add_argument("--verified", nargs="*", metavar="COMMIT TREE",
                    help="the commit and tree verify passed on; with neither, the last passing run's (verify.py status)")
+    s.add_argument("--waive-baseline", action="store_true",
+                   help="with a bare --verified: a run failing only on tests the baseline lists counts, as Ship's flag")
     s = sub.add_parser("await-approval", help="control app: ask it whether the owner approved the plan; on its "
                        "record, leave Define for Build. It approves nothing itself")
     s.add_argument("feature"); s.add_argument("--note")
@@ -1151,6 +1175,8 @@ def main(argv=None):
     s = sub.add_parser("log"); s.add_argument("feature"); s.add_argument("text")
     s.add_argument("--type", choices=["note", "review_done", "observed"], default="note")  # observed: spec 14
     s = sub.add_parser("deviation"); s.add_argument("feature"); s.add_argument("text")
+    s = sub.add_parser("surface", help='declare an export or dependency in ## Public Surface: "<kind> <name> — <AC>"')
+    s.add_argument("feature"); s.add_argument("spec")
     s = sub.add_parser("cite", help="record each cited criterion's lock hash under ## Criteria (Define)")
     s.add_argument("feature"); s.add_argument("ids", nargs="+")
     s = sub.add_parser("question", help="ask the spec's owner: a spec-gap finding, the running part blocked")

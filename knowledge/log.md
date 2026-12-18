@@ -73,3 +73,5 @@
 - 2026-12-14 update .claude/rules/scripts.md — a wait-for-approval command never reads as self-approval (from 3.31.3 release distill)
 - 2026-12-16 update .claude/rules/hooks.md — a Stop hook asks for the user's word in a systemMessage carried by the next prompt, never a block (from 3.31.5 release distill)
 - 2026-12-16 update .claude/rules/scripts.md — make the work folder before writing into it; exit 127/9009 is can't-run, not a failure (from 3.31.5 release distill)
+- 2026-12-17 update docs/runbook.md — a smoke-test finding pauses the release until fixed, never a known issue (maintainer, after 3.31.6)
+- 2026-12-18 update docs/runbook.md — smoke agents load a git-archive copy of the release commit, not the checkout (from release 3.31.7)

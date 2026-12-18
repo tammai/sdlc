@@ -13,8 +13,9 @@ Usage: verify.py [--root DIR] [--feature NAME] [--timeout S] [--json] [red AC-nn
   that only parts not started yet own (backlog.md's ACs column) waits, and so does a task whose ACs are all theirs:
   the run records them as `skipped` and can't be reused for Review; with no part in progress everything is checked. Then drift from the plan (the state file's
   `## Tasks` and `## Public Surface`; plan.md on 1.x): a changed file no task or acceptance test names, a task whose
-  files didn't change, an export or dependency the Public Surface doesn't list; each needs a `## Deviations` line
-  (`state.py deviation`) naming it, with What:, Why: and Effect:. A Base: git can't resolve, or HEAD doesn't descend
+  files didn't change: each needs a `## Deviations` line (`state.py deviation`) naming it, with What:, Why: and Effect:;
+  an export or dependency the Public Surface doesn't list is declared there (`state.py surface`), never excused
+  (`surface_undeclared`). A Base: git can't resolve, or HEAD doesn't descend
   from, fails drift unchecked (`base_missing`, `base_not_ancestor`, `drift_unchecked`). Then the test lock (spec 03 S4), wherever the red
   step wrote one: a test file locked at its red run that changed or was deleted fails the run, unless a
   `test-change <file> What: … Why: …` deviation names it and `red --at` ran its ACs with the file as it is now. An AC
@@ -78,11 +79,7 @@ FR_ID = re.compile(r"\bFR-\d{3}\b")
 SPEC_TOKEN = re.compile(r"(?P<file>[\w./-]+\.md)|§\s*(?P<ref>[\w.-]+)")
 TASK_START = re.compile(r"^\s*(\d+)\.\s")
 BACKTICKED = re.compile(r"`([^`]+)`")
-# What running the tests or tools leaves behind when a repo doesn't ignore it: never drift (graphify-out/: a code
-# graph the graphify tool rebuilds, e.g. on its --watch)
-GENERATED = re.compile(r"(^|/)(__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|node_modules|\.tox|storybook-static)/|"
-                       r"\.py[co]$|"
-                       r"^graphify-out/")
+GENERATED = diff_stats.GENERATED  # what the tests and tools leave behind: never drift (ship.py, scaffold.py read it here)
 
 
 def section(text, heading):
@@ -439,6 +436,10 @@ def drift(root, feature, later=()):
         if current:
             tasks.setdefault(current, set()).update(BACKTICKED.findall(line))
             task_acs.setdefault(current, set()).update(AC_ID.findall(line))
+    # a workbench: a path written from inside a branched repo (`calc.py` for `api/calc.py`) names that repo's file too
+    # (3.31.7 smoke test K4); a repo-prefixed path is the record's own form
+    repos = [name for name, _ in branched_repos(root, feature)]
+    tasks = {n: files | {f"{r}/{f}" for r in repos for f in files} for n, files in tasks.items()}
     named = set().union(*tasks.values()) if tasks else set()
     rows = acceptance_map(spec_text)  # sdlc 2.0: the table is change.md's; 1.x: plan.md's
     named |= {r["file"] for r in (rows if rows is not None else acceptance_map(plan_text)) or [] if r["file"]}
@@ -448,9 +449,12 @@ def drift(root, feature, later=()):
               if any("/" in f or "." in f for f in files) and not files & every
               and not (task_acs.get(n) and task_acs[n] <= later_acs)]
     surface = facts.get("surface") or {}
-    items += [(n, "surface") for n in surface.get("undeclared_exports", []) + surface.get("undeclared_dependencies", [])]
     deviations = section(plan_text, "Deviations") or ""
-    return [{"item": i, "kind": k, "covered": covered(i, deviations)} for i, k in items]
+    out = [{"item": i, "kind": k, "covered": covered(i, deviations)} for i, k in items]
+    # an undeclared export or dependency is declared, never excused: S's code review fires on a Public Surface
+    return out + [{"item": n, "kind": "surface", "surface": kind, "covered": False}
+                  for kind, key in (("export", "undeclared_exports"), ("dependency", "undeclared_dependencies"))
+                  for n in surface.get(key, [])]
 
 
 _BRANCHED = {}
@@ -588,7 +592,7 @@ def full(root, feature, timeout=1800, whole=False):
                                                   "the Run column", target=ac,
                                                   fix="write why no test can prove it in the Run cell"))
                 elif not os.path.exists(os.path.join(root, row["file"])):
-                    failures.append(file_missing(ac, row["file"]))
+                    failures.append(file_missing(ac, row["file"], root))
                 elif recorded and recorded[1]:
                     failures += P.tag("recorded_test_invalid", [recorded[1]])
                 elif ac not in rec.get("red", {}):
@@ -620,7 +624,11 @@ def full(root, feature, timeout=1800, whole=False):
         notes.append(P.problem("drift_not_checked", "no plan (the state file's ## Tasks) or no Base:, so drift "
                                "wasn't checked", severity="warning"))
     for d in drifted or []:
-        if not d["covered"]:
+        if d["kind"] == "surface":
+            failures.append(P.problem("surface_undeclared", f"drift: {d['item']} is public surface the plan doesn't "
+                                      "declare; a deviation can't cover it", target=d["item"],
+                                      fix=f'state.py surface {feature} "{d["surface"]} {d["item"]} — AC-…"'))
+        elif not d["covered"]:
             failures.append(P.problem("drift_unrecorded", f"drift: {d['item']} has no Deviations entry with What:, "
                                       "Why: and Effect:", target=d["item"],
                                       fix=f'state.py deviation {feature} "{d["item"]} What: … Why: … Effect: …"'))
@@ -765,7 +773,7 @@ def red_at(root, feature, ref, acs, timeout=1800):
             reasons.append(P.problem("test_file_outside_repo", f"{ac}: {row['file']} isn't a path inside the repo",
                                      target=row["file"]))
         elif not os.path.isfile(os.path.join(root, row["file"])):
-            reasons.append(file_missing(ac, row["file"]))
+            reasons.append(file_missing(ac, row["file"], root))
         else:
             chosen.append(row)
     bases = feature_bases(root, feature)
@@ -886,7 +894,22 @@ def no_row(ac, departure_only):
                      fix=f"add `| {ac} | <test file> › <name> | <command> |` to ## Acceptance tests")
 
 
-def file_missing(ac, file):
+def file_missing(ac, file, root=None):
+    """A test row's file that isn't there; in a workbench, the app repo that holds that path is named, since every path
+    in the record is from the workbench root (3.31.7 smoke test K4 wrote one from inside the repo)."""
+    inside = []
+    try:
+        import sdlc_scopes  # noqa: PLC0415
+        if root and sdlc_scopes.is_workbench(root):
+            inside = [r["name"] for r in sdlc_scopes.manifest(root)
+                      if os.path.isfile(os.path.join(root, r["name"], file))]
+    except Exception:  # a broken workbench.json: the plain message
+        inside = []
+    if inside:
+        return P.problem("test_file_missing", f"{ac}: {file} not found: paths are from the workbench root "
+                         f"(`{inside[0]}/{file}`)", target=file,
+                         fix=f"write the Test cell as `{inside[0]}/{file}`, and its Run command from the workbench "
+                         f"root (`cd {inside[0]} && …`)")
     return P.problem("test_file_missing", f"{ac}: {file} not found", target=file)
 
 
@@ -1127,7 +1150,7 @@ def red_one(root, rows, ac, timeout, ran, build):
     if row["manual"]:
         return None, P.problem("manual_row_no_test", f"{ac}: a manual row has no test to run", target=ac)
     if not os.path.exists(os.path.join(root, row["file"])):
-        return None, file_missing(ac, row["file"])
+        return None, file_missing(ac, row["file"], root)
     recorded = bundle_check(root, row)
     if recorded and recorded[1]:
         return None, P.tag("recorded_test_invalid", [recorded[1]])[0]

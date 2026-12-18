@@ -38,6 +38,9 @@ PLUGIN_ROOT = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.di
 CONFIG = ".sdlc/config.json"
 LOCK = ".sdlc/scaffold.lock.json"
 SETUP_BRANCH = "sdlc/setup"  # setup works here; step-done commits each step on it
+# the steps each mode runs first, after detect: an agent folded them into detect's commit unrecorded, so a resumed
+# setup would do them again (3.31.7 smoke test C6)
+FIRST_STEPS = {"greenfield": ("stack", "skeleton", "commands"), "brownfield": ("stack", "commands")}
 SCRATCH = ".sdlc/.work"  # gitignored scratch: the lock's and config's temp copies go here while they're saved
 SETTINGS = ".claude/settings.json"
 LOCAL_SETTINGS = ".claude/settings.local.json"
@@ -533,12 +536,25 @@ def cmd_config(p, a):
     return {"config": effective_config(p.config), "overrides": p.config or {}}
 
 
+# What a setup step never commits, besides what the tests leave behind (verify.GENERATED): sdlc's scratch and a
+# virtualenv, untracked until the gitignore step ignores them (smoke tests 3.31.6 E and 3.31.7 C)
+STEP_LEFT_OUT = re.compile(r"^\.sdlc/\.work/|(^|/)\.venv/")
+
+
+def step_leftover(f):
+    import verify  # noqa: PLC0415  (sibling script: what the tests leave behind, as Ship leaves it out)
+    return bool(verify.GENERATED.search(f) or STEP_LEFT_OUT.search(f))
+
+
 def cmd_step_done(p, a):
     """Records a setup step done, or with --pending held open for a reason (impeccable loading next session): a
     pending step isn't done, so a resumed setup runs it again, and the setup can't be marked complete until it is."""
     setup = p.require_lock().setdefault("setup", {"completed_steps": [], "complete": False})
     setup.setdefault("completed_steps", [])
     pending = setup.setdefault("pending", {})
+    first = FIRST_STEPS.get(setup.get("kind"), ())
+    missing = [] if p.config.get("mode") == "advisory" or a.step in first or a.step == "detect" else [
+        s for s in first if s not in setup["completed_steps"] and s not in pending]
     if a.pending:
         pending[a.step] = a.pending
         if a.step in setup["completed_steps"]:
@@ -556,6 +572,10 @@ def cmd_step_done(p, a):
         setup["complete"] = True
     p.save()
     out = {"completed_steps": setup["completed_steps"], "complete": setup.get("complete", False)}
+    if missing:
+        out["unrecorded"] = missing
+        out["record"] = (f"{', '.join(missing)} not recorded: each step is its own `step-done` as it ends, one that "
+                         "doesn't apply too; record them now, before the next step")
     if pending:
         out["pending"] = pending
     import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
@@ -571,7 +591,14 @@ def cmd_step_done(p, a):
     if nested:
         out["nested_repos"] = nested
     if code == 0 and branch.strip() == SETUP_BRANCH and not nested:
-        gitq.run(p.root, "add", "-A")
+        # never `add -A` alone: steps before the gitignore step leave files it will ignore (step_leftover); the
+        # paths are literal, never pathspec magic
+        changed = [f for f in (gitq.run(p.root, "ls-files", "-z", "--others", "--exclude-standard")[1].split("\0")
+                               + gitq.run(p.root, "ls-files", "-z", "--modified", "--deleted")[1].split("\0"))
+                   if f and not step_leftover(f)]
+        if changed:
+            gitq.run(p.root, "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul", input="\0".join(changed),
+                     env={**os.environ, "GIT_LITERAL_PATHSPECS": "1"})
         msg = f"chore(sdlc): setup – {a.step}" + (" (pending)" if a.pending else "")
         code, _, err = gitq.run(p.root, "commit", "-q", "-m", msg)
         if code == 0:
@@ -580,7 +607,8 @@ def cmd_step_done(p, a):
             out["commit_error"] = err.strip()[-300:] or f"git commit exited {code}"
         return out
     code, status, _ = gitq.run(p.root, "status", "--porcelain", "--untracked-files=all")
-    loose = sorted({line[3:] for line in status.splitlines() if line[3:] and line[3:] != LOCK}) if code == 0 else []
+    loose = sorted({line[3:] for line in status.splitlines()
+                    if line[3:] and line[3:] != LOCK and not step_leftover(line[3:])}) if code == 0 else []
     if loose:
         out["uncommitted"] = loose[:20]
         out["commit"] = f"commit this step now (chore(sdlc): setup – {a.step}), before the next one"
@@ -2834,7 +2862,9 @@ def cmd_gitignore(p, a):
         if line not in lines:
             lines.append(line)
             added.append(line)
-            if line not in ours:
+            # only a line for sdlc's own files is sdlc's to take back: a stack's `.venv/` the setup wrote is the
+            # project's, and eject left the project with none (3.31.7 smoke test H5)
+            if line not in ours and line.lstrip("/").startswith((".sdlc/", ".claude/")):
                 ours.append(line)
     for line in a.remove or []:
         if line in ours:
