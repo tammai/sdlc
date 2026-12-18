@@ -436,6 +436,10 @@ def drift(root, feature, later=()):
         if current:
             tasks.setdefault(current, set()).update(BACKTICKED.findall(line))
             task_acs.setdefault(current, set()).update(AC_ID.findall(line))
+    # a workbench: a path written from inside a branched repo (`calc.py` for `api/calc.py`) names that repo's file too
+    # (3.31.7 smoke test K4); a repo-prefixed path is the record's own form
+    repos = [name for name, _ in branched_repos(root, feature)]
+    tasks = {n: files | {f"{r}/{f}" for r in repos for f in files} for n, files in tasks.items()}
     named = set().union(*tasks.values()) if tasks else set()
     rows = acceptance_map(spec_text)  # sdlc 2.0: the table is change.md's; 1.x: plan.md's
     named |= {r["file"] for r in (rows if rows is not None else acceptance_map(plan_text)) or [] if r["file"]}
@@ -588,7 +592,7 @@ def full(root, feature, timeout=1800, whole=False):
                                                   "the Run column", target=ac,
                                                   fix="write why no test can prove it in the Run cell"))
                 elif not os.path.exists(os.path.join(root, row["file"])):
-                    failures.append(file_missing(ac, row["file"]))
+                    failures.append(file_missing(ac, row["file"], root))
                 elif recorded and recorded[1]:
                     failures += P.tag("recorded_test_invalid", [recorded[1]])
                 elif ac not in rec.get("red", {}):
@@ -769,7 +773,7 @@ def red_at(root, feature, ref, acs, timeout=1800):
             reasons.append(P.problem("test_file_outside_repo", f"{ac}: {row['file']} isn't a path inside the repo",
                                      target=row["file"]))
         elif not os.path.isfile(os.path.join(root, row["file"])):
-            reasons.append(file_missing(ac, row["file"]))
+            reasons.append(file_missing(ac, row["file"], root))
         else:
             chosen.append(row)
     bases = feature_bases(root, feature)
@@ -890,7 +894,22 @@ def no_row(ac, departure_only):
                      fix=f"add `| {ac} | <test file> › <name> | <command> |` to ## Acceptance tests")
 
 
-def file_missing(ac, file):
+def file_missing(ac, file, root=None):
+    """A test row's file that isn't there; in a workbench, the app repo that holds that path is named, since every path
+    in the record is from the workbench root (3.31.7 smoke test K4 wrote one from inside the repo)."""
+    inside = []
+    try:
+        import sdlc_scopes  # noqa: PLC0415
+        if root and sdlc_scopes.is_workbench(root):
+            inside = [r["name"] for r in sdlc_scopes.manifest(root)
+                      if os.path.isfile(os.path.join(root, r["name"], file))]
+    except Exception:  # a broken workbench.json: the plain message
+        inside = []
+    if inside:
+        return P.problem("test_file_missing", f"{ac}: {file} not found: paths are from the workbench root "
+                         f"(`{inside[0]}/{file}`)", target=file,
+                         fix=f"write the Test cell as `{inside[0]}/{file}`, and its Run command from the workbench "
+                         f"root (`cd {inside[0]} && …`)")
     return P.problem("test_file_missing", f"{ac}: {file} not found", target=file)
 
 
@@ -1131,7 +1150,7 @@ def red_one(root, rows, ac, timeout, ran, build):
     if row["manual"]:
         return None, P.problem("manual_row_no_test", f"{ac}: a manual row has no test to run", target=ac)
     if not os.path.exists(os.path.join(root, row["file"])):
-        return None, file_missing(ac, row["file"])
+        return None, file_missing(ac, row["file"], root)
     recorded = bundle_check(root, row)
     if recorded and recorded[1]:
         return None, P.tag("recorded_test_invalid", [recorded[1]])[0]
