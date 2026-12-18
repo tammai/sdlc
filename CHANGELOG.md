@@ -2,6 +2,11 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Fixes:
+- **An S fix started from an issue keeps its number in the name.** `/sdlc:start gh-3: …` on S was named `<date>-s-<slug>`, without `gh-3`, so Ship wrote no `Closes #3` (3.31.6's known issue, found by its smoke test). `s-track.md` now names an S feature `<date>-s-<ticket>-<slug>` with a ticket, as `flow-define.md` does for M and L.
+
 ## 3.31.6 — 2026-12-17
 
 No migration: plugin scripts only.
