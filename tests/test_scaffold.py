@@ -550,9 +550,11 @@ class ScaffoldTest(ProjectTestCase):
     def test_gitignore_merges_and_only_removes_its_own_lines(self):
         self.init()
         self.write(".gitignore", "node_modules/\n.sdlc/.work/\n")
-        self.assertEqual(self.sc("gitignore", "--add", ".sdlc/.work/", ".env")["added"], [".env"])
-        self.sc("gitignore", "--remove", ".sdlc/.work/", ".env", "node_modules/")
-        self.assertEqual(self.read(".gitignore"), "node_modules/\n.sdlc/.work/\n")
+        self.assertEqual(self.sc("gitignore", "--add", ".sdlc/.work/", ".env", ".claude/*.local.md")["added"],
+                         [".env", ".claude/*.local.md"])
+        self.sc("gitignore", "--remove", ".sdlc/.work/", ".env", ".claude/*.local.md", "node_modules/")
+        # a line for the project's own files (a stack's `.venv/`, `.env`) stays the project's: eject keeps it
+        self.assertEqual(self.read(".gitignore"), "node_modules/\n.sdlc/.work/\n.env\n")
 
     def test_a_step_after_the_modes_first_steps_names_the_unrecorded_ones(self):
         # 3.31.7 smoke test C6: stack, skeleton and commands went into detect's commit, never recorded
