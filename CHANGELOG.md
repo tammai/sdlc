@@ -19,6 +19,10 @@ Fixes:
 - **An undeclared export or dependency is declared, never excused.** An S fix changed an exported function's signature, left Public Surface `- none` and covered `verify.py`'s drift with a deviation, so the code review S runs on a Public Surface never ran (3.31.7's smoke test). That drift is now `surface_undeclared`, which no deviation covers: declare it with the new `state.py surface <feature> "<kind> <name> — <AC>"` (event `surface_declared`). A feature in flight that excused one this way fails `verify.py` until it is declared.
 - **Setup no longer commits what the tests leave behind.** On `sdlc/setup`, `step-done` committed each step with `git add -A`, so the stack step, which runs the tests before the gitignore step, committed `__pycache__/*.pyc` (3.31.6's known issue, found by its smoke test). It now leaves out what Ship leaves out (`__pycache__`, `.pyc`, `.pytest_cache` and the other tool caches, `node_modules`), and also `.venv/` and sdlc's own `.sdlc/.work/` (the context diet's `diet-verdicts.json` went into the `context-diet` commit, 3.31.7's smoke test); so does its list of a step left uncommitted.
 
+Checked on 2026-12-18 on macOS:
+- **Tests:** the full suite (1342 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** A, B, C, E, G, H and K1, K4 **passed**, in Sonnet sessions. The first two runs found should items, each fixed before release (every entry above that names 3.31.7's smoke test). B2, C6, H5 and K1, K4 were then run again on the release commit, loaded from a `git archive` copy. On Sonnet, `/sdlc:doctor`'s first reply still summarised the table; the new Stop hook sent it back once, and the second reply led with the table. D and F weren't run: nothing they cover changed.
+
 ## 3.31.6 — 2026-12-17
 
 No migration: plugin scripts only.
