@@ -22,6 +22,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import gitq  # noqa: E402  (hooks/: the one way to run git)
 import sdlc_scopes  # noqa: E402  (hooks/: .sdlc/.work records, written as the hooks write them)
 
+# what Claude Code turns off per project beside plugins, in settings.local.json (its settings docs): the claude.ai
+# connectors, the claude.ai-synced skills (pdf and xlsx always sync) and each personal skill by name
+SWITCHES = ("disableClaudeAiConnectors", "syncClaudeAiSkills")
 QUESTION = ".sdlc/.work/diet-question.json"  # what --render printed: user_answer.py holds the diet question to it
 
 DUPLICATES = {"code-review"}  # bundled in sdlc (code-simplifier moved to sdlc-extras; security-guidance is a companion, ADR 0041)
@@ -251,11 +254,17 @@ def main():
     layers = [("user", os.path.join(config, "settings.json")),
               ("project", os.path.join(root, ".claude", "settings.json")),
               ("local", os.path.join(root, ".claude", "settings.local.json"))]
-    enabled, set_by = {}, {}
+    enabled, set_by, switches = {}, {}, {"skillOverrides": {}}
     for scope, path in layers:  # later scopes override earlier ones key by key
         if scope != "user" and linked_out(root, path):
             continue  # a committed link out of the repo or into .git: read as absent
-        plugins = (read_json(path, required=scope == "user") or {}).get("enabledPlugins")
+        layer = read_json(path, required=scope == "user") or {}
+        for k in SWITCHES:
+            if k in layer:
+                switches[k] = layer[k]
+        if isinstance(layer.get("skillOverrides"), dict):
+            switches["skillOverrides"].update(layer["skillOverrides"])
+        plugins = layer.get("enabledPlugins")
         for k, v in (plugins.items() if isinstance(plugins, dict) else []):
             enabled[k], set_by[k] = v is True, scope
     records = (read_json(os.path.join(config, "plugins", "installed_plugins.json"), required=True) or {})
@@ -316,6 +325,15 @@ def main():
     if names:
         sources.append({"kind": "synced", "name": "claude.ai skills", "tokens": sum(names.values()),
                         "items": len(names), "mcp": [], "names": sorted(names)[:25]})
+    # claude.ai connectors: Claude Code's own record of those connected (~/.claude.json, or the config folder's when
+    # CLAUDE_CONFIG_DIR moves it); tool definitions aren't counted, so their cost shows as MCP servers
+    default = os.path.join(os.path.expanduser("~"), ".claude")
+    state = (os.path.join(a.home, ".claude.json") if a.home else os.path.join(
+        os.path.dirname(config) if os.path.normpath(config) == os.path.normpath(default) else config, ".claude.json"))
+    connected = (read_json(state, required=False) or {}).get("claudeAiMcpEverConnected")
+    if isinstance(connected, list) and connected:
+        sources.append({"kind": "connectors", "name": "claude.ai connectors", "tokens": 0, "items": len(connected),
+                        "mcp": sorted(str(c) for c in connected)})
 
     totals = {}
     for s in sources:
@@ -324,7 +342,7 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")  # descriptions carry em-dashes; a cp1252 pipe can't encode them
     out = {"config_dir": config.replace(os.sep, "/"), "root": root.replace(os.sep, "/"),
            "sdlc_enabled": sdlc_on, "totals": totals, "sources": sources, "project": signals,
-           "local_settings": local_settings(root), "problems": problems}
+           "local_settings": local_settings(root), "switches": switches, "problems": problems}
     if a.render:
         try:
             out = render(out, read_json(a.render, required=True) or {}, root)
@@ -370,9 +388,42 @@ def render(scan, verdicts, root):
     if idle:
         rows.append((1, 0, f"{len(idle)} plugin{'s' * (len(idle) != 1)} not enabled here", [], 0, "already off",
                      shortlist([k.split("@")[0] for k in idle])))
-    for kind, label, reason in (("personal", "personal skills, commands and agents", "can't be switched per project"),
+    switches = scan.get("switches") or {}
+    overrides, others, extra_saving = {}, set(), 0
+    for s in scan["sources"]:
+        if s["kind"] == "connectors" or s["name"] == "claude.ai skills" and s["kind"] == "synced":
+            key, setting = s["name"], ("disableClaudeAiConnectors" if s["kind"] == "connectors" else "syncClaudeAiSkills")
+            on = setting == "syncClaudeAiSkills"  # the value that turns it off: true for connectors, false for skills
+            mcp = s.get("mcp") if s["kind"] == "connectors" else []
+        elif s["kind"] == "personal" and s.get("type") == "skill":
+            key, setting, mcp = "skill:" + s["name"], None, []
+        else:
+            continue
+        given = verdicts.get(key) if isinstance(verdicts.get(key), dict) else {}
+        verdict, reason = given.get("verdict"), str(given.get("reason") or "").strip()
+        if setting and switches.get(setting) is (not on):
+            rows.append((1, -s["tokens"], key, mcp, s["tokens"], "already off", f"`{setting}` is set"))
+        elif verdict in ("keep", "off") and reason and (setting or verdict == "off"):  # a kept personal skill: group row
+            if verdict == "off":
+                if setting:
+                    overrides[setting] = not on
+                else:
+                    overrides.setdefault("skillOverrides", {})[s["name"]] = "off"
+                extra_saving += s["tokens"]
+                mcp_off += len(mcp)
+            label = s["name"]
+            note = " (pdf and xlsx always sync)" if key == "claude.ai skills" and verdict == "off" else ""
+            rows.append((0, -s["tokens"], label, mcp, s["tokens"], verdict, reason + note))
+        elif setting:
+            rows.append((1, -s["tokens"], key, mcp, s["tokens"], "report",
+                         f"off here with `\"{setting}\": {str(not on).lower()}`"))
+        else:
+            continue
+        others.add(id(s))
+    for kind, label, reason in (("personal", "personal skills, commands and agents", "a skill turns off here by name (`skillOverrides`)"),
                                 ("synced", "synced from claude.ai", "managed in claude.ai")):
-        group = sorted([s for s in scan["sources"] if s["kind"] == kind], key=lambda s: -s["tokens"])
+        group = sorted([s for s in scan["sources"] if s["kind"] == kind and id(s) not in others],
+                       key=lambda s: -s["tokens"])
         if group:
             names = shortlist([f"{s['name']} {s['tokens']}" for s in group])
             rows.append((2, 0, f"{label} ({len(group)})", [], sum(s["tokens"] for s in group), "report",
@@ -388,15 +439,30 @@ def render(scan, verdicts, root):
     proposed = dict(current, enabledPlugins=dict(current.get("enabledPlugins") or {}))
     for key in off:
         proposed["enabledPlugins"].setdefault(key, False)  # a key the user set stays theirs
-    saving = sum(s["tokens"] for s in scan["sources"] if s["kind"] == "plugin" and s["key"] in off)
+    plugin_adds = [f"`\"{k}\": false`" for k in off if k not in (current.get("enabledPlugins") or {})]
+    adds = ["under `enabledPlugins` " + ", ".join(plugin_adds)] if plugin_adds else []
+    for setting in SWITCHES:
+        if setting in overrides and setting not in current:
+            proposed[setting] = overrides[setting]
+            adds.append(f"`\"{setting}\": {str(overrides[setting]).lower()}`")
+    if overrides.get("skillOverrides"):
+        proposed["skillOverrides"] = dict(current.get("skillOverrides") or {})
+        named = [n for n in overrides["skillOverrides"] if n not in proposed["skillOverrides"]]
+        proposed["skillOverrides"].update({n: "off" for n in named})
+        if named:
+            adds.append("under `skillOverrides` " + ", ".join(f"`\"{n}\": \"off\"`" for n in named))
+    connectors = len(next((s["mcp"] for s in scan["sources"] if s["kind"] == "connectors"), [])) \
+        if "disableClaudeAiConnectors" in overrides else 0
+    saving = extra_saving + sum(s["tokens"] for s in scan["sources"] if s["kind"] == "plugin" and s["key"] in off)
     text = "\n".join(table + [
-        "", f"Saving: about {saving} tokens per call" + (f", and {mcp_off} MCP server{'s' * (mcp_off != 1)}" if mcp_off else "")
+        "", f"Saving: about {saving} tokens per call"
+        + (f", and {mcp_off - connectors} MCP server{'s' * (mcp_off - connectors != 1)}" if mcp_off - connectors else "")
+        + (f", and {connectors} claude.ai connector{'s' * (connectors != 1)}" if connectors else "")
         + (f", and {lsps} language server{'s' * (lsps != 1)} no longer start{'s' * (lsps == 1)} here" if lsps else "")
-        + (" (nothing to turn off)" if not off else "") + ".",
+        + (" (nothing to turn off)" if not adds else "") + ".",
         "", "Proposed change to `.claude/settings.local.json`: " + (
-            "adds under `enabledPlugins` " + ", ".join(f"`\"{k}\": false`" for k in off if k not in
-                                                       (current.get("enabledPlugins") or {}))
-            + ("; everything else in it stays." if exists else " (a new file).") if off else "none.")])
+            "adds " + "; ".join(adds) + ("; everything else in it stays." if exists else " (a new file).")
+            if adds else "none.")])
     return {"question": text, "off": off, "proposed_settings": proposed}
 
 
