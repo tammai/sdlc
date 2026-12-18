@@ -2852,7 +2852,9 @@ def cmd_gitignore(p, a):
         if line not in lines:
             lines.append(line)
             added.append(line)
-            if line not in ours:
+            # only a line for sdlc's own files is sdlc's to take back: a stack's `.venv/` the setup wrote is the
+            # project's, and eject left the project with none (3.31.7 smoke test H5)
+            if line not in ours and line.lstrip("/").startswith((".sdlc/", ".claude/")):
                 ours.append(line)
     for line in a.remove or []:
         if line in ours:
