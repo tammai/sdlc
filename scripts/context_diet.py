@@ -420,8 +420,8 @@ def render(scan, verdicts, root):
             continue
         others.add(id(s))
     for kind, label, reason in (("personal", "personal skills, commands and agents", "a skill turns off here by name (`skillOverrides`)"),
-                                ("synced", "synced from claude.ai",
-                                 "claude.ai's own plugins, not listed in a terminal session (3.32.0 smoke)")):
+                                # claude.ai's own plugins never reached a terminal session's listing (3.32.0 smoke)
+                                ("synced", "synced from claude.ai", "claude.ai's own plugins, not listed in a terminal session")):
         group = sorted([s for s in scan["sources"] if s["kind"] == kind and id(s) not in others],
                        key=lambda s: -s["tokens"])
         if group:
