@@ -11,7 +11,7 @@ Every addition must trace back to the request.
 | **Define** | Adds no hardening, options, config or tooling that the request or a failure mode doesn't call for. Anything extra is listed as a proposal and dropped unless you keep it |
 | **Change file** | Every AC has a test that can prove it, and there's an out-of-scope section |
 | **State file** | Each task names its files. **Public Surface** declares every new export, endpoint, command, config key, env var and dependency |
-| **`verify.py`** | A changed file that no task names is **drift** until a deviation line covers it |
+| **`verify.py`** | A changed file that no task names is **drift** until a deviation line covers it; an export or dependency missing from Public Surface must be declared there (`state.py surface`), which a deviation can't replace |
 | **Review** | `scripts/diff_stats.py --plan` flags exports and dependencies missing from Public Surface. Undeclared public surface is a **high** finding. Every reviewer also checks the failure modes and the recurring-defects list |
 
 ## Verification

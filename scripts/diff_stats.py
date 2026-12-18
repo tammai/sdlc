@@ -21,6 +21,12 @@ import sdlc_layout  # noqa: E402  (where feature state and documents live, in ei
 import gitq  # noqa: E402  (hooks/: the one way to run git)
 import sdlc_scopes  # noqa: E402  (a workbench feature's `## Repos`)
 
+# What running the tests or tools leaves behind when a repo doesn't ignore it: never a changed file, drift or a commit
+# (verify.py, ship.py, scaffold.py read it; graphify-out/: a code graph the graphify tool rebuilds, e.g. on its --watch)
+GENERATED = re.compile(r"(^|/)(__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|node_modules|\.tox|storybook-static)/|"
+                       r"\.py[co]$|"
+                       r"^graphify-out/")
+
 C_LIKE = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte",
           ".go", ".rs", ".java", ".kt", ".cs", ".swift", ".php"}
 HASH = {".py", ".rb"}
@@ -307,12 +313,15 @@ def check_surface(surface, exports, deps):
 def scan(repo, base):
     """One repo's added lines against base: ({path: [None, lines…]}, new files, changed files, new dependencies)."""
     diff = git(repo, "diff", "--no-color", "--no-ext-diff", "-U0", "--diff-filter=AMR", base)
-    added = parse_diff(diff)
-    status_new = set(nul_names(git(repo, "diff", "-z", "--name-only", "--diff-filter=A", base)))
-    untracked = nul_names(git(repo, "ls-files", "-z", "--others", "--exclude-standard"))
+    added = {p: v for p, v in parse_diff(diff).items() if not GENERATED.search(p)}
+    status_new = {p for p in nul_names(git(repo, "diff", "-z", "--name-only", "--diff-filter=A", base))
+                  if not GENERATED.search(p)}
+    untracked = [p for p in nul_names(git(repo, "ls-files", "-z", "--others", "--exclude-standard"))
+                 if not GENERATED.search(p)]
     for path in untracked:
         added[path] = [None] + read_lines(repo, path)[1:]
-    changed = set(nul_names(git(repo, "diff", "-z", "--name-only", base))) | set(untracked)
+    changed = {p for p in nul_names(git(repo, "diff", "-z", "--name-only", base)) if not GENERATED.search(p)} \
+        | set(untracked)
     return added, status_new | set(untracked), changed, new_dependencies(repo, base, sorted(added))
 
 
