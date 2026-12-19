@@ -2,8 +2,11 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.33.0 — 2026-12-19
 
+No migration: one script and its command. `/sdlc:intake` now prefills a row's size and priority from the issue's labels.
+
+Features:
 - **Intake reads an issue's `priority:`, `size:` and `type:` labels.** `intake.py collect` gives each issue candidate `priority` (`high`, `normal`, `low`), `size` (`S`, `M`, `L`) and `type` (a lowercase name) from those labels, case aside; no label, no key. Two labels that disagree (`size:S` and `size:L`) or a value outside these (`size:XL`) leave the key out with a line in `errors` naming the issue and label. `/sdlc:intake` takes the size and priority as given instead of judging them, and writes the type into the row's reason. `intake.labels` filters as before. The SDLC Loop app reads the same three keys. Spec 14 CLP-FR-002 and 004, wiki.
 
 ## 3.32.0 — 2026-12-18
