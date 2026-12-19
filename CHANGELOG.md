@@ -6,6 +6,18 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 - **Intake reads an issue's `priority:`, `size:` and `type:` labels.** `intake.py collect` gives each issue candidate `priority` (`high`, `normal`, `low`), `size` (`S`, `M`, `L`) and `type` (a lowercase name) from those labels, case aside; no label, no key. Two labels that disagree (`size:S` and `size:L`) or a value outside these (`size:XL`) leave the key out with a line in `errors` naming the issue and label. `/sdlc:intake` takes the size and priority as given instead of judging them, and writes the type into the row's reason. `intake.labels` filters as before. The SDLC Loop app reads the same three keys. Spec 14 CLP-FR-002 and 004, wiki.
 
+## 3.32.0 — 2026-12-18
+
+No migration: one script and its procedure. Run `/sdlc:context-diet` again to see the new rows.
+
+Features:
+- **The context diet turns off claude.ai connectors and skills here too.** `/sdlc:context-diet` reported the claude.ai connectors, the claude.ai-synced skills and personal skills as out of reach, though they were most of what a session loaded (3.31.7's smoke test). Claude Code turns each off per project, so the table now has a row for the connectors and one for the claude.ai skills, and a personal skill can be turned off by name: off adds `disableClaudeAiConnectors: true`, `syncClaudeAiSkills: false` or `skillOverrides` to `.claude/settings.local.json`.
+- **The context diet's synced-plugins row counts 0, and the connectors' saving says all of them.** claude.ai's own plugins (`~/.claude/plugins/synced`) never reached a terminal session's listing, yet their row claimed about 15,000 tokens per call; and turning the connectors off removed all 32 claude.ai connectors, not only the 5 connected (3.32.0's smoke test).
+
+Checked on 2026-12-18 on macOS:
+- **Tests:** the full suite (1343 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** C4 (`/sdlc:context-diet`) **passed** in Sonnet sessions loading a `git archive` copy of the release commit, in a fresh Python repo. The question carried the table whole; approved, `.claude/settings.local.json` got exactly the proposed keys (four plugins off, `disableClaudeAiConnectors`, `syncClaudeAiSkills`) and `~/.claude/settings.json` was unchanged. A new session then listed no `mcp__claude_ai_*` tool (444 before) and no `anthropic-skills:` skill (39 before): its deferred-tool listing went from 33.8k to 7.8k characters. Two runs found should items, fixed before release (the second entry above, and a provenance note shown in the synced row). Nothing else changed, so the other parts weren't run.
+
 ## 3.31.7 — 2026-12-18
 
 No migration: plugin scripts, hooks and process text only. A feature in flight that excused an undeclared export or dependency with a deviation fails `verify.py` until it declares it (`state.py surface`). Lines `scaffold.py gitignore --add` recorded before this release stay sdlc's: eject still takes back a stack line an earlier setup wrote that way.

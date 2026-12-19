@@ -81,8 +81,8 @@ class ContextDietTest(ProjectTestCase):
         # those already off, one for personal sources, one for synced
         self.assertEqual(by_source["1 plugin not enabled here"][1:], ["already off", "figma"])
         self.assertIn("personal skills, commands and agents (1)", by_source)
-        self.assertIn("synced from claude.ai (1)", by_source)
-        self.assertEqual(len(rows), 8)  # 5 enabled plugins (x@y included), already off, personal, synced
+        self.assertEqual(by_source["claude.ai skills"][1], "report")  # no verdict on it: the setting is named
+        self.assertEqual(len(rows), 8)  # 5 enabled plugins (x@y included), already off, personal, claude.ai skills
         proposed = out["proposed_settings"]
         self.assertEqual(proposed["enabledPlugins"], {
             "x@y": True, "code-review@claude-plugins-official": False,
@@ -135,6 +135,50 @@ class ContextDietTest(ProjectTestCase):
         self.assertIsNone(ask("Context diet", text + "\n\nWrite the file?"))  # the table whole passes
         self.assertFalse(os.path.exists(record))  # asked: the next plugin question isn't held
         self.assertIsNone(ask("Plugins", "Turn on sdlc-extras?"))
+
+    def test_connectors_claude_ai_skills_and_personal_skills_can_be_turned_off_here(self):
+        # Claude Code turns these off per project in settings.local.json: `disableClaudeAiConnectors`,
+        # `syncClaudeAiSkills` and `skillOverrides`; the diet reported them as out of reach (3.31.7 smoke)
+        self.write("home/.claude.json", json.dumps({"claudeAiMcpEverConnected": ["claude.ai Gmail", "claude.ai Slack"]}))
+        self.write("home/.claude/skills/brand/SKILL.md", "---\nname: brand\ndescription: House style\n---\n")
+        out, src = self.diet()
+        self.assertEqual(src["claude.ai connectors"]["mcp"], ["claude.ai Gmail", "claude.ai Slack"])
+        keep = {"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"},
+                "playwright@claude-plugins-official": {"verdict": "keep", "reason": "browser tests"}}
+        # no verdict on them: report rows that name the setting
+        text = json.loads(self.render(keep).stdout)["question"]
+        self.assertIn("disableClaudeAiConnectors", text)
+        self.assertIn("syncClaudeAiSkills", text)
+        p = self.render(dict(keep, **{
+            "claude.ai connectors": {"verdict": "off", "reason": "no mail or chat work here"},
+            "claude.ai skills": {"verdict": "off", "reason": "no office files here"},
+            "skill:wrangler": {"verdict": "off", "reason": "no Cloudflare here"},
+            "skill:brand": {"verdict": "keep", "reason": "the site's style"}}))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        out = json.loads(p.stdout)
+        proposed, text = out["proposed_settings"], out["question"]
+        self.assertIs(proposed["disableClaudeAiConnectors"], True)
+        self.assertIs(proposed["syncClaudeAiSkills"], False)
+        self.assertEqual(proposed["skillOverrides"], {"wrangler": "off"})
+        rows = {r.split("|")[1].strip(): r.split("|")[3].strip() for r in text.splitlines() if r.startswith("| ")}
+        self.assertEqual((rows["claude.ai connectors"], rows["claude.ai skills"], rows["wrangler"]), ("off",) * 3)
+        self.assertIn("personal skills, commands and agents (1)", rows)  # brand stays in the group row
+        self.assertIn("every claude.ai connector (2 connected)", text)  # off removes them all, not only these
+        self.assertIn('`"disableClaudeAiConnectors": true`', text)
+        self.assertNotIn("pdf and xlsx", text)  # 3.32.0 smoke: with syncClaudeAiSkills off, none synced
+        # claude.ai's own plugins never reached a terminal session's listing (3.32.0 smoke): 0, not their size
+        self.write("home/.claude/plugins/synced/b1/figma/.claude-plugin/plugin.json", "{}")
+        self.write("home/.claude/plugins/synced/b1/figma/skills/f/SKILL.md", "---\nname: f\ndescription: Figma\n---\n")
+        text = json.loads(self.render(keep).stdout)["question"]
+        row = next(r for r in text.splitlines() if r.startswith("| synced from claude.ai (1)"))
+        self.assertEqual(row.split("|")[2].strip(), "0")
+        self.assertNotIn("smoke", text)  # a provenance note is the code's, never the user's (3.32.0 smoke)
+        # set already: the row says so and the file isn't changed for it
+        self.write("project/.claude/settings.local.json", json.dumps({"disableClaudeAiConnectors": True}))
+        p = self.render(dict(keep, **{"claude.ai connectors": {"verdict": "off", "reason": "x"}}))
+        rows = {r.split("|")[1].strip(): r.split("|")[3].strip() for r in json.loads(p.stdout)["question"].splitlines()
+                if r.startswith("| ")}
+        self.assertEqual(rows["claude.ai connectors"], "already off")
 
     def test_render_refuses_an_enabled_plugin_left_without_a_verdict(self):
         p = self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"}})
