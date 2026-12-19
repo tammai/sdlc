@@ -2,9 +2,16 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
-## Unreleased
+## 3.33.0 — 2026-12-19
 
+No migration: one script and its command. `/sdlc:intake` now prefills a row's size and priority from the issue's labels.
+
+Features:
 - **Intake reads an issue's `priority:`, `size:` and `type:` labels.** `intake.py collect` gives each issue candidate `priority` (`high`, `normal`, `low`), `size` (`S`, `M`, `L`) and `type` (a lowercase name) from those labels, case aside; no label, no key. Two labels that disagree (`size:S` and `size:L`) or a value outside these (`size:XL`) leave the key out with a line in `errors` naming the issue and label. `/sdlc:intake` takes the size and priority as given instead of judging them, and writes the type into the row's reason. `intake.labels` filters as before. The SDLC Loop app reads the same three keys. Spec 14 CLP-FR-002 and 004, wiki.
+
+Checked on 2026-12-19 on macOS:
+- **Tests:** the full suite (1349 tests, 4 skipped, Python 3.10), `claude plugin validate .` and `hosts.py check`.
+- **Smoke test:** A2, B2, B3 and E18's intake items, with the new labels check written in, **passed** in Sonnet sessions loading a `git archive` copy of the release commit. With a fake `gh` printing two labelled issues, `/sdlc:intake` queued gh-5 as `S`, `high` ("priority from label; type: bug"), and gh-6 with its `size:XL` named under `errors` and the size judged; `Approve`, `Leave it`, `Approve` left Q-002 `new`, `intake.py start Q-002` was refused naming its status, and `next` gave Q-001. On Sonnet, `/sdlc:doctor`'s first reply still summarised the table, and the Stop hook sent it back once, as in 3.31.7. C, D, F, G, H, K and E's other items weren't run: nothing they cover changed.
 
 ## 3.32.0 — 2026-12-18
 
