@@ -2,6 +2,11 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+Features:
+- **The trust anchor watches the test lock.** The state file's `## Test lock` holds each M and L test file's hash from its red run, and the agent can write it: a removed line, or a weakened test's hash written over the old one, left verify and CI nothing to compare. A line gone or rehashed is now a notice naming the files, and a headless autopilot run stops on it; a line the red step adds passes without a word. CI can't close the same gap, since a feature usually lands in one commit: spec 04's Known gaps says so. Spec 04 VER-FR-058, spec 02 ORC-FR-018, wiki.
+
 ## 3.32.0 — 2026-12-18
 
 No migration: one script and its procedure. Run `/sdlc:context-diet` again to see the new rows.

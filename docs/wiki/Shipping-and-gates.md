@@ -48,6 +48,7 @@ It doesn't block the turn. With your next message, whatever it says, the agent f
 | `Track:` up, or `Risk:` low → high ("Stricter process: …") | No |
 | `Track:` down, `Risk:` high → low, or `Top model:`, `Base:`, `Process:` changed | Yes |
 | A failing test added to `.sdlc/baseline.md` (a baseline config's `baseline` moved elsewhere isn't watched: Ship waives only what it listed at `Base:`), or the commands, `docs_dir` or Definition of Done (`done`) in `.sdlc/config.json` changed since `Base:`, or since the trust anchor first saw them when `Base:` has no config (ticking the change file's `## Definition of Done` at Ship is not a notice) | Yes |
+| A line removed from the state file's `## Test lock`, or a locked test's hash changed there (a line the red step adds is not a notice) | Yes |
 | `.sdlc/config.json` relaxed, with or without a feature: `mode` to advisory, a new `skip`, a lower `approval`, a guard off, a longer `review_budget`, or `models` top to `session`. Until you answer, the accepted value holds (a stricter change counts at once, without a notice) | Yes |
 | Change file's acceptance criteria, `## Acceptance tests` rows, `## Must never break` lines or requirement IDs set aside in `## Out of scope` reworded, removed or added after Review started (its Why, Decisions, Failure modes and other prose are not watched) | Yes |
 | Only added after Review started: a new AC, a test row for a new AC, a must-never-break line ("Stricter process: …"). A second row for an AC that had one, or a departure row, needs your OK: verify takes an AC's last row | No |

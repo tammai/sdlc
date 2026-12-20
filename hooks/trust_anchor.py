@@ -7,6 +7,8 @@ check, so this can't prevent a change; it makes one visible. For each active fea
     makes the process stricter (Track up, Risk low → high): that becomes the new anchor and is shown to the user
     without blocking, since they approved it already
   - `.sdlc/baseline.md` lists a failing test it didn't at the feature's `Base:` commit (it may only shrink)
+  - the state file's `## Test lock` lost a line or a locked file's hash changed (it may only grow; a new line passes
+    without a word, since the red step adds them)
   - the commands in `.sdlc/config.json` differ from those at `Base:` (a Base with no config: from those first seen)
   - `change.md`'s AC entries, acceptance-test rows, must-never-break lines or Out of scope requirement IDs changed after
     the feature entered Review (Stage 3); only adding ACs, their rows or must-never-break lines is shown without
@@ -117,6 +119,16 @@ def commands(text):
     return json.dumps(watched, sort_keys=True)
 
 
+def _lock_entries(text):
+    """`## Test lock` as `<file> sha256:<hash>` entries, read by verify.py's own reader (state.test_lock), so a line it
+    can't read counts as gone."""
+    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+    if scripts not in sys.path:
+        sys.path.append(scripts)
+    import state  # noqa: PLC0415  (scripts/: the one lock reader)
+    return sorted(f"{f} sha256:{sha}" for f, sha in state.test_lock(text))
+
+
 def read(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -158,6 +170,19 @@ def check(root, name, text, anchor, shown):
         if (cmds_base or cfg_base is None) and cmds_now != anchor.get("commands_ok", cmds_base):
             notices.append("the commands, docs_dir or done (Definition of Done) in .sdlc/config.json differ from Base")
         anchor["commands_seen"] = cmds_now
+    # The test lock only grows: the red step adds lines and `state.py lock` keeps a file's first hash, so a line gone
+    # or rehashed is someone weakening a locked test's proof; a new line joins the anchor without a word
+    lock_now = _lock_entries(text)
+    held = anchor.setdefault("lock", lock_now)
+    if not isinstance(held, list) or not all(isinstance(e, str) for e in held):
+        notices.append("the trust anchor's record of ## Test lock was damaged")
+        held = []
+    gone = sorted({e.rsplit(" sha256:", 1)[0] for e in held if e not in lock_now})
+    if gone:
+        notices.append(f"## Test lock lost or rehashed {', '.join(gone[:5])} (the red step only adds lines)")
+    else:
+        anchor["lock"] = sorted(set(held) | set(lock_now))
+    anchor["lock_seen"] = lock_now
     st = stage(text)
     # The change file up to its review sections, which Review writes (blank lines before them don't count); else
     # spec.md
@@ -443,7 +468,7 @@ def accept(anchor):
     """The user has seen the notices: what they flagged becomes the new anchor."""
     anchor["fields"] = anchor.get("fields_seen", anchor.get("fields", {}))
     for seen, ok in (("baseline_seen", "baseline_ok"), ("commands_seen", "commands_ok"), ("spec_seen", "spec"),
-                     ("spec_model_seen", "spec_model"), ("untested_seen", "untested_ok")):
+                     ("spec_model_seen", "spec_model"), ("untested_seen", "untested_ok"), ("lock_seen", "lock")):
         if seen in anchor:
             anchor[ok] = anchor[seen]
     anchor["notices"] = []
