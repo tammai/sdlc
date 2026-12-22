@@ -50,5 +50,6 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0044](0044-quality-first-failure-modes-and-one-closing-reviewer.md) | Quality first: track S names failure modes as criteria, one closing reviewer from round 2, a background task's notice is no reply, verify says when it had no test command | Accepted |
 | [0045](0045-code-review-not-for-a-new-export-and-a-cut-closes-its-round.md) | A brand-new export alone fires no code review; a scope cut that only removes code needs no further review round | Accepted |
 | [0046](0046-guards-from-install-in-every-mode.md) | The four safety guards run from install and in advisory mode; a commit that adds a secrets file is refused | Accepted |
+| [0047](0047-free-drive-is-what-advisory-mode-is.md) | Advisory mode is free-drive: one failure-mode sentence on each prompt, a commit gate on the tests with a WIP way out, one review on a sensitive diff | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.

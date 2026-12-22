@@ -8,6 +8,9 @@ Quality first ([ADR 0044](docs/adr/0044-quality-first-failure-modes-and-one-clos
 - **Track S names the awkward inputs before its criteria.** A damaged, malformed, empty or repeated value, wherever the code reads a file, a record or outside data, becomes a criterion with its test. On replayed fixes from this repo this was the step that separated the plugin's code from plain Claude's.
 - **One closing reviewer.** From round 2 a single `sdlc:code-reviewer` run checks the fixes for every failed code or security review, where each failed review ran again. Spec 03 SCO-FR-030.
 
+Free-drive ([ADR 0047](docs/adr/0047-free-drive-is-what-advisory-mode-is.md)): **advisory mode gets stricter.**
+- **Advisory mode is now free-drive** (`/sdlc:setup mode free-drive` records the same mode): no flow and no question, but each prompt you write carries one sentence (name the awkward inputs and test them first), a commit that carries code waits until `commands.test` was seen passing on that code, and one that touches a sensitive or migration area waits for one review since the last commit. A commit message starting `WIP` passes and is logged; `python3 hooks/free_drive.py summary` says what the gates did. A repo already on advisory mode gets all of this on upgrade. Spec 06 GRD-FR-037.
+
 Guards from install ([ADR 0046](docs/adr/0046-guards-from-install-in-every-mode.md)):
 - **Four safety guards run without setup and in advisory mode:** `sdlc-dangerous-rm`, `sdlc-force-push-main`, `sdlc-secret-values` and `sdlc-secret-values-bash`. A repo that installed the plugin without `/sdlc:setup`, or runs advisory mode, now gets these blocks; a project rule file of the same name (enabled or not) still decides. Spec 06 GRD-FR-035.
 - **A commit that would add a secrets file is refused** (`.env*`, `.dev.vars*`, not `.example`/`.sample`), in every mode; a file git already tracks passes. Spec 06 GRD-FR-036.
@@ -15,6 +18,7 @@ Guards from install ([ADR 0046](docs/adr/0046-guards-from-install-in-every-mode.
 Fixes:
 - **A background command finishing no longer counts as your reply.** Claude Code sends its notice as a prompt, and the review-rounds hook granted another round on it; the trust anchor would have taken it as the prompt that accepts a notice. Both now ignore it. Spec 02 ORC-FR-018, spec 03 SCO-FR-030.
 - **A claimed pass needs its proof.** `state.py advance … --gate pass` out of Build or Review is refused without `--verified`, and `set … Status done` before Ship: both went through with verify failing. A move with no `--gate`, the repair for a wrong phase, still works and ticks nothing. Spec 12 CTL-FR-001.
+- **A trust-anchor record entry of the wrong shape** (`notices` or `fields` not a list or an object) is reset and said, not left to end the hook unheard.
 - **Three inputs no longer silence the trust anchor** (found by the benchmark's judges): a project file named `state.py` on `PYTHONPATH` (the plugin's own is loaded by its path), a second copy of a feature's state file in the other layout (every hook now reads the file `verify.py` reads), and a byte that isn't UTF-8 in the state file.
 - **A brand-new export alone fires no code review** (ADR 0045): the Public Surface trigger fires on a changed existing export, an endpoint, command, config, env or dependency. `state.py advance <f> 4` from Build applies the same rule. Spec 02 ORC-FR-036.
 - **A scope cut that only removes code needs no further review round** (ADR 0045): the tests close it and the answer is recorded as that round's waiver.

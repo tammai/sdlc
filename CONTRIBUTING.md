@@ -41,6 +41,7 @@ sdlc/
 │   ├── plan_approval.py     Define's stop before Build: `advance 2` waits for the user's `Approve plan` answer or typed phrase; also records `approve Q-<n>` for the queue (original, ADR 0031)
 │   ├── guarded_changes.py   holds an edit to a guarded file until the user's `Allow change` answer (original, ADR 0032)
 │   ├── secrets_guard.py     denies reads and recursive searches that would print a local .env or .dev.vars into chat (original)
+│   ├── free_drive.py        an advisory repo's prompt sentence, commit gate on the tests, one review on a sensitive diff, summary (original)
 │   ├── secrets_commit.py    denies a commit that would add a local .env or .dev.vars git doesn't track yet (original)
 │   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored; pretooluse.py also runs the sdlc guards)
 │   ├── hookify_run.py       the one hookify event run those three entry points share (patch on vendored)

@@ -31,7 +31,12 @@ def main(event):
         input_data = json.load(sys.stdin)
         import sdlc_scopes  # noqa: PLC0415  (sdlc: an advisory repo runs no hookify rules)
         if sdlc_scopes.advisory_from(input_data.get("cwd")):
-            print(json.dumps({}))
+            note = None
+            if event == 'prompt':
+                import free_drive  # noqa: PLC0415  (sdlc: an advisory repo's one sentence on the user's prompt)
+                note = free_drive.prompt_context(input_data)
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": note}}
+                             if note else {}))
             return
         evaluate(event, input_data)
     except Exception:

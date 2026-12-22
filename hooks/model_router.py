@@ -123,7 +123,9 @@ def main():
             return
         import sdlc_scopes  # noqa: PLC0415
         root = sdlc_scopes.session_project(data.get("cwd")) or data.get("cwd") or os.getcwd()
-        if sdlc_scopes.advisory_from(data.get("cwd") or root):  # advisory: nothing gates
+        if sdlc_scopes.advisory_from(data.get("cwd") or root):  # advisory: nothing gates; free-drive notes a review
+            import free_drive  # noqa: PLC0415
+            free_drive.dispatch(data)
             return
         states = active_states(root)
         tool_input = data.get("tool_input") or {}

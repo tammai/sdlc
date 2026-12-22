@@ -84,6 +84,8 @@ Goal: the user works however they like, with plain prompts and no `/sdlc:start`.
 | FD-07 | `/sdlc:start` still works when the user wants the full flow for one change. | Exists | It is the existing command **[read]**. That the two modes don't trip each other's hooks: **Assumption**. |
 | FD-08 | A one-line summary of what the gates did in the session (tests run at commit, reviews run, anything waived) is available on request. | New | No equivalent outside a feature's change file **[read]**. |
 
+**Built 2026-12-22 ([ADR 0047](../../adr/0047-free-drive-is-what-advisory-mode-is.md), spec 06 GRD-FR-037):** FD-01, FD-03, FD-04, FD-05, FD-06 and FD-08, as advisory mode; FD-02 by ADR 0046. Differences from the rows above: FD-03's sentence goes on every prompt the user writes, phrased conditionally, so no prompt is classified; FD-04's gate watches for a passing run of the test command and never runs the tests itself (a hook has 10 seconds); FD-05 asks for the review and holds the commit until a reviewer was dispatched, it doesn't run one. FD-07 (the full flow for one change from a free-drive repo) is unchanged and still an **Assumption**: not tested.
+
 What free-drive deliberately gives up, so you can judge the trade: the change record per feature, the red-first proof per criterion (`verify.py`), drift checking against a plan, the test lock, and the trust anchor. Those are the plugin's audit trail; the benchmark showed no correctness difference from them on these tasks (every arm passed every hidden test and the full suite **[bench]**), but it did not test the cases they exist for, such as an agent weakening a test to pass.
 
 Decided by the user, 2026-12-22:

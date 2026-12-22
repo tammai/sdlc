@@ -499,7 +499,10 @@ def main():
     global _root
     root = _root = project_root(data.get("cwd"))
     import sdlc_scopes  # noqa: PLC0415
-    if not root or sdlc_scopes.advisory_from(root):  # advisory: no freshness gate
+    if not root or sdlc_scopes.advisory_from(root):  # advisory: no freshness gate, only free-drive's record of a run
+        if root and event in ("PostToolUse", "PostToolUseFailure") and data.get("tool_name") in SHELL_TOOLS:
+            import free_drive  # noqa: PLC0415
+            free_drive.post(data)
         return
     if event in ("PostToolUse", "PostToolUseFailure") and data.get("tool_name") in SHELL_TOOLS:
         resp = data.get("tool_response") or {}

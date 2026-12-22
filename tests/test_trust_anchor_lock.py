@@ -85,6 +85,24 @@ class LockAnchorTest(ProjectTestCase):
             f.write(b"\xff\n")
         self.assertNotice(self.stop(), "Test lock", "tests/test_a.py")
 
+    def test_a_record_with_a_wrong_shaped_entry_is_reset_not_obeyed(self):
+        # benchmark judge, 2026-12-22: `notices: 5` or `fields: 5` in the record ended the hook without a word
+        for key in ("notices", "fields"):
+            with self.subTest(key=key):
+                self.state([("tests/test_a.py", A)])
+                self.stop()
+                anchor_reply(self.root)
+                path = self.path(".sdlc/.work/trust-anchor.json")
+                with open(path, encoding="utf-8") as f:
+                    record = json.load(f)
+                record["login"][key] = 5
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(record, f)
+                out = self.stop()
+                self.assertTrue(out and anchor_asks(out), out)
+                self.assertIn("damaged", out["systemMessage"])
+                anchor_reply(self.root)
+
     def test_an_added_line_is_silent_and_its_removal_shows(self):
         self.state([("tests/test_a.py", A)])
         self.assertIsNone(self.stop())

@@ -15,6 +15,7 @@ Five real fixes from this repo's history, each replayed from the commit before i
 | plugin-step-1 | the same with ADR 0044's failure-mode step and the cap fix only |
 | plugin-changed | the same with all of ADR 0044's first commit (`5b9d5833`) |
 | plugin-final | the same with [ADR 0045](../adr/0045-code-review-not-for-a-new-export-and-a-cut-closes-its-round.md) too; t3 to t5 only |
+| free-drive | the request alone, the plugin loaded, the repo in advisory mode ([ADR 0047](../adr/0047-free-drive-is-what-advisory-mode-is.md)): the sentence arrives through the hook; t3 and t4 only (`harness/run_free.sh`) |
 | failure-modes-only | the request plus one sentence (`harness/fd.txt`: name the damaged, malformed, empty or repeated inputs, test each first), no plugin; t1 to t4 only |
 
 A plugin run that stopped to ask was answered "Approved. Take the option you recommend at every question and carry on until everything in my original request is finished. I can't answer technical questions."
@@ -50,6 +51,7 @@ What the judges found, t1 to t4:
 - **plugin-before** had neither on track M, where its change file lists failure modes; its plans named "a damaged record" and "a malformed label" as criteria before any code. No review ran in those t4 runs: the gain came from Define. On track S it showed no gain over plain.
 - **plugin-step-1 and plugin-changed** (failure modes on S too) had neither defect in any of their eight runs. plugin-step-1 was ranked blind against the second plain and plugin-before runs: first on t1 and t3, level-first on t2 and t4. plugin-changed was probed with the same cases but not ranked; its one medium defect is on t4 (a project file named `state.py` on `PYTHONPATH` silences the hook), which the maintainers' fix shares and the other arms were not probed for.
 - **plugin-final** on t3 and t4, two runs each: three ran no review (only new exports), one did (an existing command's output changed). None has either of plain's medium defects; two have one medium defect each that the code before the change and the maintainers' fix share (the `PYTHONPATH` one, and a second copy of the state file hiding a lock removal).
+- **free-drive** on t3 and t4, two runs each: $0.55 to $0.99 a run, 4 to 9 minutes. Each session's own transcript holds the sentence as hook context. None of the four solutions has either of plain's medium defects, and none has a medium defect the code before the change doesn't share. In a separate live session that was asked to commit, the gate held the commit after a failing run and let it through after a passing one.
 - **one-instruction** showed no consistent gain over plain.
 - **failure-modes-only** had neither of plain's two medium defects in its eight runs, at $0.59 to $1.24 a run and 4 to 11 minutes. One run has the t4 `PYTHONPATH` defect named above. Each solution added 11 to 26 tests, 5 to 12 of them on a damaged, empty or repeated input. On these tasks the sentence carries the gain the plugin's Define step gives; what the plugin adds beyond it there is the record and the gates.
 

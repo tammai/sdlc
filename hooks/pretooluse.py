@@ -109,6 +109,15 @@ def secrets_commit(input_data):
         return None
 
 
+def free_drive_commit(input_data):
+    """An advisory repo's commit gate (hooks/free_drive.py); None on its own error."""
+    try:
+        import free_drive
+        return free_drive.commit_problem(input_data)
+    except Exception:
+        return None
+
+
 def main():
     """Main entry point for PreToolUse hook."""
     try:
@@ -124,7 +133,7 @@ def main():
         reason = role_guard_read_only(input_data) or secrets_read(input_data) or secrets_commit(input_data)
         # advisory: only a workbench's read-only guard still decides (it protects other teams' repos)
         advisory = not reason and sdlc_scopes.advisory_from(input_data.get("cwd"))
-        reason = reason or (None if advisory else _unbranched_write(input_data)) or (
+        reason = reason or (free_drive_commit(input_data) if advisory else _unbranched_write(input_data)) or (
             None if advisory else _recorded_test_write(input_data) or _monitor_commit(input_data))
         if reason:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

@@ -506,7 +506,9 @@ def main():
     import sdlc_scopes  # noqa: PLC0415
     try:
         saved = sdlc_scopes.read_repo_json(root, STATE)  # never a FIFO (it would hang), never through a link
-        corrupt = not isinstance(saved, dict) or not all(isinstance(v, dict) for v in saved.values())
+        corrupt = not isinstance(saved, dict) or not all(
+            isinstance(v, dict) and isinstance(v.get("notices", []), list) and isinstance(v.get("fields", {}), dict)
+            for v in saved.values())  # an entry of another shape would end the hook unheard further down
     except FileNotFoundError:
         saved = {}
     except (OSError, ValueError):
