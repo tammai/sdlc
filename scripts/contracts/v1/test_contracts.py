@@ -1,4 +1,4 @@
-# contracts-version: 1.4.0
+# contracts-version: 1.5.0
 """test_contracts.py — unit tests for contracts.py, one class per contract (C1–C7) plus the YAML subset.
 
   python3 contracts/v1/test_contracts.py                 # all
@@ -311,6 +311,19 @@ class TestC4Bundle(unittest.TestCase):
                        "https://example.io/a", "https://example.com/a and https://ref.example/b"):
             bad = HTTP_EXAMPLE.replace('json: {title: "Fix login"}', 'json: {title: "%s"}' % target)
             self.assertTrue(has(errors(self.check(bad)), "URL"), target)
+        os.makedirs(os.path.join(self.root, "e2e"), exist_ok=True)
+        for line, bad in (("const password = process.env.ACCEPT_LOGIN_MEMBER!.split(':')[1];", False),
+                          ("await form.fill({ password: process.env['ACCEPT_LOGIN_MEMBER'] });", False),
+                          ("  password: ${ACCEPT_LOGIN_MEMBER}", False),
+                          ("const password = process.env.DB_PASSWORD;", True),
+                          ("const password = 'hunter2';", True),
+                          ("password: process.env.ACCEPT_LOGIN_MEMBER, api_key: 'abc'", True),
+                          ("// Authorization: Bearer abcdef123456 from process.env.ACCEPT_ACCOUNT_MEMBER", True)):
+            make_bundle(self.root)
+            with open(os.path.join(self.root, "e2e", "login.ts"), "w", encoding="utf-8") as f:
+                f.write(line + "\n")
+            self.assertEqual(has(errors(C.check_bundle(self.root)), "secret"), bad, line)
+        os.remove(os.path.join(self.root, "e2e", "login.ts"))
         secret = HTTP_EXAMPLE.replace('json: {title: "Fix login"}',
                                       'json: {title: "Fix login"}, headers: {Authorization: "Bearer abcdef123456"}')
         self.assertTrue(has(errors(self.check(secret)), "secret"))
@@ -576,12 +589,12 @@ class TestC6Finding(unittest.TestCase):
         self.assertTrue(has(errors(C.check_finding(make_finding(source="Bug Hunter"))), "source"))
 
     def test_version_is_1_3_1(self):
-        self.assertEqual(C.VERSION, "1.4.0")
+        self.assertEqual(C.VERSION, "1.5.0")
         for name in sorted(os.listdir(HERE)):
             path = os.path.join(HERE, name)
             if os.path.isfile(path) and name != "MANIFEST" and C.header_for(name):
                 with open(path, encoding="utf-8") as f:
-                    self.assertIn("contracts-version: 1.4.0", f.read(300), name)
+                    self.assertIn("contracts-version: 1.5.0", f.read(300), name)
 
 
 COST = "\n".join([

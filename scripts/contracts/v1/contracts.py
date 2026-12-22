@@ -1,4 +1,4 @@
-# contracts-version: 1.4.0
+# contracts-version: 1.5.0
 """contracts.py — validators for the shared contracts v1 (C1–C7 in CONTRACTS.md), stdlib only.
 
   python3 contracts.py id F-ISS-01.AC2 [--profile rspec|sdlc-s|sdlc-m|sdlc-l]
@@ -38,7 +38,7 @@ import urllib.request
 from xml.sax.saxutils import escape, quoteattr
 
 # Must equal the version in MANIFEST and in every header; vendor-check compares them.
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # ---------------------------------------------------------------- YAML subset
@@ -833,10 +833,22 @@ def check_bundle(root):
             for ln, line in enumerate(text.split("\n"), 1):
                 if any(not EXAMPLE_URL.match(line, m.start()) for m in URL.finditer(line)):
                     issues.append(("error", "URL in %s line %d: targets come only from ACCEPT_BASE_URL (example data may use example.com, .org or .net)" % (rel, ln)))
-                if SECRET.search(line):
-                    issues.append(("error", "secret in %s line %d: accounts come only from ACCEPT_ACCOUNT_<NAME>"
+                if _holds_secret(line):
+                    issues.append(("error", "secret in %s line %d: accounts come only from ACCEPT_ACCOUNT_<NAME> "
+                                   "and ACCEPT_LOGIN_<NAME>"
                                    % (rel, ln)))
     return issues
+
+
+# A key set from one of the bundle's own variables holds no secret: `password: process.env.ACCEPT_LOGIN_MEMBER`.
+ENV_READ = re.compile(r"""\s*["'`]?(?:process\.env(?:\.|\[\s*["'`])|\$\{)ACCEPT_[A-Z0-9_]+""")
+
+
+def _holds_secret(line):
+    for m in SECRET.finditer(line):
+        if not (m.group(1) and ENV_READ.match(line, m.end())):
+            return True
+    return False
 
 # ---------------------------------------------------------------- C4 run-http
 

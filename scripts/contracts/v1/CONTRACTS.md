@@ -1,4 +1,4 @@
-<!-- contracts-version: 1.4.0 -->
+<!-- contracts-version: 1.5.0 -->
 # Shared contracts v1
 
 The normative part of the shared-contracts spec, used by rspec, sdlc, bug-hunter and product-rebuild. `contracts.py` in this folder checks every rule. Sections C1–C7 are copied from the spec unchanged. "Settled in v1" fixes the details the spec left open.
@@ -75,7 +75,7 @@ acceptance/
 
 Rules:
 
-- Targets come only from environment variables: `ACCEPT_BASE_URL`, `ACCEPT_ACCOUNT_<NAME>` (header or cookie). No URL or secret in any test file; `contracts.py bundle` fails on one.
+- Targets come only from environment variables: `ACCEPT_BASE_URL`, `ACCEPT_ACCOUNT_<NAME>` (header or cookie) and, for a UI test that must sign in through a form, `ACCEPT_LOGIN_<NAME>` (username and password). No URL or secret in any test file; `contracts.py bundle` fails on one.
 - Generated values (IDs, timestamps) are captured and compared by rule, never hard-coded: HTTP replay supports `capture:` and `match: {pointer: "/id", rule: "uuid|int|iso8601|same-as:<capture>"}`.
 - A test changes only through the owner's amend flow (rspec `amend`, product-rebuild `flows.py unlock --reason`). Consumers treat the bundle as read-only.
 - `visibility: hidden` tests are moved out of the bundle by product-rebuild (05, P4); a bundle shipped by rspec alone has only `open`.
@@ -152,8 +152,8 @@ Details the spec left open, fixed here so every consumer reads them the same way
 | Lock paths | `spec` is relative to the repo root; each criterion's `file` is relative to `spec`. `lock --root <repo>` names the root (default: the current folder). |
 | `priority` | `MVP`, `Later`, `Drop`, or `null` (standalone sdlc). |
 | `manifest.json` | `{"contracts": "1.x.y", "tests": [<entry>…]}`. A runner's files live in its folder: `http/*.yaml`, `e2e/*.spec.ts`, `mobile/*.yaml`, `cli/*.yaml`. |
-| Account variables | `ACCEPT_ACCOUNT_<NAME>` holds one header line, `Name: value` (`Authorization: Bearer …` or `Cookie: sid=…`). |
-| No URL or secret | `bundle` fails on any `scheme://` except example data on a host RFC 2606 reserves, written exactly `http(s)://example.com`, `example.org` or `example.net` (no subdomain, port or user part), and on a bearer token or an `Authorization`, `Cookie`, `password`, `api_key` or `secret` key with a value in any bundle file. |
+| Account variables | `ACCEPT_ACCOUNT_<NAME>` holds one header line, `Name: value` (`Authorization: Bearer …` or `Cookie: sid=…`). `ACCEPT_LOGIN_<NAME>` holds `username:password` for the same account, split at the first colon; it is set only when a UI test cannot sign in with the header line, and HTTP replay never reads it. |
+| No URL or secret | `bundle` fails on any `scheme://` except example data on a host RFC 2606 reserves, written exactly `http(s)://example.com`, `example.org` or `example.net` (no subdomain, port or user part), and on a bearer token or an `Authorization`, `Cookie`, `password`, `api_key` or `secret` key with a value in any bundle file. A key whose value is read from an `ACCEPT_` variable (`process.env.ACCEPT_…`, `process.env["ACCEPT_…"]`, `${ACCEPT_…}`) is not a secret. |
 | Match rules | `uuid`, `int`, `iso8601`, `same-as:<capture>`, and `regex:<pattern>` (C5 uses it). C5 also accepts `equiv-trace:<name>`, which ties a departure to an accepted equivalence trace and never matches a replayed value. `same-as` and `{capture}` in a path name only an earlier capture. |
 | Seeds | A seed file listed by an HTTP test uses the replay format without `criterion` (`steps:` only); `run-http` runs it first. |
 | Must never break | Each line carries an `MNB-<n>` ID and names `test: …` or `check: …`. |
