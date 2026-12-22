@@ -39,4 +39,5 @@ The audit read the prompts; [the live check](../audits/2026-12-22-limits-and-eff
   budget, QA's budget and the round cap. `high` found more real bugs than `medium`; nothing showed the others holding the models back.
 - Live, old against new: `/sdlc:code-review` posted more real findings at about half the cost; a small `/sdlc:start` fix
   was as good either way. M and L features passed every hidden check either way.
-- The review budget hook refuses about 9% of the shell commands in an M or L run for their form; loosening it is still to decide.
+- The review budget hook refused about 9% of the shell commands in an M or L run for their form;
+  [ADR 0043](0043-review-hook-reads-more-forms.md) loosens it.

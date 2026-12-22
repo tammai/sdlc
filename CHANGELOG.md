@@ -21,6 +21,11 @@ Fixes:
 - **Brownfield setup's history audit goes to an agent that can run `git log`**; `code-explorer` has no shell.
 - **`/sdlc:hookify` with no arguments scans the conversation itself.** It asked a fresh agent to, which can't see it; `sdlc-extras:conversation-analyzer` now reads an earlier session's transcript file.
 - **The Fable denial names a command that works**, `/sdlc:setup models top=fable`.
+- **The Review hook refuses fewer harmless commands** ([ADR 0043](docs/adr/0043-review-hook-reads-more-forms.md)): `time` or `NAME=value` in front, one step per line, and more quick reads (hashes, `git ls-tree`, `sort`) now pass. The 120 s limit, the ban on background runs and the refusal of loops, `$(…)` and heredocs stay. A `$'…'` string could hide a step from the limit; it no longer can.
+- **Team mode's builder and releaser always run at high effort**, as does the code-health auditor: it is set in the agent files, where it was only asked of each dispatch and sometimes left out.
+- **Test freshness reads commands and files right.** Another runner's exit code (`make check; pytest`), or that of a line after the tests, no longer counts as the tests' own; `verify.py --json` counts as a run; untracked files in a project below the git root, and names with non-ASCII letters, are seen.
+- **`diff_stats.py`:** a version bump or a `go.mod` directive isn't a new dependency, a JS name ending in `$` finds its uses, a definition in a file with a non-ASCII name isn't its own caller, code after `x = """` isn't counted as comments, and a plan that isn't UTF-8 no longer crashes it.
+- **An empty backlog table** no longer reads the rows of the next table.
 
 ## 3.33.0 — 2026-12-19
 

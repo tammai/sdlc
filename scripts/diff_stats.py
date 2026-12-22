@@ -67,7 +67,7 @@ def feature_base(root, plan=None):
     bases = []
     for path in paths:
         try:
-            text = open(path, encoding="utf-8").read()
+            text = open(path, encoding="utf-8", errors="replace").read()
         except OSError:
             continue
         m = re.search(r"^Base:\s*`?([0-9a-f]{7,40})\b", text, re.M)
@@ -101,10 +101,11 @@ def lang(path):
 # --- comment classification --------------------------------------------------------------
 
 class CommentScanner:
-    """Classifies successive added lines of one hunk as comment or code (block-comment/docstring aware)."""
+    """Classifies successive added lines of one hunk as comment or code (block-comment/docstring aware). A Python
+    string opened inside a line of code (after `x =`) is code until it closes."""
 
     def __init__(self, ext):
-        self.ext, self.in_block, self.in_doc = ext, False, None
+        self.ext, self.in_block, self.in_doc, self.in_str = ext, False, None, None
 
     def is_comment(self, line):
         s = line.strip()
@@ -121,6 +122,9 @@ class CommentScanner:
                 return True
             return False
         if self.ext == ".py":
+            if self.in_str:
+                self.in_str = open_string(line, self.in_str)
+                return False
             if self.in_doc:
                 if self.in_doc in s:
                     self.in_doc = None
@@ -130,7 +134,24 @@ class CommentScanner:
                     if s.count(q) == 1:
                         self.in_doc = q
                     return True
+            self.in_str = open_string(line)
         return s.startswith("#")
+
+
+PY_TOKEN = re.compile(r"""\\.|\"{3}|'{3}|["'#]""")
+
+
+def open_string(line, quote=None):
+    """The triple quote still open at the end of a line of Python that began inside `quote` (None: in code)."""
+    for m in PY_TOKEN.finditer(line):
+        token = m.group(0)
+        if quote is None:
+            if token == "#":
+                return None
+            quote = token if token[0] in "\"'" else None
+        elif token == quote or len(quote) == 1 and token == quote * 3:  # `'a'''`: closed, then an empty string
+            quote = None
+    return quote if quote and len(quote) == 3 else None
 
 
 C_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
@@ -191,6 +212,9 @@ def read_lines(root, path):
 
 # --- references ----------------------------------------------------------------------------
 
+QUOTED_PATH = re.compile(r'("(?:[^"\\]|\\.)*"):')  # how git writes a path with non-ASCII or special characters
+
+
 def grep_words(root, names):
     """{name: [`path:line:text` hits]} for each name, from one `git grep -w` for all of them (CH-12: a whole-repo grep
     per new definition was hundreds of git processes on a big diff). A hit counts for each name it holds as a word."""
@@ -199,8 +223,12 @@ def grep_words(root, names):
     if not names:
         return found
     args = [a for n in names for a in ("-e", n)]
-    out = git(root, "grep", "-n", "-w", "--untracked", "-I", *args, check=False) or ""
+    # -F: a name is text, not a pattern (`data$` would only match at the end of a line)
+    out = git(root, "grep", "-n", "-w", "-F", "--untracked", "-I", *args, check=False) or ""
     for hit in out.splitlines():
+        quoted = QUOTED_PATH.match(hit)
+        if quoted:
+            hit = unquote(quoted.group(1)) + hit[quoted.end(1):]
         text = hit.split(":", 2)[2] if hit.count(":") >= 2 else ""
         for word in set(re.findall(r"[\w$]+", text)) & found.keys():
             found[word].append(hit)
@@ -232,8 +260,8 @@ def count_refs(root, name, def_path, hits=None):
 def implementations(root, name, hits=None):
     # Word-grep in git, regex in Python: git's -E engine varies by platform (\s, \b unreliable on macOS)
     hits = grep_words(root, [name])[name] if hits is None else hits
-    uses = re.compile(rf"\b(implements|extends)\b[^{{]*\b{re.escape(name)}\b")
-    declares = re.compile(rf"\b(interface|class)\s+{re.escape(name)}\b")
+    uses = re.compile(rf"\b(implements|extends)\b[^{{]*(?<![\w$]){re.escape(name)}(?![\w$])")
+    declares = re.compile(rf"\b(interface|class)\s+{re.escape(name)}(?![\w$])")
     return sum(1 for hit in hits if uses.search(hit) and not declares.search(hit))
 
 
@@ -241,6 +269,43 @@ def implementations(root, name, hits=None):
 
 def show(root, base, path):
     return git(root, "show", f"{base}:{path}", check=False)
+
+
+def go_requires(lines):
+    """(key, name) of each module go.mod requires; `go`, `toolchain`, `replace`, `exclude` and the rest add none."""
+    found, block = [], None
+    for line in lines:
+        words = line.split("//", 1)[0].split()
+        if not words:
+            continue
+        if block is None and len(words) > 1 and words[1] == "(":
+            block = words[0]
+        elif words[0] == ")":
+            block = None
+        elif block == "require":
+            found.append((words[0], words[0]))
+        elif block is None and words[0] == "require" and len(words) > 1:
+            found.append((words[1], words[1]))
+    return found
+
+
+def requirement_names(lines):
+    """(key, name) of each requirement in a pip file. The key is the name as pip compares it (`My_Pkg` is `my-pkg`);
+    a bare URL has its `#egg=` name, or itself. Option lines (-r, --index-url) have none."""
+    found = []
+    for line in lines:
+        s = re.split(r"(?:^|\s)#", line.strip(), maxsplit=1)[0].strip()
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", s):
+            egg = re.search(r"#egg=([A-Za-z0-9._-]+)", s)
+            name = egg.group(1) if egg else s
+        else:
+            # PEP 508: the name ends at the first specifier, extra or marker
+            m = re.match(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", s)
+            if not m:
+                continue
+            name = m.group(0)
+        found.append((re.sub(r"[-_.]+", "-", name).lower(), name))
+    return found
 
 
 def new_dependencies(root, base, changed):
@@ -257,20 +322,12 @@ def new_dependencies(root, base, changed):
                 for dep in sorted(set(new.get(section, {})) - set(old.get(section, {}))):
                     deps.append({"file": path, "name": dep, "section": section})
         elif name == "go.mod" or re.match(r"requirements.*\.txt$", name):
-            old = set((show(root, base, path) or "").splitlines())
-            for line in read_lines(root, path)[1:]:
-                s = line.strip()
-                if not s or s.startswith(("#", "//", "module ", "go ", "require (", ")")) or line in old:
-                    continue
-                if name == "go.mod":
-                    dep = re.sub(r"^require\s+", "", s).split()[0]
-                else:
-                    # PEP 508: the name ends at the first specifier, extra or marker; option lines (-r, --index-url) have none
-                    m = re.match(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?", s)
-                    if not m:
-                        continue
-                    dep = m.group(0)
-                deps.append({"file": path, "name": dep, "section": name})
+            names = go_requires if name == "go.mod" else requirement_names
+            old = {key for key, _ in names((show(root, base, path) or "").splitlines())}
+            for key, dep in names(read_lines(root, path)[1:]):
+                if key not in old:  # a version bump keeps its name
+                    old.add(key)
+                    deps.append({"file": path, "name": dep, "section": name})
     return deps
 
 
@@ -279,7 +336,7 @@ def new_dependencies(root, base, changed):
 def plan_surface(plan_path):
     """{kind: [names]} from the plan's "## Public Surface" section, or None if the section is missing."""
     try:
-        with open(plan_path, encoding="utf-8") as f:
+        with open(plan_path, encoding="utf-8", errors="replace") as f:
             text = f.read()
     except OSError:
         return None

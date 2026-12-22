@@ -46,5 +46,6 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0040](0040-model-tiers-budget-and-phase-files.md) | Config `models` sets each model tier (top, standard; `session` runs a subagent on the session's model), config `review_budget` sets Review's command budget (a longer one once the user accepts it), and each M and L phase's steps are a file of their own that `state.py advance` names | Accepted |
 | [0041](0041-security-guidance-from-upstream.md) | The security hooks are Anthropic's security-guidance plugin, which setup turns on as a companion (its turn-end review off); sdlc vendors none of it | Accepted |
 | [0042](0042-prompts-for-the-5-6-models.md) | Prompts for the 5.6 models: `/sdlc:code-review` runs the built-in review (a top-tier `code-reviewer` elsewhere), one line as each step starts, Haiku for Explore lookups only, Fable still by opt-in | Accepted |
+| [0043](0043-review-hook-reads-more-forms.md) | Review's budget hook reads more command forms (`time`, `NAME=value`, one step per line, more quick reads); its limit is unchanged | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.

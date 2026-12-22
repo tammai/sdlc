@@ -3,6 +3,7 @@ name: code-health-auditor
 tools: Glob, Grep, Read
 description: Audits one lane of a codebase (code, tests, CI or knowledge) for waste a diff review never sees, such as duplicated logic, slow data access, redundant tests, CI waste, dead code, leftover rules and stale docs, and returns ranked findings with path and line evidence. Read-only. Dispatched by /sdlc:code-health.
 model: sonnet
+effort: high
 color: green
 ---
 

@@ -166,6 +166,12 @@ class TeamModeTest(ProjectTestCase):
         self.assertEqual(self.dispatch("analyst", "fable"), "deny")  # fable is the user's call, set in a state file
         self.assertIsNone(self.dispatch("builder", "sonnet"))
 
+    def test_the_standard_tier_agents_carry_their_effort(self):
+        # Two of six live runs dispatched the builder without `effort: high` (docs/audits/2026-12-22-limits-and-effort.md)
+        for agent in ("builder", "releaser", "code-health-auditor"):
+            with open(os.path.join(PLUGIN_ROOT, "agents", f"{agent}.md"), encoding="utf-8") as f:
+                self.assertRegex(f.read().split("\n---\n")[0], r"(?m)^effort: high$", agent)
+
     # AC-006
     def test_the_agents_and_the_flow_describe_team_mode(self):
         def text(rel):

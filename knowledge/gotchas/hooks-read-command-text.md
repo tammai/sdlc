@@ -16,7 +16,7 @@ rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a pr
 
 ## Cause
 - The commit review (the security-guidance plugin's since ADR 0041; sdlc's vendored copy did the same) decides by matching `git commit` in the Bash call's `command`, then reads the SHA from its output; a commit made inside a script never matches.
-- `hooks/prove_budget.py` parses the command to decide what to time out, and refuses what it can't parse. Agents write ordinary chains it can't: a backtick in a commit message, a leading `cd`, a trailing `| tail`.
+- `hooks/prove_budget.py` parses the command to decide what to time out, and refuses what it can't parse. Agents write ordinary chains it can't: a backtick in a commit message, a leading `cd`, a trailing `| tail`. Over 16 live runs about 9% were refused for their form; replay real commands from a run's transcript before and after a change to it (ADR 0043).
 
 ## Fix
 - Keep `git commit` in the command the agent runs; a script may prepare everything before it (`ship.py`, then `&& git commit -F .sdlc/.work/commit-msg.txt`). Ship commits `Status: done` with the change in that same call.

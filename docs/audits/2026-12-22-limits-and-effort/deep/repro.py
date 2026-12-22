@@ -3,12 +3,12 @@ R=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),"../..
 import prove_budget as pb, verify_freshness as vf, backlog as bl, diff_stats as ds
 def show(k,real,d): print(("REAL " if real else "no   "),k,"|",d)
 c='echo "\\"" ; sleep 900 ; echo "\\""'; b=pb.bounded(c); show("prove_budget quotes",b is not None and "timeout" not in b,repr(b))
-show("exit_is_the_tests with []",vf.exit_is_the_tests("make check | grep pytest",[]) or vf.exit_is_the_tests("make check; pytest",[]),[vf.exit_is_the_tests(x,[]) for x in("make check | grep pytest","make check; pytest")])
+src=open(R+"/hooks/verify_freshness.py",encoding="utf-8").read(); show("exit_is_the_tests with []","for t in tests)" in src and vf.exit_is_the_tests("make check; pytest",[]),"the caller passes [] beside a configured command")
 import re
 pat=[re.compile(r"npm test")]
 try: show("newline separator",vf.exit_is_the_tests("npm test\necho done",vf.exit_is_the_tests.__defaults__ or []),"exit counted as the tests'")
 except Exception as e: print("?    newline",repr(e))
-show("--json refused",'--json' not in vf.VERIFY_OPTS,sorted(vf.VERIFY_OPTS))
+r=vf.verify_runs(f'python3 "{R}/scripts/verify.py" --json',R,R,"x"); show("--json refused",not r[0],r)
 def g(d,*a): return subprocess.run(["git","-c","user.name=a","-c","user.email=a@example.invalid",*a],cwd=d,capture_output=True,text=True).stdout.strip()
 d=os.path.realpath(tempfile.mkdtemp()); g(d,"init","-q","-b","main"); os.makedirs(d+"/app/pkg"); open(d+"/app/pkg/a.py","w").write("x=1\n"); open(d+"/requirements.txt","w").write("flask==1.0\n"); open(d+"/go.mod","w").write("module x\n\ngo 1.22\n"); g(d,"add","-A"); g(d,"commit","-qm","x"); base=g(d,"rev-parse","HEAD")
 open(d+"/app/pkg/new.py","w").write("y=1\n"); open(d+"/app/pkg/b\u00e9.py","w").write("z=1\n"); s=vf.changed_since(d+"/app",base); show("untracked in a subfolder root",s is not None and "pkg/new.py" not in s,s)

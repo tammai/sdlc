@@ -39,7 +39,8 @@ the standard tier does here, and dropping it to `medium` would save about a thir
 
 ## Bugs this found in sdlc
 
-Reproduced on the current code with `deep/repro.py`; none is fixed yet.
+Reproduced with `deep/repro.py` on the code of that day. All eleven are fixed since, each with a test in
+`tests/test_audit_bugs.py`.
 
 | Where | What goes wrong |
 |---|---|
@@ -55,8 +56,8 @@ Reproduced on the current code with `deep/repro.py`; none is fixed yet.
 | `scripts/diff_stats.py` `is_comment` | After a string opened mid-line (`x = """`), the code that follows counts as comments |
 | `scripts/diff_stats.py` `plan_surface` | A plan that isn't UTF-8 crashes the script |
 
-Not reproduced: `hooks/prove_budget.py` mishandles `\"` inside double quotes, but it then refuses the command, so
-nothing runs unbounded. Not tried: four more reports (`diff_stats.py --root`, a `red` run before Review, one exit code
+Not a way around the limit: `hooks/prove_budget.py` mishandled `\"` inside double quotes, but then refused the command.
+Fixed too, with a real one found on the way: `echo $'\'' ; sleep 900 # '` ran with no limit. Not tried: four more reports (`diff_stats.py --root`, a `red` run before Review, one exit code
 for several scopes, and further forms of the ones above).
 
 ## The reworded prompts, live
@@ -96,7 +97,7 @@ The harness approved the recommended option when a run stopped to ask.
 - **Three team runs were cut off**, none by the plugin: one per version by the account's usage limit, and a new one in
   review round 1 when the machine ran low on memory. That one had already built the feature (21/21).
 - **`effort: high` in team mode** was left off every builder dispatch in 2 of 6 runs, one per version. The instruction is
-  the same in both, and no hook checks it.
+  the same in both. The agent files now set it, which a live run showed Claude Code honours for a plugin's agents.
 - **`/sdlc:code-review` without the built-in skill** (2 runs): 5 real findings each, about $0.50.
 - **`/sdlc:hookify` allowed to write** (1 run): its rules blocked a shell edit and a file edit.
 
@@ -105,7 +106,9 @@ The harness approved the recommended option when a run stopped to ask.
 `hooks/prove_budget.py` refused 109 of 1,155 shell commands (9%) over these 16 runs, old and new alike, for their form and
 not their length: `time` before the project's own tests, `shasum`, `git ls-tree` or `git hash-object` beside other reads,
 `$(...)`, loops, a heredoc that writes a report. The agent sends each one again in another form. This does hold the
-models back a little; the count of killed commands above misses it. Not changed yet: it is a guard (ADR 0012).
+models back a little; the count of killed commands above misses it. Since loosened
+([ADR 0043](../adr/0043-review-hook-reads-more-forms.md)): replayed on the same commands, 63 of 109 are still refused
+(25 `$(…)`, 15 heredocs, 13 with two slow steps, 10 loops), and nothing allowed before is refused.
 
 ## Worth watching
 
