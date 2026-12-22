@@ -95,7 +95,7 @@ The freshness hook acts only while an active feature (`Process: 3`) is at `Curre
 ## R8. `/sdlc:start` picks the wrong feature, or says there are several
 
 1. `/sdlc:status` lists every feature with its phase and status.
-2. A finished feature: `state.py set <feature> Status done`. One on hold: `state.py set <feature> Status paused` (this raises one trust-anchor notice, [R19](#r19-a-trust-anchor-notice-asks-for-your-ok)).
+2. A finished feature: `state.py set <feature> Status done` (at Ship; one finished outside the flow: `state.py advance <feature> 4` first). One on hold: `state.py set <feature> Status paused` (this raises one trust-anchor notice, [R19](#r19-a-trust-anchor-notice-asks-for-your-ok)).
 3. If it still asks which one, answer the prompt.
 
 ## R9. A state file is missing, stale or wrong
@@ -103,7 +103,7 @@ The freshness hook acts only while an active feature (`Process: 3`) is at `Curre
 | Problem | Fix |
 |---|---|
 | Wrong field | `state.py set <feature> <Field> <value>` (Status, Track, Risk, Top model, Base, Owner, Tool, Slice gates, Process). Changing Track, Risk, Top model, Base or Process raises a notice ([R19](#r19-a-trust-anchor-notice-asks-for-your-ok)) |
-| Wrong phase | `state.py advance <feature> <n>` without `--gate` (1 Define, 2 Build, 3 Review, 4 Ship; a backlog stays at 2 between parts) |
+| Wrong phase | `state.py advance <feature> <n>` without `--gate` (with `--gate pass`, leaving Build or Review also needs `--verified`; 1 Define, 2 Build, 3 Review, 4 Ship; a backlog stays at 2 between parts) |
 | Hand-edited, or `.json` missing/damaged | `state.py sync <feature>` rewrites the control contract. It refuses a state file without `Status:`, `Current: Stage <n> – <name>` and `Process: 3` |
 | State file lost | Restore it from git history. Otherwise see below |
 

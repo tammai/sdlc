@@ -42,7 +42,7 @@ class PhaseFilesTest(ProjectTestCase):
             state = re.sub(r"^Current:.*$", f"Current: {current}", state, flags=re.M)
         self.write(".sdlc/state/login.md", state)
         p = subprocess.run([sys.executable, STATE_PY, "--root", self.root, "advance", "login", str(stage), "--gate",
-                            "pass"], capture_output=True, encoding="utf-8", errors="replace")
+                            "pass", "--verified", "abc1234", "f00d"], capture_output=True, encoding="utf-8", errors="replace")
         self.assertEqual(p.returncode, 0, p.stdout)
         return json.loads(p.stdout)["event"]
 

@@ -51,7 +51,7 @@ class StateTest(ProjectTestCase):
             return [json.loads(l) for l in f]
 
     def test_advancing_a_stage_updates_state_md_the_snapshot_and_one_event(self):
-        code, _ = self.state("advance", "login", "3", "--gate", "pass", "--note", "suite green")
+        code, _ = self.state("advance", "login", "3", "--gate", "pass", "--note", "suite green", "--verified", "abc1234", "f00d")
         self.assertEqual(code, 0)
         with open(self.md, encoding="utf-8") as f:
             text = f.read()
@@ -81,7 +81,7 @@ class StateTest(ProjectTestCase):
         # The template's own placeholder still goes when the first real line is appended
         self.write(".sdlc/state/login.md", STATE.replace("## Gate log\n- 2026-10-25 Stage 1: pass — spec approved",
                                                         "## Gate log\n- (oldest first: each new line goes at the bottom of this list)"))
-        self.assertEqual(self.state("advance", "login", "3", "--gate", "pass")[0], 0)
+        self.assertEqual(self.state("advance", "login", "3", "--gate", "pass", "--verified", "abc1234", "f00d")[0], 0)
         with open(self.md, encoding="utf-8") as f:
             self.assertNotIn("oldest first", f.read())
 
@@ -128,7 +128,7 @@ class StateTest(ProjectTestCase):
 
     def test_a_feature_moves_through_four_phases(self):
         for stage, name in (("3", "Review"), ("4", "Ship")):
-            self.assertEqual(self.state("advance", "login", stage, "--gate", "pass")[0], 0)
+            self.assertEqual(self.state("advance", "login", stage, "--gate", "pass", "--verified", "abc1234", "f00d")[0], 0)
             with open(self.md, encoding="utf-8") as f:
                 self.assertIn(f"Current: Stage {stage} – {name}\n", f.read())
         code, out = self.state("advance", "login", "5")
@@ -150,6 +150,30 @@ class StateTest(ProjectTestCase):
         self.assertIn("no current passing verify", out["error"])
         with open(self.md, encoding="utf-8") as f:
             self.assertIn("Current: Stage 2", f.read())
+
+    def test_leaving_build_or_review_forward_needs_the_proof(self):
+        # 2026-12-22 audit: advance 3, advance 4 and `set Status done` all went through with verify failing
+        for args in (("3", "--gate", "pass"), ("4", "--gate", "pass")):
+            code, out = self.state("advance", "login", *args)
+            self.assertEqual(code, 1, (args, out))
+            self.assertIn("--verified", out["error"])
+        with open(self.md, encoding="utf-8") as f:
+            self.assertIn("Current: Stage 2", f.read())
+        self.assertEqual(self.state("advance", "login", "3")[0], 0)  # the repair for a wrong phase: no gate, no tick
+        with open(self.md, encoding="utf-8") as f:
+            self.assertIn("- [ ] 2 Build", f.read())
+        self.assertEqual(self.state("advance", "login", "4", "--gate", "pass")[0], 1)  # Review to Ship too
+        self.assertEqual(self.state("advance", "login", "2", "--gate", "fail")[0], 0)  # back to Build needs none
+        self.assertEqual(self.state("advance", "login", "3", "--gate", "pass", "--verified", "abc1234", "f00d")[0], 0)
+
+    def test_done_is_set_only_at_ship(self):
+        code, out = self.state("set", "login", "Status", "done")
+        self.assertEqual(code, 1, out)
+        self.assertIn("Stage 4", out["error"])
+        with open(self.md, encoding="utf-8") as f:
+            self.assertIn("Status: active", f.read())
+        self.assertEqual(self.state("advance", "login", "4", "--gate", "pass", "--verified", "abc1234", "f00d")[0], 0)
+        self.assertEqual(self.state("set", "login", "Status", "done")[0], 0)
 
     def test_a_1x_feature_is_refused_with_how_to_finish_it(self):
         self.write(".sdlc/state/login.md", STATE.replace("Process: 3\n", ""))
@@ -228,8 +252,8 @@ class StateTest(ProjectTestCase):
 
     def test_advancing_to_the_current_stage_is_refused(self):
         # A second advance into the same stage ticked it as passed before its gate ran
-        self.state("advance", "login", "3", "--gate", "pass")
-        code, out = self.state("advance", "login", "3", "--gate", "pass")
+        self.state("advance", "login", "3", "--gate", "pass", "--verified", "abc1234", "f00d")
+        code, out = self.state("advance", "login", "3", "--gate", "pass", "--verified", "abc1234", "f00d")
         self.assertEqual(code, 1)
         with open(self.md, encoding="utf-8") as f:
             self.assertIn("- [ ] 3 Review", f.read())

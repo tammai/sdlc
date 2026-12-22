@@ -528,7 +528,7 @@ class WorkbenchFeature(WorkbenchFeatureCase):
         for name in ("api", "web"):
             self.assertEqual(self.state("repo", "feat", name)[0], 0)
             self.write(f"{name}/a.py", "x = 1\n")
-        self.assertEqual(self.state("advance", "feat", "3")[0], 0)
+        self.assertEqual(self.state("advance", "feat", "3", "--verified", "abc1234", "f00d")[0], 0)
         self.hook("PostToolUse", "Edit", file_path=self.path("api/a.py"))
         st = self.scopes()
         self.assertTrue(st["api"]["stale"])
@@ -944,6 +944,7 @@ class ReviewRound1Feature(WorkbenchFeatureCase):
         self.assertEqual(self.state("repo", "feat", "api")[0], 0)
         self.assertIsNone(pre_hook(self, "Write", file_path=self.path("api/a.py"), content="x"))
         # No active feature (setup, or between features): writes stay open
+        self.state("advance", "feat", "4", "--gate", "pass", "--verified", "abc1234", "f00d")  # done is Ship's
         self.assertEqual(self.state("set", "feat", "Status", "done")[0], 0)
         self.assertIsNone(pre_hook(self, "Write", file_path=self.path("web/a.py"), content="x"))
 

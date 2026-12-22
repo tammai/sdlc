@@ -1175,6 +1175,15 @@ def red_one(root, rows, ac, timeout, ran, build):
     if code in NOT_RUNNABLE or NOT_FOUND.search(out) or recorded and "not run: " in out:
         return None, P.problem("test_did_not_run", f"{ac}: the test did not run (exit {code}): check the Test and "
                                f"Run cells\n{out[-500:]}", target=ac, fix=CHECK_CELLS)
+    if row["file"].endswith(".py") and re.search(r"\b(SyntaxError|IndentationError)\b", out):
+        # Both must hold: this Python may be older than the project's, so its own parse alone proves nothing
+        import ast  # noqa: PLC0415
+        try:
+            ast.parse(read(os.path.join(root, row["file"])) or "")
+        except SyntaxError as e:
+            return None, P.problem("test_file_unparsable", f"{ac}: {row['file']} doesn't parse (line {e.lineno}: "
+                                   f"{e.msg}), so its failure proves nothing about the code", target=ac,
+                                   fix="fix the test file, then run the red step again")
     return code, None
 
 

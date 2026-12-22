@@ -184,6 +184,59 @@ class TrustAnchorTest(ProjectTestCase):
                    .replace("Process: 3\n", "Process: 1\n"))
         self.assertIn("Process", self.stop()["systemMessage"])  # the 2.0 marker changed under the hook
 
+    def failing_run(self):
+        run_hook(FRESHNESS, {"hook_event_name": "PostToolUseFailure", "cwd": self.root, "tool_name": "Bash",
+                             "tool_input": {"command": "npm test"}, "error": "Exit code 1"}, self.root)
+
+    def test_leaving_review_after_a_failing_full_run_is_a_notice(self):
+        # 2026-12-22 audit: the last full run in Review failed, the feature moved to Ship, and nothing was said
+        self.state(stage=2, risk="low", track="M")
+        self.stop()
+        self.write("src/login.ts", "export const a = 2\n")
+        self.state(stage=3, risk="low", track="M")
+        self.failing_run()
+        self.assertIsNone(self.stop())  # still in Review: nothing to say yet
+        self.state(stage=4, risk="low", track="M")
+        out = self.stop()
+        self.assertTrue(anchor_asks(out), out)
+        self.assertIn("the last full test run failed", out["systemMessage"])
+
+    def test_a_waived_baseline_failure_leaves_review_without_a_notice(self):
+        self.state(stage=2, risk="low", track="M")
+        self.stop()
+        self.write("src/login.ts", "export const a = 2\n")
+        self.state(stage=3, risk="low", track="M")
+        self.failing_run()
+        self.stop()
+        self.write(".sdlc/login/state.md", STATE.format(track="M", risk="low", base=self.base, stage=4) +
+                   "\n## Gate log\n- 2026-12-22 Stage 4: baseline failures waived (listed in .sdlc/baseline.md): t1\n")
+        self.assertIsNone(self.stop())
+
+    def done_state(self, name="login"):
+        self.write(f".sdlc/{name}/state.md", STATE.format(track="S", risk="low", base=self.base, stage=4)
+                   .replace("# login", f"# {name}").replace("Status: active", "Status: done"))
+
+    def test_a_feature_begun_and_finished_between_two_stops_is_checked_once(self):
+        # 2026-12-22 audit: a feature created and finished inside one turn was never seen active, so never checked
+        self.done_state("old")  # finished before the anchor's first Stop: history, not a notice
+        self.assertIsNone(self.stop())
+        self.write("src/login.ts", "export const a = 2\n")
+        self.done_state()  # begun and finished since: no full run of this code
+        out = self.stop()
+        self.assertTrue(anchor_asks(out), out)
+        self.assertIn("login: begun and finished since the last stop without a passing full test run",
+                      out["systemMessage"])
+        self.assertNotIn("old:", out["systemMessage"])
+        self.assertIsNone(self.stop())  # said once
+
+    def test_a_feature_finished_in_one_turn_with_its_full_run_is_silent(self):
+        self.assertIsNone(self.stop())
+        self.state(stage=2, risk="low", track="S")
+        self.write("src/login.ts", "export const a = 2\n")
+        self.verify_run()  # S never enters Review: Build's verify.py run is its full run
+        self.done_state()
+        self.assertIsNone(self.stop())
+
     def test_an_s_fix_proven_by_a_fresh_full_run_passes_stage_3_without_a_verifier(self):
         self.state(stage=2, risk="low", track="S")
         self.stop()

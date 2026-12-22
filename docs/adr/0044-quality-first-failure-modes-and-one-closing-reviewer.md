@@ -1,7 +1,6 @@
 # ADR 0044: Quality first: failure modes on every track, one closing reviewer
 
-- **Status:** Proposed, 2026-12-22. Would amend [ADR 0020](0020-sdlc-2-slim-process-core.md) (the goal) and
-  [ADR 0040](0040-model-tiers-budget-and-phase-files.md) (the size cap's use).
+- **Status:** Accepted, 2026-12-22. Amends [ADR 0020](0020-sdlc-2-slim-process-core.md) (the goal).
 - **Deciders:** Tâm Mai.
 
 ## Context
@@ -41,13 +40,16 @@ a blind judge that reproduced defects in each solution without knowing which arm
 
 ## Consequences
 
-- One run per task of the changed plugin, judged blind against the earlier plain and plugin runs: first on the router
-  and labels tasks, level with the best on the other two; none of the defects found earlier in either arm. Cost $0.67
-  to $1.28, about what the plugin cost before, and 1.1 to 2.8 times plain Claude.
-- Not measured: decision 3 on a large risky task (one such run costs about $20), and more than one run of the changed
-  plugin per task. Run-to-run spread inside one arm was as large as the gap between arms on the security task.
-- Not changed, though the audit found them: `state.py advance` and `set Status done` take a failing verify (Ship's
-  `ship.py` is the stop), and the trust anchor gives no notice when a failing run in Review is followed by a move to
-  Ship. They are in [the backlog](../backlog.md).
+- The changed plugin, judged blind ([benchmark](../audits/2026-12-22-quality-benchmark.md)): two runs on each of the
+  four smaller tasks, none with either medium defect found in plain Claude's solutions, the first run of each first or level-first in rank;
+  cost $0.67 to $3.39, the higher ones where a code review fired for a new function.
+- On the large security task, two runs: $13.60 and $17.18 against $21.95 and $23.52 before, 7 reviewer runs against
+  about 15, and as many guard holes as before within the run-to-run spread (38 against 36.5 on average; plain
+  Claude 53.5). It is still 4 to 5 times plain Claude's cost there, and no faster.
+- Two runs per cell: the spread inside one arm on the security task is as large as the gap between arms.
+- Three holes the audit found are closed with it: `state.py advance … --gate pass` out of Build or Review needs
+  `--verified`, and `Status: done` needs Stage 4; the trust anchor says when a feature left Review after a failing
+  full run, or was begun and finished inside one turn without a passing one; the red step refuses a Python test file that doesn't parse. Left as decided in
+  [ADR 0032](0032-opt-in-guards.md): track S locks its tests only with `guards.s_tests` on.
 - A user who answers "go on" at each `Review cap` question still gets a round per answer; what changed is that only
   their answer counts, and each later round costs one reviewer.

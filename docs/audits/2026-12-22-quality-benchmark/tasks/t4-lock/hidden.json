@@ -1,0 +1,8 @@
+[
+"test_trust_anchor_lock.LockAnchorTest.test_a_changed_hash_is_a_notice",
+"test_trust_anchor_lock.LockAnchorTest.test_a_lock_verify_cannot_read_counts_as_removed",
+"test_trust_anchor_lock.LockAnchorTest.test_a_removed_lock_line_is_a_notice",
+"test_trust_anchor_lock.LockAnchorTest.test_an_added_line_is_silent_and_its_removal_shows",
+"test_trust_anchor_lock.LockAnchorTest.test_an_older_anchor_takes_the_lock_as_first_seen",
+"test_trust_anchor_lock.LockAnchorTest.test_the_users_reply_accepts_the_lock_as_shown"
+]

@@ -1,0 +1,7 @@
+[
+"test_intake_labels.LabelsTest.test_a_strange_value_drops_the_key_with_an_error",
+"test_intake_labels.LabelsTest.test_disagreeing_labels_drop_the_key_with_an_error",
+"test_intake_labels.LabelsTest.test_labels_fill_priority_size_and_type",
+"test_intake_labels.LabelsTest.test_no_label_no_key",
+"test_intake_labels.LabelsTest.test_the_label_filter_is_unchanged"
+]

@@ -482,6 +482,12 @@ def apply(a, text, backlog_raw):
             if owed:
                 raise Refused(f"a review fires: {'; '.join(owed)}. Go to Review: advance {a.feature} 3 "
                               "(flow-build.md's Gate; the review table is there)")
+        if stage >= 2 and a.stage > stage and a.gate == "pass" and not a.verified:
+            # `--gate pass` on leaving Build or Review says the proof passed: it names the run that says so. A move
+            # with no --gate (the repair for a wrong phase) ticks nothing, and the trust anchor shows it to the user
+            raise Refused(f"`--gate pass` on leaving Stage {stage} for Stage {a.stage} needs its proof: add --verified "
+                          "(verify.py's current passing run, checked here), as the flow's own calls do; ship.py makes "
+                          "this move itself at Ship")
         if stage == 1 and a.stage > 1:  # ADR 0031: no way out of Define skips the plan approval config asks for
             by = plan_approval_by(a.root, a.feature, text)
             if by:
@@ -697,6 +703,10 @@ def apply(a, text, backlog_raw):
             if app_stop(a.root, track, text) and not app_stop(a.root, track, f"Risk: {a.value}"):
                 plan_approval_by(a.root, a.feature, text)
         text = set_slice_gates(text, a.value) if a.field == "Slice gates" else set_line(text, a.field, a.value)
+        if a.field == "Status" and a.value == "done" and stage != 4:
+            raise Refused(f"Status: done is set at Ship (Stage 4), and {a.feature} is at Stage {stage}: ship.py sets "
+                          f"it after the proof passes. A feature finished outside the flow: `advance {a.feature} 4` "
+                          "first (no --gate), then this")
         if a.field == "Status" and a.value == "done":
             return text, None, {"type": "feature_done"}
         return text, None, {"type": "field_set", "field": a.field, "value": a.value,

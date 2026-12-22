@@ -152,6 +152,21 @@ class VerifyTest(ProjectTestCase):
         self.plan([("AC-001", "tests/t.py › ok", 'python3 -c "import sys; sys.exit(4)"')])  # pytest: node id not found
         self.assertEqual(self.verify("red", "AC-001")[0], 1)
 
+    def test_red_refuses_a_test_file_that_does_not_parse(self):
+        # 2026-12-22 audit: a typo in the test file failed like a real red and was recorded
+        self.spec("AC-001")
+        self.write("tests/t.py", "def test_ok(:\n")
+        self.plan([("AC-001", "tests/t.py › test_ok", "python3 tests/t.py")])
+        code, out, rec = self.verify("red", "AC-001")
+        self.assertEqual(code, 1, out)
+        self.assertIn("doesn't parse", out)
+        self.assertNotIn("AC-001", rec.get("red", {}))
+        # A syntax error in the code under test is still an ordinary red
+        self.write("tests/t.py", "import app\n")
+        self.write("app.py", "def f(:\n")
+        code, out, rec = self.verify("red", "AC-001")
+        self.assertEqual(code, 0, out)
+
     def test_an_ac_that_runs_no_tests_did_not_run(self):
         self.spec("AC-001")
         zero = 'python3 -c "print(\'Ran 0 tests in 0.000s\'); print(\'OK\')"'  # unittest before 3.12 exits 0
