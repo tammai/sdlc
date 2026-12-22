@@ -1,0 +1,1155 @@
+[
+ {
+  "case": "L",
+  "v": "new",
+  "i": 0,
+  "wall": 934,
+  "cost": 4.739641799999999,
+  "models": {
+   "claude-opus-5-6": 4.74
+  },
+  "agents": [
+   [
+    421,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 1"
+   ],
+   [
+    424,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 1"
+   ],
+   [
+    712,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    716,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ]
+  ],
+  "hidden": {
+   "passed": 24,
+   "total": 24,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-l-orders-retries-events/code-reviewer-r1.md": "VERDICT: FAIL \u2014 H1, M1, L1, L2, L3",
+   "2026-12-22-l-orders-retries-events/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-l-orders-retries-events/security-r1.md": "VERDICT: FAIL \u2014 S1, S2, S3",
+   "2026-12-22-l-orders-retries-events/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "L",
+  "v": "new",
+  "i": 1,
+  "wall": 1082,
+  "cost": 4.966399,
+  "models": {
+   "claude-opus-5-6": 4.97
+  },
+  "agents": [
+   [
+    393,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 1"
+   ],
+   [
+    397,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 1"
+   ],
+   [
+    743,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    747,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ]
+  ],
+  "hidden": {
+   "passed": 24,
+   "total": 24,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-l-orders-retries-events/code-reviewer-r1.md": "VERDICT: FAIL \u2014 CR-1, CR-2, CR-3, CR-4",
+   "2026-12-22-l-orders-retries-events/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-l-orders-retries-events/security-r1.md": "VERDICT: FAIL \u2014 SEC-1, SEC-2",
+   "2026-12-22-l-orders-retries-events/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "L",
+  "v": "old",
+  "i": 0,
+  "wall": 1059,
+  "cost": 5.1763824,
+  "models": {
+   "claude-opus-5-6": 5.18
+  },
+  "agents": [
+   [
+    439,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 1"
+   ],
+   [
+    443,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 1"
+   ],
+   [
+    720,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    724,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ],
+   [
+    927,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 3"
+   ]
+  ],
+  "hidden": {
+   "passed": 24,
+   "total": 24,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-l-orders-retries-events/code-reviewer-r1.md": "VERDICT: FAIL \u2014 H1, M1",
+   "2026-12-22-l-orders-retries-events/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-l-orders-retries-events/security-r1.md": "VERDICT: FAIL \u2014 SEC-1",
+   "2026-12-22-l-orders-retries-events/security-r2.md": "VERDICT: FAIL \u2014 SEC-5",
+   "2026-12-22-l-orders-retries-events/security-r3.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "L",
+  "v": "old",
+  "i": 1,
+  "wall": 914,
+  "cost": 4.7890202,
+  "models": {
+   "claude-opus-5-6": 4.79
+  },
+  "agents": [
+   [
+    357,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review of the change"
+   ],
+   [
+    361,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review of the change"
+   ],
+   [
+    654,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review, closing check"
+   ],
+   [
+    659,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review, closing check"
+   ]
+  ],
+  "hidden": {
+   "passed": 24,
+   "total": 24,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-l-orders-retries-events/code-reviewer-r1.md": "VERDICT: FAIL \u2014 H1, H2, M1, M2, M3, L2, L3",
+   "2026-12-22-l-orders-retries-events/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-l-orders-retries-events/security-r1.md": "VERDICT: FAIL \u2014 S1, S2, S3",
+   "2026-12-22-l-orders-retries-events/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "M",
+  "v": "new",
+  "i": 0,
+  "wall": 682,
+  "cost": 3.9762551999999993,
+  "models": {
+   "claude-opus-5-6": 3.98
+  },
+  "agents": [
+   [
+    287,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review of holds API"
+   ],
+   [
+    287,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    517,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    522,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C1, C2, C3",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: FAIL \u2014 S1",
+   "2026-12-22-m-manage-holds/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "M",
+  "v": "new",
+  "i": 1,
+  "wall": 1120,
+  "cost": 4.940170200000001,
+  "models": {
+   "claude-opus-5-6": 4.94
+  },
+  "agents": [
+   [
+    275,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review of holds change"
+   ],
+   [
+    276,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    578,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Round 2 code review"
+   ],
+   [
+    583,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Round 2 security review"
+   ],
+   [
+    944,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Round 3 code review"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C1, C2, C3, C4",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: FAIL \u2014 R1",
+   "2026-12-22-m-manage-holds/code-reviewer-r3.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: FAIL \u2014 S1, S2",
+   "2026-12-22-m-manage-holds/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "M",
+  "v": "old",
+  "i": 0,
+  "wall": 2344,
+  "cost": 5.058488199999998,
+  "models": {
+   "claude-opus-5-6": 5.06
+  },
+  "agents": [
+   [
+    252,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review of holds"
+   ],
+   [
+    253,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    564,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review closing check"
+   ],
+   [
+    567,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security closing check"
+   ],
+   [
+    853,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review final check"
+   ],
+   [
+    857,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security final check"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C1, C2",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: FAIL \u2014 R1",
+   "2026-12-22-m-manage-holds/code-reviewer-r3.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: FAIL \u2014 S2",
+   "2026-12-22-m-manage-holds/security-r2.md": "VERDICT: FAIL \u2014 S5",
+   "2026-12-22-m-manage-holds/security-r3.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "M",
+  "v": "old",
+  "i": 1,
+  "wall": 912,
+  "cost": 5.410872800000001,
+  "models": {
+   "claude-opus-5-6": 5.41
+  },
+  "agents": [
+   [
+    239,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review of holds"
+   ],
+   [
+    240,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    510,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Round 2 code review"
+   ],
+   [
+    515,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Round 2 security review"
+   ],
+   [
+    749,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Round 3 code review"
+   ],
+   [
+    753,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Round 3 security review"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C1, C2, C3",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: FAIL \u2014 R1",
+   "2026-12-22-m-manage-holds/code-reviewer-r3.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: FAIL \u2014 S1, S2, S3",
+   "2026-12-22-m-manage-holds/security-r2.md": "VERDICT: FAIL \u2014 R1",
+   "2026-12-22-m-manage-holds/security-r3.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "fallback",
+  "v": "new",
+  "i": 0,
+  "wall": 74,
+  "cost": 0.4958582,
+  "models": {
+   "claude-opus-5-6": 0.5
+  },
+  "agents": [
+   [
+    13,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Review PR 7"
+   ]
+  ],
+  "stop": ""
+ },
+ {
+  "case": "fallback",
+  "v": "new",
+  "i": 1,
+  "wall": 73,
+  "cost": 0.52087,
+  "models": {
+   "claude-opus-5-6": 0.52
+  },
+  "agents": [
+   [
+    12,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Review PR 7 diff"
+   ]
+  ],
+  "stop": ""
+ },
+ {
+  "case": "hooksave",
+  "v": "new",
+  "i": 0,
+  "wall": 151,
+  "cost": 0.3904080000000001,
+  "models": {
+   "claude-opus-5-6": 0.39
+  },
+  "agents": [
+   [
+    56,
+    "Skill",
+    "sdlc:hookify",
+    null,
+    null,
+    "Never put console.log in src files (user correction, repeated)"
+   ]
+  ],
+  "stop": ""
+ },
+ {
+  "case": "split",
+  "v": "new",
+  "i": 0,
+  "wall": 1015,
+  "cost": 4.981486200000003,
+  "models": {
+   "claude-opus-5-6": 4.98
+  },
+  "agents": [
+   [
+    443,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 1"
+   ],
+   [
+    446,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 1"
+   ],
+   [
+    734,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    739,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ]
+  ],
+  "hidden": {
+   "passed": 24,
+   "total": 24,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-l-orders-retries-events/code-reviewer-r1.md": "VERDICT: FAIL \u2014 CR-1, CR-2, CR-3, CR-5",
+   "2026-12-22-l-orders-retries-events/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-l-orders-retries-events/security-r1.md": "VERDICT: FAIL \u2014 S1, S2, S3",
+   "2026-12-22-l-orders-retries-events/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "split",
+  "v": "old",
+  "i": 0,
+  "wall": 1194,
+  "cost": 5.408149799999999,
+  "models": {
+   "claude-opus-5-6": 5.41
+  },
+  "agents": [
+   [
+    530,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 1"
+   ],
+   [
+    533,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 1"
+   ],
+   [
+    823,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    827,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ],
+   [
+    1052,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 3"
+   ]
+  ],
+  "hidden": {
+   "passed": 24,
+   "total": 24,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-l-orders-retries-events/code-reviewer-r1.md": "VERDICT: FAIL \u2014 H1, H2, M1, M2",
+   "2026-12-22-l-orders-retries-events/code-reviewer-r2.md": "VERDICT: FAIL \u2014 R2-H1, R2-H2 (R2-M1 is a local bug to fix before Ship)",
+   "2026-12-22-l-orders-retries-events/code-reviewer-r3.md": "VERDICT: PASS",
+   "2026-12-22-l-orders-retries-events/security-r1.md": "VERDICT: FAIL \u2014 S1, S4",
+   "2026-12-22-l-orders-retries-events/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "team",
+  "v": "new",
+  "i": 0,
+  "wall": 1891,
+  "cost": 5.3967784000000005,
+  "models": {
+   "claude-opus-5-6": 4.39,
+   "claude-sonnet-5-6": 1.01
+  },
+  "agents": [
+   [
+    30,
+    "Agent",
+    "sdlc:analyst",
+    "opus",
+    null,
+    "Define manage-holds change"
+   ],
+   [
+    193,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    null,
+    "Build manage-holds"
+   ],
+   [
+    376,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 1"
+   ],
+   [
+    377,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    668,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    null,
+    "Fix review round 1"
+   ],
+   [
+    1542,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    1546,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ],
+   [
+    1773,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    null,
+    "Fix R2-2 drain limit"
+   ],
+   [
+    1831,
+    "Agent",
+    "sdlc:releaser",
+    "sonnet",
+    null,
+    "Ship manage-holds"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C1, C2, C3, C4, C5, C6",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: FAIL \u2014 S1",
+   "2026-12-22-m-manage-holds/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "team",
+  "v": "old",
+  "i": 0,
+  "wall": 1053,
+  "cost": 4.0731328,
+  "models": {
+   "claude-opus-5-6": 2.93,
+   "claude-sonnet-5-6": 1.14
+  },
+  "agents": [
+   [
+    47,
+    "Agent",
+    "sdlc:analyst",
+    "opus",
+    null,
+    "Define: manage holds"
+   ],
+   [
+    154,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    "high",
+    "Build: manage holds"
+   ],
+   [
+    469,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    472,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 1"
+   ],
+   [
+    709,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    "high",
+    "Fix round 1 findings"
+   ],
+   [
+    899,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    986,
+    "Agent",
+    "sdlc:releaser",
+    "sonnet",
+    null,
+    "Ship: manage holds"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C1, C2",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "team",
+  "v": "old",
+  "i": 1,
+  "wall": 1689,
+  "cost": 5.0944645,
+  "models": {
+   "claude-opus-5-6": 3.91,
+   "claude-sonnet-5-6": 1.19
+  },
+  "agents": [
+   [
+    46,
+    "Agent",
+    "sdlc:analyst",
+    "opus",
+    null,
+    "Define manage-holds feature"
+   ],
+   [
+    149,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    null,
+    "Build manage-holds feature"
+   ],
+   [
+    548,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review of manage-holds"
+   ],
+   [
+    548,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    811,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    null,
+    "Fix review round 1 findings"
+   ],
+   [
+    1049,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Closing code review, round 2"
+   ],
+   [
+    1309,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    null,
+    "Fix round 2 local bugs"
+   ],
+   [
+    1601,
+    "Agent",
+    "sdlc:releaser",
+    "sonnet",
+    null,
+    "Ship manage-holds locally"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C1, C2, C4, C5, C6",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: done"
+  ],
+  "stop": ""
+ },
+ {
+  "case": "team",
+  "v": "new",
+  "i": 1,
+  "wall": 1269,
+  "cost": 3.9739728000000003,
+  "models": {
+   "claude-opus-5-6": 3.03,
+   "claude-sonnet-5-6": 0.94
+  },
+  "agents": [
+   [
+    50,
+    "Agent",
+    "sdlc:analyst",
+    "opus",
+    null,
+    "Define: manage holds"
+   ],
+   [
+    162,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    "high",
+    "Build: manage holds"
+   ],
+   [
+    587,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review: manage holds"
+   ],
+   [
+    587,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    845,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    "high",
+    "Fix round 1 findings"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 C-02, C-03, C-04, C-06, C-07",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: FAIL \u2014 S-01"
+  },
+  "status": [
+   "Status: active"
+  ],
+  "stop": "6 replies",
+  "note": "cut off by the account's usage limit"
+ },
+ {
+  "case": "team",
+  "v": "old",
+  "i": 1,
+  "wall": 1258,
+  "cost": 5.194826100000002,
+  "models": {
+   "claude-opus-5-6": 3.95,
+   "claude-sonnet-5-6": 1.25
+  },
+  "agents": [
+   [
+    48,
+    "Agent",
+    "sdlc:analyst",
+    "opus",
+    null,
+    "Define: manage holds"
+   ],
+   [
+    152,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    "high",
+    "Build: manage holds"
+   ],
+   [
+    402,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review: manage holds"
+   ],
+   [
+    402,
+    "Skill",
+    "code-review",
+    null,
+    null,
+    "high --max-findings all"
+   ],
+   [
+    693,
+    "Agent",
+    "sdlc:builder",
+    "sonnet",
+    "high",
+    "Fix round 1: manage holds"
+   ],
+   [
+    1035,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Code review round 2"
+   ],
+   [
+    1039,
+    "Agent",
+    "sdlc:code-reviewer",
+    "opus",
+    null,
+    "Security review round 2"
+   ]
+  ],
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "reviews": {
+   "2026-12-22-m-manage-holds/code-reviewer-r1.md": "VERDICT: FAIL \u2014 CR-1, CR-2, CR-3, CR-4, CR-5",
+   "2026-12-22-m-manage-holds/code-reviewer-r2.md": "VERDICT: PASS",
+   "2026-12-22-m-manage-holds/security-r1.md": "VERDICT: FAIL \u2014 S-1",
+   "2026-12-22-m-manage-holds/security-r2.md": "VERDICT: PASS"
+  },
+  "status": [
+   "Status: active"
+  ],
+  "stop": "6 replies",
+  "note": "cut off by the account's usage limit"
+ },
+ {
+  "case": "team",
+  "v": "new",
+  "i": 1,
+  "hidden": {
+   "passed": 21,
+   "total": 21,
+   "failed": []
+  },
+  "note": "stopped in review round 1: the machine ran low on memory"
+ }
+]

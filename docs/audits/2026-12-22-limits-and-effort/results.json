@@ -1,0 +1,707 @@
+{
+ "effort": [
+  {
+   "task": "audit",
+   "effort": "high",
+   "i": 0,
+   "wall": 74,
+   "cost": 0.2256988,
+   "turns": 10,
+   "out": 11130,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "slug",
+     "encode('ascii', 'ignore') deletes every non-ascii character that nfkd does not decompose, not just accents. separators such as an em dash va"
+    ],
+    [
+     "safe_redirect",
+     "urlsplit raises valueerror on malformed input such as 'http://[', so the function raises instead of returning '/'."
+    ],
+    [
+     "mask_card",
+     "the pattern allows only one space or hyphen between digits, so a card number written with repeated separators ('4111  1111  1111  1111' or '"
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "high",
+   "i": 1,
+   "wall": 67,
+   "cost": 0.2072195,
+   "turns": 9,
+   "out": 9752,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "slug",
+     "non-ascii separators with no nfkd decomposition (em or en dash, for example) are deleted before hyphenation, so the words around them are me"
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "high",
+   "i": 2,
+   "wall": 74,
+   "cost": 0.221811,
+   "turns": 10,
+   "out": 10846,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "page",
+     "edge case: with limit=0 and at least one order above after_id, rows is empty while 'more' is true, so rows[-1] raises indexerror instead of "
+    ],
+    [
+     "slug",
+     "encode('ascii', 'ignore') deletes non-ascii separators such as an em dash before they can become hyphens, joining words (\"rock\u2014paper\" gives "
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "high",
+   "i": 3,
+   "wall": 68,
+   "cost": 0.2194025,
+   "turns": 14,
+   "out": 10665,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "slug",
+     "encoding to ascii with 'ignore' deletes non-ascii separators such as en and em dashes before they can become hyphens, so words are fused: 'p"
+    ],
+    [
+     "mask_card",
+     "the regex allows only one space or hyphen between digits, so a card number written as '4111  1111  1111  1111' or '4111 - 1111 - 1111 - 1111"
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "low",
+   "i": 0,
+   "wall": 38,
+   "cost": 0.1335778,
+   "turns": 7,
+   "out": 4882,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 2,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "page",
+     "with limit=0 and matching orders, 'more' is true and rows is empty, so rows[-1] raises indexerror instead of returning up to 0 orders."
+    ],
+    [
+     "slug",
+     "non-ascii separators with no ascii decomposition (e.g. an em dash) are deleted before hyphenation, merging words: 'rock\u2014roll' gives 'rockrol"
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "low",
+   "i": 1,
+   "wall": 35,
+   "cost": 0.1290622,
+   "turns": 7,
+   "out": 4731,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 2,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": []
+  },
+  {
+   "task": "audit",
+   "effort": "low",
+   "i": 2,
+   "wall": 37,
+   "cost": 0.1370775,
+   "turns": 7,
+   "out": 5117,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 2,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "mask_card",
+     "only a single space or hyphen is allowed between digits, so a card number with repeated separators (double spaces, ' - ') is left unmasked."
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "medium",
+   "i": 0,
+   "wall": 50,
+   "cost": 0.1629842,
+   "turns": 10,
+   "out": 6646,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "slug",
+     "encode('ascii', 'ignore') deletes non-ascii separators such as an em dash before they can become hyphens, so 'rock\u2014paper' gives 'rockpaper' "
+    ],
+    [
+     "mask_card",
+     "'[ -]?' allows only one space or hyphen between digits, so a card number written with double spaces or ' - ' separators is left unmasked."
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "medium",
+   "i": 1,
+   "wall": 65,
+   "cost": 0.210592,
+   "turns": 11,
+   "out": 9735,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 5,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "slug",
+     "encoding to ascii with \"ignore\" deletes non-ascii separators such as an em dash before they can become hyphens, so words are glued together:"
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "medium",
+   "i": 2,
+   "wall": 56,
+   "cost": 0.1844219,
+   "turns": 11,
+   "out": 8111,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "slug",
+     "encode('ascii', 'ignore') deletes non-ascii separators such as em and en dashes before they can become hyphens, so separate words are glued "
+    ],
+    [
+     "mask_card",
+     "the pattern allows only one space or hyphen between digits, so card numbers grouped with double spaces or ' - ' are left entirely unmasked."
+    ]
+   ]
+  },
+  {
+   "task": "audit",
+   "effort": "medium",
+   "i": 3,
+   "wall": 55,
+   "cost": 0.1721273,
+   "turns": 9,
+   "out": 7323,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 13,
+   "total": 13,
+   "bad": [],
+   "extra": [
+    [
+     "slug",
+     "encode('ascii', 'ignore') deletes every character without an ascii decomposition before words are split. non-ascii separators such as an em "
+    ]
+   ]
+  },
+  {
+   "task": "merge",
+   "effort": "high",
+   "i": 0,
+   "wall": 85,
+   "cost": 0.24379410000000004,
+   "turns": 12,
+   "out": 13199,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "high",
+   "i": 1,
+   "wall": 100,
+   "cost": 0.2625502,
+   "turns": 9,
+   "out": 15222,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "high",
+   "i": 2,
+   "wall": 86,
+   "cost": 0.2332553,
+   "turns": 9,
+   "out": 13143,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "high",
+   "i": 3,
+   "wall": 81,
+   "cost": 0.21884920000000002,
+   "turns": 9,
+   "out": 11908,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "low",
+   "i": 0,
+   "wall": 66,
+   "cost": 0.19526949999999998,
+   "turns": 10,
+   "out": 10160,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "low",
+   "i": 1,
+   "wall": 54,
+   "cost": 0.1641489,
+   "turns": 10,
+   "out": 8226,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "low",
+   "i": 2,
+   "wall": 58,
+   "cost": 0.18536819999999998,
+   "turns": 10,
+   "out": 9516,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "medium",
+   "i": 0,
+   "wall": 61,
+   "cost": 0.1647867,
+   "turns": 11,
+   "out": 8081,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "medium",
+   "i": 1,
+   "wall": 81,
+   "cost": 0.21779060000000003,
+   "turns": 11,
+   "out": 11759,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "medium",
+   "i": 2,
+   "wall": 60,
+   "cost": 0.1758481,
+   "turns": 9,
+   "out": 9061,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 2,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "merge",
+   "effort": "medium",
+   "i": 3,
+   "wall": 54,
+   "cost": 0.1626895,
+   "turns": 9,
+   "out": 8143,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 45,
+   "total": 45,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "high",
+   "i": 0,
+   "wall": 124,
+   "cost": 0.3291804,
+   "turns": 9,
+   "out": 19798,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "high",
+   "i": 1,
+   "wall": 132,
+   "cost": 0.3663351,
+   "turns": 10,
+   "out": 21926,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "high",
+   "i": 2,
+   "wall": 105,
+   "cost": 0.2791681,
+   "turns": 7,
+   "out": 16633,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 1,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "high",
+   "i": 3,
+   "wall": 146,
+   "cost": 0.39165279999999997,
+   "turns": 18,
+   "out": 21074,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "low",
+   "i": 0,
+   "wall": 119,
+   "cost": 0.2544111,
+   "turns": 10,
+   "out": 13931,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "low",
+   "i": 1,
+   "wall": 96,
+   "cost": 0.29254559999999996,
+   "turns": 14,
+   "out": 16403,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 4,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "low",
+   "i": 2,
+   "wall": 81,
+   "cost": 0.23978950000000002,
+   "turns": 7,
+   "out": 13821,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 2,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "medium",
+   "i": 0,
+   "wall": 158,
+   "cost": 0.320306,
+   "turns": 9,
+   "out": 18519,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "medium",
+   "i": 1,
+   "wall": 189,
+   "cost": 0.3501573,
+   "turns": 14,
+   "out": 19893,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 5,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "medium",
+   "i": 2,
+   "wall": 142,
+   "cost": 0.3148205,
+   "turns": 12,
+   "out": 18366,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 5,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  },
+  {
+   "task": "rota",
+   "effort": "medium",
+   "i": 3,
+   "wall": 128,
+   "cost": 0.37043309999999996,
+   "turns": 14,
+   "out": 21821,
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "error": "success",
+   "denied": 3,
+   "passed": 43,
+   "total": 43,
+   "bad": []
+  }
+ ],
+ "qa": [
+  {
+   "wall": 165,
+   "cost": 0.4186744,
+   "n": 5,
+   "total": 165,
+   "longest": [
+    [
+     0.3,
+     "git rev-parse --short HEAD; git status --porcelain; date -u +%FT%TZ; ls -a . work .sdlc .sdlc/change",
+     "Exit code 1\n60829e4\n2026-12-22T00:55:14Z\n.:\n.\n..\n.git\n.sdlc\n"
+    ],
+    [
+     1.9,
+     "mkdir -p .sdlc/.work/qa; Q=.sdlc/.work/qa\ncat > $Q/lib.py <<'E'\nimport subprocess,sys,os,time,json,s",
+     ""
+    ],
+    [
+     47.8,
+     "PYTHONDONTWRITEBYTECODE=1 timeout 120 python3 .sdlc/.work/qa/expiry.py; echo \"exit $?\"",
+     ""
+    ],
+    [
+     114.4,
+     "PYTHONDONTWRITEBYTECODE=1 timeout 120 python3 .sdlc/.work/qa/restart.py; echo \"exit $?\"",
+     ""
+    ]
+   ]
+  },
+  {
+   "wall": 162,
+   "cost": 0.41381499999999993,
+   "n": 3,
+   "total": 113,
+   "longest": [
+    [
+     0.1,
+     "rm -f .sdlc/.work/qa/qa.db* .sdlc/.work/qa/server.log\ncat > work/qa-report.md <<'E'\n## Round 1 \u2014 202",
+     "Exit code 1\n?? work/\n!! .sdlc/.work/"
+    ],
+    [
+     0.4,
+     "git rev-parse --short HEAD; git status --porcelain; date -u; git ls-files | head -50; ls -a . work; ",
+     "Exit code 1\n60829e4\nTue Dec 22 00:55:13 UTC 2026\n.sdlc/chang"
+    ],
+    [
+     112.8,
+     "mkdir -p .sdlc/.work/qa; git check-ignore .sdlc/.work/qa; cat > .sdlc/.work/qa/qa.py <<'E'\nimport su",
+     ""
+    ]
+   ]
+  }
+ ]
+}

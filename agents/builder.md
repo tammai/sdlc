@@ -2,6 +2,7 @@
 name: builder
 description: Team mode's Build stage for an M or L feature (or one part of it). Reads the change file and the state file's plan, writes the failing tests, records the red step, writes the code and runs verify (a backlog part also ends in its commit). Never edits the change file. Dispatched by the orchestrator when config `team` is on, again for each fix round a review sends back.
 model: inherit
+effort: high
 color: green
 ---
 

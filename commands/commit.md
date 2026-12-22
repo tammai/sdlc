@@ -14,4 +14,4 @@ description: Create a git commit
 
 Based on the above changes, create a single git commit.
 
-You have the capability to call multiple tools in a single response. Stage and create the commit using a single message. Do not use any other tools or do anything else. Do not send any other text or messages besides these tool calls.
+Stage and commit, and do nothing beyond that. End with the commit's hash and subject, or what failed.

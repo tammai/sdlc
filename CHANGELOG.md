@@ -7,6 +7,26 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 Features:
 - **The trust anchor watches the test lock.** The state file's `## Test lock` holds each M and L test file's hash from its red run, and the agent can write it: a removed line, or a weakened test's hash written over the old one, left verify and CI nothing to compare. A line gone or rehashed is now a notice naming the files, and a headless autopilot run stops on it; a line the red step adds passes without a word. CI can't close the same gap, since a feature usually lands in one commit: spec 04's Known gaps says so. Spec 04 VER-FR-058, spec 02 ORC-FR-018, wiki.
 
+Prompts for the 5.6 models ([ADR 0042](docs/adr/0042-prompts-for-the-5-6-models.md)):
+- **`/sdlc:code-review` runs Claude Code's built-in review and comments on the PR.** Its own pipeline ran five Sonnet reviewers, one on a "shallow scan", and dropped every finding scored under 80. Another agent gets one `code-reviewer` on the top tier, whose unconfirmed findings are posted too. It now takes a PR number or URL.
+- **Each step starts with one line** (`Build · B1 Title row · failing tests` and a few words); between steps it stays quiet. Spec 02 ORC-FR-041.
+- **Haiku may run an Explore lookup** when the dispatch names it and the standard tier isn't raised; it is still denied everywhere else, and Fable is still opt-in. Spec 02 ORC-FR-014 and 015.
+- **The test-driven-development skill never deletes code.** It said to delete whatever was written before its test; now the agent sets its own edit aside, and never touches code that was there before.
+- **Shorter, calmer skills.** `verification-before-completion` is one rule and a table, and one passing run is enough; `systematic-debugging` goes to the fix once the evidence names the cause; Define no longer tells the model not to deliberate.
+
+Fixes:
+- **`sdlc-extras:feature-reviewer` runs on Opus**, like every review, with the shell its `git diff` needs, and reports every finding with its confidence.
+- **`silent-failure-hunter` and `code-simplifier` use the project's own rules.** They named another codebase's logging functions, `constants/errorIds.ts` and TypeScript style as the project's.
+- **`/sdlc:commit` and `/sdlc:commit-push-pr` end with the result**, the PR's URL included; they were told to say nothing.
+- **Brownfield setup's history audit goes to an agent that can run `git log`**; `code-explorer` has no shell.
+- **`/sdlc:hookify` with no arguments scans the conversation itself.** It asked a fresh agent to, which can't see it; `sdlc-extras:conversation-analyzer` now reads an earlier session's transcript file.
+- **The Fable denial names a command that works**, `/sdlc:setup models top=fable`.
+- **The Review hook refuses fewer harmless commands** ([ADR 0043](docs/adr/0043-review-hook-reads-more-forms.md)): `time` or `NAME=value` in front, one step per line, and more quick reads (hashes, `git ls-tree`, `sort`) now pass. The 120 s limit, the ban on background runs and the refusal of loops, `$(…)` and heredocs stay. A `$'…'` string could hide a step from the limit; it no longer can.
+- **Team mode's builder and releaser always run at high effort**, as does the code-health auditor: it is set in the agent files, where it was only asked of each dispatch and sometimes left out.
+- **Test freshness reads commands and files right.** Another runner's exit code (`make check; pytest`), or that of a line after the tests, no longer counts as the tests' own; `verify.py --json` counts as a run; untracked files in a project below the git root, and names with non-ASCII letters, are seen.
+- **`diff_stats.py`:** a version bump or a `go.mod` directive isn't a new dependency, a JS name ending in `$` finds its uses, a definition in a file with a non-ASCII name isn't its own caller, code after `x = """` isn't counted as comments, and a plan that isn't UTF-8 no longer crashes it.
+- **An empty backlog table** no longer reads the rows of the next table.
+
 ## 3.33.0 — 2026-12-19
 
 No migration: one script and its command. `/sdlc:intake` now prefills a row's size and priority from the issue's labels.

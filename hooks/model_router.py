@@ -7,7 +7,7 @@ rest. Denies, with the reason Claude sees:
   - no `model`, unless the sdlc agent's own frontmatter names one (code-reviewer: opus), which is then checked as if
     the dispatch named it, or the tier is `session` (the subagent then runs on the session's model) or the agent only reads
     (Explore, Plan, code-explorer, claude-code-guide: an omitted model inherits the session's, the strongest at hand)
-  - `model: haiku`                               (the cheap tier is sonnet)
+  - `model: haiku`, except for Explore, a simple lookup, while the standard tier isn't raised (ADR 0042)
   - `model: fable` unless config names fable for a tier or every active state.md says `Top model: fable`
   - a model below its tier's floor: the tier's model when config names one, else its default (a review below opus
     on every track and risk: sdlc 2.0, each review runs once, fresh, on the top tier)
@@ -32,6 +32,7 @@ ALWAYS_TOP = {"code-reviewer", "feature-reviewer", "ui-reviewer", "qa-tester", "
               "silent-failure-hunter", "analyst"}  # team mode's analyst decides what gets built: top tier
 # Agents that only read: an omitted model inherits the session's, so they need not name one
 READ_ONLY = {"explore", "plan", "code-explorer", "claude-code-guide"}
+LOOKUP = "explore"  # Claude Code's own search agent, the one dispatch haiku may run (ADR 0042)
 TIERS = ("sonnet (cheap and standard), opus (top), or what config `models` names (/sdlc:setup models); "
          "see Model selection in sdlc:orchestrator")
 DEFAULTS = {"top": "opus", "standard": "sonnet"}
@@ -86,11 +87,13 @@ def problem(tool_input, states, cfg=None):
         return f"sdlc: name the subagent's model. Tiers: {TIERS}."
     fam = family(model)
     if fam == "haiku":
-        return f"sdlc: no haiku dispatches; use sonnet for the cheap tier. Tiers: {TIERS}."
+        if str(tool_input.get("subagent_type") or "").lower() == LOOKUP and floor == DEFAULTS["standard"]:
+            return None
+        return f"sdlc: haiku only runs an Explore lookup; use {floor} here. Tiers: {TIERS}."
     if fam == "fable" and "fable" not in cfg.values() and \
             not all(re.search(r"^Top model:\s*fable\b", s, re.M | re.I) for s in states):
         return ("sdlc: the top tier is opus; fable is used only when the user chooses it. If the user asked for "
-                "fable, set `Top model: fable` in state.md first, or the user sets `/sdlc:setup models top fable`"
+                "fable, set `Top model: fable` in state.md first, or the user sets `/sdlc:setup models top=fable`"
                 + (" (this repo's top tier is `session`: dispatch without a model to run on the session's)"
                    if cfg.get("top") == "session" else "") + ".")
     if RANK.get(fam, 0 if tier == "top" else RANK[floor]) < RANK[floor]:

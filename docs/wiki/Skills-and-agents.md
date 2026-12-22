@@ -25,4 +25,4 @@
 | `pr-test-analyzer`, `silent-failure-hunter` | `/sdlc:review-pr`, chosen by the diff |
 | `sdlc-extras:comment-analyzer`, `sdlc-extras:type-design-analyzer`, `sdlc-extras:code-simplifier` | `/sdlc:review-pr`, chosen by the diff, when the `sdlc-extras` plugin is installed (skipped, and said so, otherwise) |
 | `sdlc-extras:feature-reviewer` | Not dispatched by sdlc's phases; available to call by name when `sdlc-extras` is installed |
-| `sdlc-extras:conversation-analyzer` | `/sdlc:hookify`: find behaviors worth preventing with hooks, when `sdlc-extras` is installed (otherwise the session does the analysis) |
+| `sdlc-extras:conversation-analyzer` | `/sdlc:hookify`, when you point it at an earlier session's transcript file: find behaviors worth preventing with hooks (the session scans its own conversation itself) |

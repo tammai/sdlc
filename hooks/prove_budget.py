@@ -4,12 +4,13 @@
 PreToolUse on Bash, PowerShell and Monitor, active only while an sdlc feature is in Stage 3 (Review), for every
 caller (session, reviewers). A command that isn't one of the project's own (`commands` and
 `packages[].commands` in .sdlc/config.json: install, build, lint, typecheck, test; extra arguments, builtins like
-`cd <dir> &&` beside them and a pipe into a filter like `tail` allowed, nothing else chained):
+`cd <dir> &&` or quick reads beside them, `time` or `NAME=value` in front and a pipe into a filter like `tail` allowed,
+nothing else chained):
   - Bash: is killed at 120 s (config `review_budget`, 30 to 590 s; a longer one only once the user accepted it). At its own `timeout` Claude Code moves a command to the background instead of killing
     it, which an agent can then poll, so the hook rewrites the command: `timeout -k 5 120 <command>` for one step
     (each stage of a pipe; leading `cd`, `export`, bare `VAR=value` steps, quick reads like `git log`, `git remote`
-    or `tail -5` and the like stay as they are, so reads chain freely), which the user's permission rules
-    still match through the wrapper. The tool `timeout` becomes the budget plus 10 s, past the kill. Returned as `updatedInput` with
+    or `tail -5` and the like stay as they are, so reads chain freely, on one line or several; `time` and `NAME=value`
+    stay in front of the timeout), which the user's permission rules still match through the wrapper. The tool `timeout` becomes the budget plus 10 s, past the kill. Returned as `updatedInput` with
     no permission decision. Without a `timeout` binary (macOS without coreutils) only the tool `timeout` is lowered,
     to 120 s.
   - Bash that can't take the prefix (two timed steps, loops, subshells, `$(...)`, `&`), Bash with
@@ -41,13 +42,20 @@ COMPOUND = {"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "
 FILTERS = {"tail", "head", "grep", "tee", "cat", "sort", "uniq", "wc", "cut"}
 CHAINABLE = UNTIMED - {"source", "."}  # beside a project command: `cd app && npm test; echo done`
 # Quick reads that need no limit, so several can chain in one call (`git remote -v; tail -5 change.md`)
-QUICK = {"tail", "head", "cat", "wc", "ls", "grep"}
-QUICK_GIT = {"status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "describe"}
+QUICK = {"tail", "head", "cat", "wc", "ls", "grep", "sort", "uniq", "cut", "tr", "diff", "cmp", "stat", "file", "pwd", "date",
+         "basename", "dirname", "realpath", "readlink", "which", "mkdir", "shasum", "sha1sum", "sha256sum", "md5", "md5sum"}
+QUICK_GIT = {"status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "describe", "ls-tree",
+             "hash-object", "cat-file", "merge-base", "rev-list", "diff-tree", "show-ref", "blame"}
+VERSION_OF = re.compile(r"^(python[\d.]*|node|npm|pnpm|yarn|go|cargo|ruby|git)$")  # `python3 --version`
 FOLLOW = {"-f", "-F", "--follow", "--retry"}
 BOOKKEEPING = re.compile(r"[/\\]((state|review_report|diff_stats)\.py)$")
 SED_RANGE = re.compile(r"^(\d+|\$)(,(\d+|\$))?p$")
 SHIP_STEP = re.compile(r"^(git[ \t]+(commit|push)|gh[ \t]+pr[ \t]+create)(\s|$)")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# `time` and `NAME=value` in front of a command stay in front of the kill: neither is a program `timeout` can run, and
+# Claude Code's deny rules look past them
+PREFIX = re.compile(r"""\s*(?:(?:time(?:\s+-p)?|[A-Za-z_]\w*=(?:[^\s'"\\$`()|&;<>]|'[^']*'|"[^"\\$`]*"|\$\w+|\$\{\w+\})*)\s+)*""")
+VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
 PLUGIN_VERIFY = re.compile(r"""^python3?(?:\.exe)?[ \t]+(?:"([^"]+)"|([^ \t"]+))(?:[ \t]+[\w.=-]+)*\Z""")
 
 
@@ -108,16 +116,24 @@ def is_project_command(command, commands):
             if step.split(" ", 1)[0] not in FILTERS:
                 return False
             i += 1
-        elif step.split(" ", 1)[0] in CHAINABLE:
+        elif step.split(" ", 1)[0] in CHAINABLE or runs_nothing_slow(step):
             i += 1
         else:
-            run = next((c for c in configured if matches(parts[i:i + len(c)], c)), None)
+            bare = [(step[PREFIX.match(step).end():], sep)]  # `time npm test`, `CI=1 npm test`
+            run = next((c for c in configured
+                        if matches(parts[i:i + len(c)], c) or matches(bare + parts[i + 1:i + len(c)], c)), None)
             if not run:
                 return False
             i += len(run)
             sep = parts[i - 1][1]
         piped = sep == "|"
     return True
+
+
+def runs_nothing_slow(step):
+    """A quick read, a comment or a bare `NAME=value` beside the project's command."""
+    wrapped = wrap_step(step)
+    return bool(wrapped) and not wrapped[1] and step.split(None, 1)[:1] not in (["."], ["source"])
 
 
 def matches(steps, configured):
@@ -134,23 +150,32 @@ def matches(steps, configured):
 
 
 def split_top_level(command):
-    """[(step, separator)] split at unquoted |, ||, &&, ; and &; None when the syntax is more than a flat list."""
-    if any(c in command for c in ("\n", "$(", "`", "<<", "<(", ">(")):
-        return None
+    """[(step, separator)] split at unquoted |, ||, &&, ;, & and newlines; None when the syntax is more than a flat list
+    (a substitution, a heredoc) or its quoting is one this reader could get wrong (`$'...'`, a quote in a comment)."""
     parts, cur, quote, i = [], "", None, 0
     while i < len(command):
         ch, two = command[i], command[i:i + 2]
+        if quote != "'" and (two == "$(" or ch == "`"):
+            return None
+        if ch == "\\" and quote != "'":
+            cur, i = cur + two, i + 2
+            continue
         if quote or ch in "'\"":
             quote = None if ch == quote else quote or ch
-        elif ch == "\\":
-            cur, i = cur + two, i + 2
+        elif two in ("<<", "<(", ">(", "$'"):
+            return None
+        elif ch == "#" and (not cur or cur[-1].isspace()):
+            comment = re.match(r"[^\n]*", command[i:]).group(0)
+            if re.search(r"['\"\\]", comment):
+                return None
+            cur, i = cur + comment, i + len(comment)
             continue
         elif two in ("&&", "||"):
             parts.append((cur, two))
             cur, i = "", i + 2
             continue
         # & inside a redirect (2>&1, &>, >&) separates nothing
-        elif ch in "|;" or ch == "&" and command[i - 1:i] not in "<>" and command[i + 1:i + 2] != ">":
+        elif ch in "|;\n" or ch == "&" and command[i - 1:i] not in ("<", ">") and command[i + 1:i + 2] != ">":
             parts.append((cur, ch))
             cur, i = "", i + 1
             continue
@@ -171,10 +196,15 @@ def is_quick(words):
     """A read that ends on its own: `git -c` before the subcommand could run a pager or alias, `tail -f` never ends,
     and `sed` is a read only as `sed -n <lines>p`, since its scripts can write files (`w`, `-i`) or run commands (`e`)."""
     if words[0] == "git":
-        return len(words) > 1 and words[1] in QUICK_GIT
+        rest = words[1:]
+        while rest[:1] == ["-C"]:
+            rest = rest[2:]
+        return bool(rest) and (rest[0] in QUICK_GIT or rest == ["--version"])
+    if len(words) == 2 and words[1] == "--version" and VERSION_OF.match(words[0]):
+        return True
     if words[0] == "sed":
         return len(words) >= 3 and words[1] == "-n" and bool(SED_RANGE.match(words[2]))
-    return (words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))) or is_plugin_script(words)
+    return words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))
 
 
 def already_bounded(words, cap):
@@ -183,21 +213,47 @@ def already_bounded(words, cap):
             and words[1:3] == ["-k", "5"] and words[3].isdigit() and int(words[3]) <= cap)
 
 
-def wrap_step(step, cap=CAP_S):
+def expand(words, known):
+    """The words with each `$NAME` the same command set to plain text filled in: only to recognise the
+    plugin's own scripts, since the shell may split a value into more words (`X="log -f"; tail $X`)."""
+    return [VARIABLE.sub(lambda m: known.get(m.group(1) or m.group(2), m.group(0)), w) for w in words]
+
+
+def wrap_step(step, cap=CAP_S, known=None):
     """(the step with the timeout in front, or the step itself; whether it is the chain's slow step), or None when it
     can't take one."""
+    if step.lstrip().startswith("#"):
+        return step, False
+    lead = PREFIX.match(step).group(0)
+    rest = step[len(lead):]
     try:
-        words = shlex.split(step)
+        words = shlex.split(rest)
     except ValueError:
         return None
-    if not words or words[0] in UNTIMED or all(ASSIGNMENT.match(w) for w in words) or is_quick(words):
+    if not words or words[0] in UNTIMED or all(ASSIGNMENT.match(w) for w in words) or is_quick(words) \
+            or is_plugin_script(expand(words, known or {})):
         return step, False  # bare `S=...` runs nothing: `$(...)` and backticks are refused before this
-    if words[0] in COMPOUND or ASSIGNMENT.match(words[0]) or step.lstrip().startswith(("(", "{")):
+    if words[0] in COMPOUND or ASSIGNMENT.match(words[0]) or rest.startswith(("(", "{")):
         return None
     if already_bounded(words, cap):
         return step, True
-    lead = step[:len(step) - len(step.lstrip())]
-    return f"{lead}{TIMEOUT_BIN} -k 5 {cap} {step.lstrip()}", True
+    return f"{lead}{TIMEOUT_BIN} -k 5 {cap} {rest}", True
+
+
+def learn(step, known, kept):
+    """Note the plain-text variables a step of only `NAME=value` sets (`kept`: it runs, in this shell), and forget any
+    other a step might change."""
+    try:
+        words = shlex.split(step)
+    except ValueError:
+        words = []
+    if words and all(ASSIGNMENT.match(w) for w in words):
+        for name, _, value in (w.partition("=") for w in words):
+            known.pop(name, None)
+            if kept and not re.search(r"[$`~*?]", value):
+                known[name] = value
+    elif words and words[0] in UNTIMED - {"cd", "echo", "printf", "true", "false", ":", "exit"} or words[:1] == ["read"]:
+        known.clear()
 
 
 def bounded(command, cap=CAP_S):
@@ -206,7 +262,11 @@ def bounded(command, cap=CAP_S):
     would slip past the user's deny rules."""
     parts = split_top_level(command)
     if parts and "&" not in (sep for _, sep in parts):
-        wrapped = [(wrap_step(step, cap), sep) for step, sep in parts]
+        wrapped, known, before = [], {}, ""
+        for step, sep in parts:
+            wrapped.append((wrap_step(step, cap, known), sep))
+            learn(step, known, before in ("", ";", "&&", "\n") and sep != "|")
+            before = sep
         timed_steps, in_pipe = 0, False
         for w, sep in wrapped:
             if w is None:

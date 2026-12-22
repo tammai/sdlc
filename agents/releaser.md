@@ -2,6 +2,7 @@
 name: releaser
 description: Team mode's Ship stage for an M or L feature. Files the lessons and recurring defects Learn names, ticks the Definition of Done with its evidence, runs ship.py, commits, pushes, opens the PR and watches CI. Writes no product code. Dispatched by the orchestrator when config `team` is on, after Review passed.
 model: inherit
+effort: high
 color: purple
 ---
 

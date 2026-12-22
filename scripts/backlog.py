@@ -30,12 +30,12 @@ def table_rows(lines, required=("id", "deps", "status")):
     """(line index, cells, cols) for each body row of the first table whose header names every `required` column;
     cols maps id, deps, status and acs (those present) to their index. The separator row and rows too short to
     read are skipped. The one reader of the backlog table: backlog.py and state.py (which edits a row) share it."""
-    cols, seen = None, False
+    cols = None
     for i, line in enumerate(lines):
         stripped = line.strip().rstrip("\r")
         if not stripped.startswith("|"):
-            if cols and seen:
-                return
+            if cols:
+                return  # the table ended, with or without rows
             continue
         row = cells(stripped)
         if cols is None:
@@ -45,7 +45,6 @@ def table_rows(lines, required=("id", "deps", "status")):
             continue
         if set(stripped.replace("|", "").strip()) <= set("-: ") or len(row) <= max(cols[n] for n in required):
             continue
-        seen = True
         yield i, row, cols
 
 

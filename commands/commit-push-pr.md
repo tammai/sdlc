@@ -17,4 +17,5 @@ Based on the above changes:
 2. Create a single commit with an appropriate message
 3. Push the branch to origin
 4. Create a pull request using `gh pr create`
-5. You have the capability to call multiple tools in a single response. You MUST do all of the above in a single message. Do not use any other tools or do anything else. Do not send any other text or messages besides these tool calls.
+
+Each step needs the one before it, so run them in order and stop at the first that fails. Do nothing beyond these steps. End with the PR's URL, or what failed.
