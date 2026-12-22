@@ -15,6 +15,7 @@ Prompts for the 5.6 models ([ADR 0042](docs/adr/0042-prompts-for-the-5-6-models.
 - **Shorter, calmer skills.** `verification-before-completion` is one rule and a table, and one passing run is enough; `systematic-debugging` goes to the fix once the evidence names the cause; Define no longer tells the model not to deliberate.
 
 Fixes:
+- **Shared contracts 1.4.0**, vendored byte-identical in `scripts/contracts/v1/` from product-rebuild 98aae30 (1.3.1 and 1.4.0 in one step). 1.3.1: the departures check accepts `equiv-trace:<name>`. 1.4.0: an acceptance bundle may hold example addresses whose host is exactly `example.com`, `example.org` or `example.net`; every other URL is still an error.
 - **`sdlc-extras:feature-reviewer` runs on Opus**, like every review, with the shell its `git diff` needs, and reports every finding with its confidence.
 - **`silent-failure-hunter` and `code-simplifier` use the project's own rules.** They named another codebase's logging functions, `constants/errorIds.ts` and TypeScript style as the project's.
 - **`/sdlc:commit` and `/sdlc:commit-push-pr` end with the result**, the PR's URL included; they were told to say nothing.

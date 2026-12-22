@@ -1,4 +1,4 @@
-# contracts-version: 1.3.0
+# contracts-version: 1.4.0
 """contracts.py — validators for the shared contracts v1 (C1–C7 in CONTRACTS.md), stdlib only.
 
   python3 contracts.py id F-ISS-01.AC2 [--profile rspec|sdlc-s|sdlc-m|sdlc-l]
@@ -38,7 +38,7 @@ import urllib.request
 from xml.sax.saxutils import escape, quoteattr
 
 # Must equal the version in MANIFEST and in every header; vendor-check compares them.
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # ---------------------------------------------------------------- YAML subset
@@ -669,6 +669,9 @@ RUNNER_DIRS = {"http": ("http/", ".yaml"), "playwright": ("e2e/", ".spec.ts"), "
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 URL = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://")
+# The hosts RFC 2606 reserves for examples are data, never a target: a product whose records hold addresses
+# (bookmarks, webhooks, feeds) cannot be tested without one. The host exactly, no subdomain, port or user part.
+EXAMPLE_URL = re.compile(r"https?://example\.(?:com|org|net)(?![A-Za-z0-9-]|\.[A-Za-z0-9]|[@:])", re.I)
 SECRET = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{6,}|"
                     r"\b(authorization|cookie|password|passwd|api[_-]?key|secret)\b[\"']?\s*[:=]")
 
@@ -828,8 +831,8 @@ def check_bundle(root):
             with open(path, "rb") as f:
                 text = f.read().decode("utf-8", errors="replace")
             for ln, line in enumerate(text.split("\n"), 1):
-                if URL.search(line):
-                    issues.append(("error", "URL in %s line %d: targets come only from ACCEPT_BASE_URL" % (rel, ln)))
+                if any(not EXAMPLE_URL.match(line, m.start()) for m in URL.finditer(line)):
+                    issues.append(("error", "URL in %s line %d: targets come only from ACCEPT_BASE_URL (example data may use example.com, .org or .net)" % (rel, ln)))
                 if SECRET.search(line):
                     issues.append(("error", "secret in %s line %d: accounts come only from ACCEPT_ACCOUNT_<NAME>"
                                    % (rel, ln)))
@@ -977,6 +980,10 @@ def check_departures(data):
         for cid in d.get("criteria", []):
             issues += [(s, "%s: %s" % (did, m)) for s, m in check_id(cid, "rspec")]
         for k, m in enumerate(d.get("match") or [], 1):
+            # product-rebuild's equiv.py ties a departure to an accepted equivalence trace this way;
+            # no HTTP value satisfies it (_rule_ok), so it never matches a replay.
+            if m["rule"].startswith("equiv-trace:") and m["rule"] != "equiv-trace:":
+                continue
             problem = _rule_problem(m["rule"], set())
             if problem:
                 issues.append(("error", "%s match %d: %s" % (did, k, problem)))
