@@ -13,6 +13,7 @@ Free-drive ([ADR 0047](docs/adr/0047-free-drive-is-what-advisory-mode-is.md)): *
 
 Guards from install ([ADR 0046](docs/adr/0046-guards-from-install-in-every-mode.md)):
 - **Four safety guards run without setup and in advisory mode:** `sdlc-dangerous-rm`, `sdlc-force-push-main`, `sdlc-secret-values` and `sdlc-secret-values-bash`. A repo that installed the plugin without `/sdlc:setup`, or runs advisory mode, now gets these blocks; a project rule file of the same name (enabled or not) still decides. Spec 06 GRD-FR-035.
+- **The secret-value rules catch more.** `sdlc-secret-values` and `sdlc-secret-values-bash` also block a database URL with a password (not on `localhost`), a JWT (not one whose role is `anon`, which is public), an AWS secret key, Stripe test and webhook keys, and an upper-case `…TOKEN`, `…SECRET`, `…PASSWORD`, `…API_KEY` or `…ACCESS_KEY` assignment of 24 or more characters that isn't a placeholder or a `$` reference. On 121,889 commands and 10,302 file writes from real sessions this blocks 15 and 4 more ([report](docs/audits/2026-12-23-guard-false-positives.md)). A repo with its own copy of these files gets the new pattern from `/sdlc:upgrade`. Spec 06 GRD-FR-020.
 - **A commit that would add a secrets file is refused** (`.env*`, `.dev.vars*`, not `.example`/`.sample`), in every mode; a file git already tracks passes. Spec 06 GRD-FR-036.
 
 Fixes:

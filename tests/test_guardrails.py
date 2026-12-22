@@ -144,6 +144,46 @@ FILES = [
 ]
 
 
+def _jwt(role):
+    """A token of the right shape with a made-up signature, built here so no file holds one."""
+    import base64, json
+    enc = lambda d: base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
+    return enc({"alg": "HS256", "typ": "JWT"}) + "." + enc({"iss": "supabase", "role": role, "iat": 1700000000}) + "." + "s1G" * 14
+
+
+_RAND = "q7Rk2ZpX9tLm4VbN8cYw3HdJ6sFg"  # 28 mixed characters, the shape of a generated value
+# (text, blocked) for both secret-value rules: what SH-03 added, and what must stay allowed.
+WIDER_SECRETS = [
+    ("postgresql://app:" + _RAND[:16] + "@db.example-host.com:5432/app", True),
+    ("mongodb+srv://app:" + _RAND[:12] + "@cluster0.abcde.mongodb.net/app", True),
+    ("postgresql://postgres:" + _RAND[:16] + "@localhost:5432/app", False),
+    ("postgresql://app:" + _RAND[:16] + "@db:5432/app", False),
+    ("postgresql://app:${DB_PASSWORD}@db.example-host.com/app", False),
+    ("postgres://user:password@db.example-host.com/app", False),
+    ("postgres://app:<password>@db.example-host.com/app", False),
+    (_jwt("service_role"), True),
+    (_jwt("authenticated"), True),
+    (_jwt("anon"), False),
+    ("aws_secret_access_key = " + (_RAND + _RAND)[:40], True),
+    ("sk_test_" + _RAND, True),
+    ("rk_test_" + _RAND, True),
+    ("whsec_" + _RAND, True),
+    ("STRIPE_SECRET=" + _RAND, True),
+    ('API_TOKEN: "' + _RAND + '"', True),
+    ("DB_PASSWORD=" + _RAND, True),
+    ("API_TOKEN=$OTHER_TOKEN", False),
+    ("API_TOKEN=your-api-token-goes-here-1234", False),
+    ("API_KEY=${{ secrets.API_KEY_FOR_DEPLOY_1 }}", False),
+    ("S3_ACCESS_KEY_ID=" + _RAND.upper(), False),
+    ("SECRET_KEY=django-insecure-" + _RAND, False),
+    ("token = " + _RAND, False),
+    ("MAX_TOKENS=4096", False),
+    ("TOKEN_FILE=path/to/some_directory/with-a-long-name.v2", False),
+]
+BASH += [("sdlc-secret-values-bash", "export X='" + t + "'", b) for t, b in WIDER_SECRETS]
+FILES += [("sdlc-secret-values", "src/config.ts", "// cfg\n" + t + "\n", b) for t, b in WIDER_SECRETS]
+
+
 class GuardrailsTest(ProjectTestCase):
     def setUp(self):
         super().setUp()
