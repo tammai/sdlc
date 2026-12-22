@@ -548,7 +548,13 @@ def full(root, feature, timeout=1800, whole=False):
     wrong = sdlc_scopes.codebase_problem(root, config)  # never a command in a folder config alone names (S-1)
     if wrong:
         failures.append(P.problem("codebase_invalid", wrong, target="config"))
-    for step in [] if wrong else scaffold.verify_plan(config)["verify"]:
+    steps = [] if wrong else scaffold.verify_plan(config)["verify"]
+    if not wrong and not why and not any(s["step"] == "test" for s in steps) and not branched_repos(root, feature):
+        # a pass with no suite proves each AC's test and nothing around it: say so, every run
+        notes.append(P.problem("no_test_command", "no test command in .sdlc/config.json (commands.test): the suite "
+                               "wasn't run, only each AC's own test ran, so a regression elsewhere would not show",
+                               fix="/sdlc:setup, or set commands.test", severity="warning"))
+    for step in steps:
         name = f"{step['scope'] or scaffold.ROOT_SCOPE} {step['step']}"
         code, out = run(step["run"], os.path.join(root, step["cwd"]), timeout,
                         tail=TEST_OUTPUT if step["step"] == "test" else 2000)

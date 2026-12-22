@@ -4,6 +4,14 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+Quality first ([ADR 0044](docs/adr/0044-quality-first-failure-modes-and-one-closing-reviewer.md), proposed):
+- **Track S names the awkward inputs before its criteria.** A damaged, malformed, empty or repeated value, wherever the code reads a file, a record or outside data, becomes a criterion with its test. On replayed fixes from this repo this was the step that separated the plugin's code from plain Claude's.
+- **One closing reviewer.** From round 2 a single `sdlc:code-reviewer` run checks the fixes for every failed code or security review, where each failed review ran again. Spec 03 SCO-FR-030.
+
+Fixes:
+- **A background command finishing no longer counts as your reply.** Claude Code sends its notice as a prompt, and the review-rounds hook granted another round on it; the trust anchor would have taken it as the prompt that accepts a notice. Both now ignore it. Spec 02 ORC-FR-018, spec 03 SCO-FR-030.
+- **`verify.py` says when it had no test command.** A pass with no `commands.test` proved each criterion's own test and nothing else, without a word; it now prints a note on every run. Spec 04 VER-FR-059.
+
 Features:
 - **The trust anchor watches the test lock.** The state file's `## Test lock` holds each M and L test file's hash from its red run, and the agent can write it: a removed line, or a weakened test's hash written over the old one, left verify and CI nothing to compare. A line gone or rehashed is now a notice naming the files, and a headless autopilot run stops on it; a line the red step adds passes without a word. CI can't close the same gap, since a feature usually lands in one commit: spec 04's Known gaps says so. Spec 04 VER-FR-058, spec 02 ORC-FR-018, wiki.
 

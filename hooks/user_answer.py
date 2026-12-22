@@ -63,6 +63,14 @@ def asks_queue_item(tool_input):
                for q in (tool_input or {}).get("questions") or [])
 
 
+def from_user(data):
+    """False for a prompt the harness wrote: Claude Code fires UserPromptSubmit when a background task ends, with a
+    prompt starting `<task-notification>`. A gate that takes the user's next message as their reply must not take
+    that one, or the agent's own background command lifts it."""
+    prompt = data.get("prompt")
+    return not (isinstance(prompt, str) and prompt.lstrip().startswith("<task-notification>"))
+
+
 def load(root):
     try:
         with open(os.path.join(root, STATE), encoding="utf-8") as f:

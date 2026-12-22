@@ -480,6 +480,8 @@ def main():
     root = vf.project_root(data.get("cwd"))
     if not root or event not in ("Stop", "UserPromptSubmit", "PostToolUse"):
         return
+    if event == "UserPromptSubmit" and not user_answer.from_user(data):
+        return  # a background task's notice: it tells the agent nothing and accepts nothing
     replied = event == "UserPromptSubmit" or bool(user_answer.answered(root, data, HEADER))
     if event == "PostToolUse" and not replied:
         return

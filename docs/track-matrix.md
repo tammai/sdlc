@@ -26,7 +26,7 @@ The same matrix as a table, with the step names in full:
 | 1.2 Ask until clear, one question at a time | · | ◐ | ◐ | ◐ | ◐ | ◐ |
 | 1.3 Brainstorming interview (`sdlc:brainstorming`) | · | · | · | · | ◐ | ◐ |
 | 1.4 Bug: failing test and root cause first | · | ◐ | ◐ | ◐ | ◐ | ◐ |
-| 1.5 Change file, short form | · | ● | ● | · | · | · |
+| 1.5 Change file, short form (S names the damaged, malformed, empty or repeated inputs as criteria) | · | ● | ● | · | · | · |
 | 1.6 Change file, full form (decisions, failure modes, out of scope) | · | · | · | ● | ● | ● |
 | 1.7 One acceptance test per criterion, written | · | ● | ● | ● | ● | ● |
 | 1.8 UI mapping against the design system | · | ◐ | ◐ | ◐ | ◐ | ◐ |

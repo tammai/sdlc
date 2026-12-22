@@ -68,6 +68,24 @@ class VerifyTest(ProjectTestCase):
         rec.setdefault("red", {})[ac] = {"at": "2026-10-27T00:00:00Z", "tree": "t", "exit": 1}
         self.write(".sdlc/.work/verify.json", json.dumps(rec))
 
+    def test_no_test_command_is_said_and_still_passes(self):
+        # 2026-12-22 audit: with no commands.test, verify printed PASS without a word that no suite ran
+        self.spec("AC-001")
+        self.plan([("AC-001", "tests/t.py › t", 'python3 -c "pass"')])
+        self.write("tests/t.py", "")
+        self.verify()  # the record takes the feature's name
+        self.write_red("AC-001")
+        code, out, _ = self.verify()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no test command", out)  # the fixture's config names one
+        self.write(".sdlc/config.json", json.dumps({"commands": {}}))
+        code, out, rec = self.verify()
+        self.assertEqual(code, 0, out)
+        self.assertIn("no test command", out)
+        self.assertIn("only each AC's own test ran", out)
+        code, out, _ = self.verify("--json")
+        self.assertIn("no_test_command", [p["code"] for p in json.loads(out)["problems"]])
+
     def test_every_ac_needs_a_red_record_and_a_passing_test(self):
         self.spec("AC-001", "AC-002")
         self.plan([("AC-001", "`tests/t.py` › ok", 'python3 -c "pass"'),  # a backticked path is still the path
