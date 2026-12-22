@@ -99,6 +99,16 @@ def secrets_read(input_data):
         return None
 
 
+def secrets_commit(input_data):
+    """The deny reason when a commit would add a local secrets file (hooks/secrets_commit.py); it holds in every mode
+    and in repos without .sdlc/, like the secrets guard; None on its own error."""
+    try:
+        import secrets_commit as guard
+        return guard.problem(input_data)
+    except Exception:
+        return None
+
+
 def main():
     """Main entry point for PreToolUse hook."""
     try:
@@ -111,7 +121,7 @@ def main():
             return
         import sdlc_scopes  # noqa: PLC0415
         # first: the read-only guard and the secrets guard hold in every mode
-        reason = role_guard_read_only(input_data) or secrets_read(input_data)
+        reason = role_guard_read_only(input_data) or secrets_read(input_data) or secrets_commit(input_data)
         # advisory: only a workbench's read-only guard still decides (it protects other teams' repos)
         advisory = not reason and sdlc_scopes.advisory_from(input_data.get("cwd"))
         reason = reason or (None if advisory else _unbranched_write(input_data)) or (
@@ -120,10 +130,6 @@ def main():
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                      "permissionDecisionReason": reason}}))
             return
-        if advisory:  # no hookify rules either
-            print(json.dumps({}))
-            return
-
         # Determine event type for filtering
         # For PreToolUse, we use tool_name to determine "bash" vs "file" event
         tool_name = input_data.get('tool_name', '')
@@ -135,7 +141,8 @@ def main():
         elif tool_name in ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']:
             event = 'file'
 
-        hookify_run.evaluate(event, input_data, extra_root=_target_repo(input_data))
+        # advisory: no process rules, but the guards (destructive commands, secret values) hold in every mode
+        hookify_run.evaluate(event, input_data, extra_root=_target_repo(input_data), guards_only=bool(advisory))
 
     except Exception:
         pass  # on its own error: allow, with no output

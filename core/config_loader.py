@@ -265,7 +265,7 @@ def find_project_root() -> str:
 
 
 def load_rules(event: Optional[str] = None, problems: Optional[List[str]] = None,
-               extra_root: Optional[str] = None) -> List[Rule]:
+               extra_root: Optional[str] = None, guards_only: bool = False) -> List[Rule]:
     """Load all hookify rules from .claude directory.
 
     Args:
@@ -274,16 +274,38 @@ def load_rules(event: Optional[str] = None, problems: Optional[List[str]] = None
             (see rule_problems), so the caller can report it instead of failing open silently.
         extra_root: Optional repo whose rules apply too (a call into an sdlc repo below a session started above
             it). Its enabled rules replace the project's enabled rules of the same name.
+        guards_only: Only the guards (GUARDS): what an advisory repo still runs.
 
     Returns:
         List of enabled Rule objects matching the event.
     """
-    rules = _load_rule_files(_rule_files(find_project_root()), event, problems)
+    files = _rule_files(find_project_root())
+    rules = _load_rule_files(files, event, problems)
     if extra_root:
-        extra = _load_rule_files(_rule_files(extra_root), event, problems)
+        more = _rule_files(extra_root)
+        extra = _load_rule_files(more, event, problems)
         names = {r.name for r in extra}
         rules = [r for r in rules if r.name not in names] + extra
+        files = files + more
+    # The guards hold from install (ADR 0046): the plugin's own copy of each one the project has no file for. A
+    # project file of that name, enabled or not, is the user's decision and stands in for it.
+    own = {_file_rule_name(f) for f in files}
+    rules += _load_rule_files([os.path.join(GUARDS_DIR, g + '.md') for g in GUARDS if g not in own], event, None)
+    if guards_only:
+        rules = [r for r in rules if r.name in GUARDS]
     return rules
+
+
+GUARDS = ('sdlc-dangerous-rm', 'sdlc-force-push-main', 'sdlc-secret-values', 'sdlc-secret-values-bash')
+GUARDS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'templates', 'project', 'hookify')
+
+
+def _file_rule_name(path: str) -> str:
+    """The rule a file holds, by its file name: `hookify.<name>.local.md` or `hookify/<name>.md`."""
+    base = os.path.basename(path)
+    if base.startswith('hookify.') and base.endswith('.local.md'):
+        return base[len('hookify.'):-len('.local.md')]
+    return base[:-len('.md')]
 
 
 def _load_rule_files(files: List[str], event: Optional[str], problems: Optional[List[str]]) -> List[Rule]:

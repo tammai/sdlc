@@ -8,6 +8,10 @@ Quality first ([ADR 0044](docs/adr/0044-quality-first-failure-modes-and-one-clos
 - **Track S names the awkward inputs before its criteria.** A damaged, malformed, empty or repeated value, wherever the code reads a file, a record or outside data, becomes a criterion with its test. On replayed fixes from this repo this was the step that separated the plugin's code from plain Claude's.
 - **One closing reviewer.** From round 2 a single `sdlc:code-reviewer` run checks the fixes for every failed code or security review, where each failed review ran again. Spec 03 SCO-FR-030.
 
+Guards from install ([ADR 0046](docs/adr/0046-guards-from-install-in-every-mode.md)):
+- **Four safety guards run without setup and in advisory mode:** `sdlc-dangerous-rm`, `sdlc-force-push-main`, `sdlc-secret-values` and `sdlc-secret-values-bash`. A repo that installed the plugin without `/sdlc:setup`, or runs advisory mode, now gets these blocks; a project rule file of the same name (enabled or not) still decides. Spec 06 GRD-FR-035.
+- **A commit that would add a secrets file is refused** (`.env*`, `.dev.vars*`, not `.example`/`.sample`), in every mode; a file git already tracks passes. Spec 06 GRD-FR-036.
+
 Fixes:
 - **A background command finishing no longer counts as your reply.** Claude Code sends its notice as a prompt, and the review-rounds hook granted another round on it; the trust anchor would have taken it as the prompt that accepts a notice. Both now ignore it. Spec 02 ORC-FR-018, spec 03 SCO-FR-030.
 - **A claimed pass needs its proof.** `state.py advance … --gate pass` out of Build or Review is refused without `--verified`, and `set … Status done` before Ship: both went through with verify failing. A move with no `--gate`, the repair for a wrong phase, still works and ticks nothing. Spec 12 CTL-FR-001.

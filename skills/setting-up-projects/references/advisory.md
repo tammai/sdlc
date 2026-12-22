@@ -1,6 +1,6 @@
 # Advisory mode and skipped steps
 
-Setup's first question: **full** (the whole workflow with its hooks and gates) or **advisory** (the skills and agents as aids, with no hook, gate or guardrail), for a team whose own workflow would conflict. Recommend full unless the user names such a workflow. Decision: `docs/adr/0030-modes-and-skips.md`.
+Setup's first question: **full** (the whole workflow with its hooks and gates) or **advisory** (the skills and agents as aids, with no gate or process rule; the safety guards against destructive commands and leaked secrets stay on), for a team whose own workflow would conflict. Recommend full unless the user names such a workflow. Decision: `docs/adr/0030-modes-and-skips.md`.
 
 ## Team mode (full mode)
 
@@ -27,5 +27,5 @@ Record every other step done with "advisory". That means no guardrails, lint, CI
 
 - `/sdlc:setup mode full|advisory` runs `$S mode …`.
 - A full project can skip named steps: `/sdlc:setup skip security-review|code-review|ui-review|pr` runs `$S skip …`, and `--clear` undoes it.
-- Advisory in a set-up repo silences the guardrails already installed (CI's own checks still run in CI) but doesn't remove their files; `$S mode` switches `.claude/rules/sdlc.md` to the advisory note and back while it is unedited. Say so; `/sdlc:eject` removes them.
+- Advisory in a set-up repo silences the guardrails already installed, except the four safety guards (`sdlc-dangerous-rm`, `sdlc-force-push-main`, `sdlc-secret-values`, `sdlc-secret-values-bash`) (CI's own checks still run in CI), but doesn't remove their files; `$S mode` switches `.claude/rules/sdlc.md` to the advisory note and back while it is unedited. Say so; `/sdlc:eject` removes them.
 - Either change toward fewer checks is shown to the user by the trust anchor at the turn's end, and their reply accepts it.
