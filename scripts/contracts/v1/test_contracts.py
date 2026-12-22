@@ -1,4 +1,4 @@
-# contracts-version: 1.3.0
+# contracts-version: 1.4.0
 """test_contracts.py — unit tests for contracts.py, one class per contract (C1–C7) plus the YAML subset.
 
   python3 contracts/v1/test_contracts.py                 # all
@@ -303,6 +303,14 @@ class TestC4Bundle(unittest.TestCase):
     def test_no_url_or_secret(self):
         url = HTTP_EXAMPLE.replace("path: /api/teams/ENG/issues", "path: /api/x?next=https://ref.example/a")
         self.assertTrue(has(errors(self.check(url)), "URL"))
+        for data in ("https://example.com/soup", "http://example.org", "https://EXAMPLE.net/a?b=1", "see https://example.com."):
+            ok = HTTP_EXAMPLE.replace('json: {title: "Fix login"}', 'json: {title: "%s"}' % data)
+            self.assertFalse(has(errors(self.check(ok)), "URL"), data)
+        for target in ("https://www.example.com/a", "https://example.com.evil.io/a", "https://example.com:8443/a",
+                       "https://example.com@evil.io/a", "https://user@example.com/a", "ftp://example.com/a",
+                       "https://example.io/a", "https://example.com/a and https://ref.example/b"):
+            bad = HTTP_EXAMPLE.replace('json: {title: "Fix login"}', 'json: {title: "%s"}' % target)
+            self.assertTrue(has(errors(self.check(bad)), "URL"), target)
         secret = HTTP_EXAMPLE.replace('json: {title: "Fix login"}',
                                       'json: {title: "Fix login"}, headers: {Authorization: "Bearer abcdef123456"}')
         self.assertTrue(has(errors(self.check(secret)), "secret"))
@@ -483,6 +491,15 @@ class TestC5Departures(unittest.TestCase):
         both = DEPARTURES_EXAMPLE + "  status: proposed\n"
         self.assertTrue(has(errors(self.check(both)), "proposed departure has no decided_by"))
 
+    def test_equiv_trace_rule_accepted_and_never_matches(self):
+        trace = DEPARTURES_EXAMPLE.replace('pointer: /key, rule: "regex:^[A-Z]{2,4}-\\\\d+$"',
+                                           'rule: "equiv-trace:invoices-total"')
+        self.assertNotEqual(trace, DEPARTURES_EXAMPLE)
+        self.assertEqual(self.check(trace), [])
+        self.assertFalse(C._rule_ok("equiv-trace:invoices-total", "equiv-trace:invoices-total", {}))
+        self.assertTrue(has(errors(self.check(trace.replace("equiv-trace:invoices-total", "equiv-trace:"))),
+                            "unknown rule equiv-trace:"))
+
     def test_fields(self):
         self.assertTrue(has(errors(self.check(DEPARTURES_EXAMPLE.replace("kind: simplification", "kind: whim"))), "kind"))
         self.assertTrue(has(errors(self.check(DEPARTURES_EXAMPLE.replace("id: D-004", "id: D4"))), "id"))
@@ -558,13 +575,13 @@ class TestC6Finding(unittest.TestCase):
                                                                     "result": "not run: spec question"})))
         self.assertTrue(has(errors(C.check_finding(make_finding(source="Bug Hunter"))), "source"))
 
-    def test_version_is_1_3_0(self):
-        self.assertEqual(C.VERSION, "1.3.0")
+    def test_version_is_1_3_1(self):
+        self.assertEqual(C.VERSION, "1.4.0")
         for name in sorted(os.listdir(HERE)):
             path = os.path.join(HERE, name)
             if os.path.isfile(path) and name != "MANIFEST" and C.header_for(name):
                 with open(path, encoding="utf-8") as f:
-                    self.assertIn("contracts-version: 1.3.0", f.read(300), name)
+                    self.assertIn("contracts-version: 1.4.0", f.read(300), name)
 
 
 COST = "\n".join([
