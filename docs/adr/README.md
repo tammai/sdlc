@@ -48,5 +48,6 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0042](0042-prompts-for-the-5-6-models.md) | Prompts for the 5.6 models: `/sdlc:code-review` runs the built-in review (a top-tier `code-reviewer` elsewhere), one line as each step starts, Haiku for Explore lookups only, Fable still by opt-in | Accepted |
 | [0043](0043-review-hook-reads-more-forms.md) | Review's budget hook reads more command forms (`time`, `NAME=value`, one step per line, more quick reads); its limit is unchanged | Accepted |
 | [0044](0044-quality-first-failure-modes-and-one-closing-reviewer.md) | Quality first: track S names failure modes as criteria, one closing reviewer from round 2, a background task's notice is no reply, verify says when it had no test command | Accepted |
+| [0045](0045-code-review-not-for-a-new-export-and-a-cut-closes-its-round.md) | A brand-new export alone fires no code review; a scope cut that only removes code needs no further review round | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.

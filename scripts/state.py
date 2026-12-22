@@ -327,6 +327,19 @@ def git_head(root):
     return git_line(root, "rev-parse", "--short", "HEAD") or "-"
 
 
+def new_export(root, base, item):
+    """A `## Public Surface` entry that is an export whose name no file held at Base: new code nothing calls yet, which
+    fires no code review by itself (ADR 0045). Anything else, or a Base git can't read, isn't: the review stays owed."""
+    m = SURFACE.match(item.strip().lstrip("-").strip())
+    words = re.findall(r"[A-Za-z_]\w*", m.group(2)) if m and m.group(1).lower() == "export" else []
+    base = (base or "").split()[0] if (base or "").strip() else ""
+    if not words or not re.fullmatch(r"[0-9a-fA-F]{7,40}", base):
+        return False
+    if gitq.run(root, "cat-file", "-e", base + "^{commit}")[0] != 0:
+        return False  # no repo or no such commit: unknown, so the review stays owed
+    return gitq.run(root, "grep", "-q", "-w", "-F", "-e", words[-1], base, "--", ".", ":!.sdlc")[0] == 1
+
+
 def review_owed(root, text):
     """The reviews a move from Build straight to Ship would skip on an M or L feature: the rows of the Review table
     (flow-build.md's Gate) the state file alone settles, minus the effective skips. [] in advisory mode, on S, or
@@ -339,7 +352,8 @@ def review_owed(root, text):
     if mode == "advisory":
         return []
     high = (field(text, "Risk") or "").lower() == "high"
-    surface = [i for i in section_items(text, "Public Surface") if i.strip("`").lower() != "none"]
+    surface = [i for i in section_items(text, "Public Surface") if i.strip("`").lower() != "none"
+               and not new_export(root, field(text, "Base"), i)]
     code = [why for why, hit in (("Track: L", (field(text, "Track") or "").upper() == "L"), ("Risk: high", high),
                                  ("a Public Surface", bool(surface))) if hit]
     owed = []
