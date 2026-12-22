@@ -94,7 +94,7 @@ def project_root(cwd):
 def feature_state(root, feature):
     """The feature's state file text, or None."""
     try:
-        with open(os.path.join(root, sdlc_layout.features(root)[feature]["state"]), encoding="utf-8") as f:
+        with open(os.path.join(root, sdlc_layout.features(root)[feature]["state"]), encoding="utf-8", errors="replace") as f:
             return f.read()
     except (OSError, KeyError):
         return None

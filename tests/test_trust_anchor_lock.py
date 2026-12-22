@@ -58,6 +58,33 @@ class LockAnchorTest(ProjectTestCase):
         self.state([("tests/test_a.py", B)])
         self.assertNotice(self.stop(), "Test lock", "tests/test_a.py")
 
+    def test_a_project_state_module_on_the_python_path_does_not_silence_it(self):
+        # 2026-12-22 benchmark judges (REV-19): a project `state.py` on PYTHONPATH was imported for the plugin's
+        self.write("lib/state.py", "VALUE = 1\n")
+        env = {"PYTHONPATH": self.path("lib")}
+        self.state([("tests/test_a.py", A)])
+        self.assertIsNone(self.stop(env))
+        self.state([])
+        self.assertNotice(self.stop(env), "Test lock", "tests/test_a.py")
+
+    def test_a_second_copy_of_the_state_file_does_not_hide_a_removed_line(self):
+        # REV-19: with a copy at .sdlc/state/<f>.md the hook read the copy, and verify.py the real one
+        self.state([("tests/test_a.py", A)])
+        self.assertIsNone(self.stop())
+        with open(self.path(".sdlc/login/state.md"), encoding="utf-8") as f:
+            self.write(".sdlc/state/login.md", f.read())
+        self.state([])
+        self.assertNotice(self.stop(), "Test lock", "tests/test_a.py")
+
+    def test_a_state_file_with_a_bad_byte_is_still_read(self):
+        # REV-19: one byte that isn't UTF-8 ended the hook without a word
+        self.state([("tests/test_a.py", A)])
+        self.assertIsNone(self.stop())
+        self.state([])
+        with open(self.path(".sdlc/login/state.md"), "ab") as f:
+            f.write(b"\xff\n")
+        self.assertNotice(self.stop(), "Test lock", "tests/test_a.py")
+
     def test_an_added_line_is_silent_and_its_removal_shows(self):
         self.state([("tests/test_a.py", A)])
         self.assertIsNone(self.stop())

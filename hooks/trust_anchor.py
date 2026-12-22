@@ -120,19 +120,26 @@ def commands(text):
     return json.dumps(watched, sort_keys=True)
 
 
+_STATE = None  # scripts/state.py, the one lock reader
+
+
 def _lock_entries(text):
     """`## Test lock` as `<file> sha256:<hash>` entries, read by verify.py's own reader (state.test_lock), so a line it
     can't read counts as gone."""
-    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
-    if scripts not in sys.path:
-        sys.path.append(scripts)
-    import state  # noqa: PLC0415  (scripts/: the one lock reader)
+    global _STATE
+    if _STATE is None:  # loaded by its path: a project's own `state.py` on PYTHONPATH must never stand in for it
+        import importlib.util  # noqa: PLC0415
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "state.py")
+        spec = importlib.util.spec_from_file_location("sdlc_state", path)
+        _STATE = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_STATE)
+    state = _STATE
     return sorted(f"{f} sha256:{sha}" for f, sha in state.test_lock(text))
 
 
 def read(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:  # a bad byte must not end the hook unheard
             return f.read()
     except OSError:
         return None

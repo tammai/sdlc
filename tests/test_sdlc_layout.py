@@ -24,14 +24,21 @@ class LayoutTest(ProjectTestCase):
                           ".sdlc/state/2026-10-23-PROJ-1-x/", "docs/sdlc/intents/2026-10-23-PROJ-1-x/",
                           "docs/sdlc/design-system.md"))
 
-    def test_features_reads_both_layouts_and_prefers_the_new_one(self):
+    def test_features_reads_both_layouts_and_prefers_the_one_paths_gives(self):
         self.write(".sdlc/old/state.md", "Status: done\n")
         self.write(".sdlc/both/state.md", "Status: active\n")
         self.write(".sdlc/state/both.md", "Status: active\n")
         self.write(".sdlc/lint/eslint.sdlc.mjs", "")
         f = sdlc_layout.features(self.root)
         self.assertEqual(sorted(f), ["both", "old"])
+        # a name in both: the layout `paths` gives, so the hooks read the file verify.py does (REV-19)
+        self.assertEqual((f["both"]["layout"], f["old"]["layout"]), ("legacy", "legacy"))
+        self.assertEqual(f["both"]["state"], sdlc_layout.paths(self.root, "both")["state"])
+        self.write(".sdlc/config.json", json.dumps({"docs_dir": "docs/sdlc"}))
+        os.makedirs(self.path("docs/sdlc"), exist_ok=True)
+        f = sdlc_layout.features(self.root)
         self.assertEqual((f["both"]["layout"], f["old"]["layout"]), ("new", "legacy"))
+        self.assertEqual(f["both"]["state"], sdlc_layout.paths(self.root, "both")["state"])
 
     def test_an_invalid_recorded_docs_dir_counts_as_legacy(self):
         self.write(".sdlc/config.json", json.dumps({"docs_dir": "../outside"}))
