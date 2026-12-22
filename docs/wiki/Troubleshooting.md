@@ -194,7 +194,7 @@ The router checks dispatches only while a feature (`Process: 3`) is `Status: act
 |---|---|
 | No model named | Name the tier's model (`sonnet` or `opus` by default). Exempt: forks, impeccable's own `impeccable-*` agents, read-only agents (Explore, Plan, code-explorer, claude-code-guide), `web-fetch`, `sdlc:code-reviewer` (its frontmatter says `opus`) while the top tier is `opus`, and any agent whose tier is `session` in config `models` |
 | Fable | Only on request: `/sdlc:setup models top=fable` for the repo, or `state.py set <feature> "Top model" fable` on **every** active feature (raises a notice, [R19](#r19-a-trust-anchor-notice-asks-for-your-ok)) |
-| Haiku | Denied everywhere. Use `sonnet` with `effort: high` |
+| Haiku | Allowed only for an Explore lookup, while the standard tier is `sonnet` or `session`. Otherwise use `sonnet` with `effort: high` |
 | Below the tier | Every review agent (code-reviewer, feature-reviewer, ui-reviewer, qa-tester, pr-test-analyzer, silent-failure-hunter), and team mode's `analyst`, needs the top tier's model (`opus` by default, `fable` when config `models` sets it), at every size; other dispatches need the standard tier's (`sonnet` by default) or above |
 
 Forks are never checked; they run on the session model. To keep Fable out of forks, don't run the session on Fable.

@@ -1,4 +1,4 @@
-"""hooks/model_router.py: subagent dispatches name a model, never haiku, and fable needs the user's opt-in."""
+"""hooks/model_router.py: subagent dispatches name a model, haiku only for an Explore lookup, and fable needs the user's opt-in."""
 import json
 import os
 import unittest
@@ -112,8 +112,23 @@ class ModelRouterTest(ProjectTestCase):
         # An omitted model inherits the session's: the strongest at hand for a search
         for agent in ("Explore", "Plan", "sdlc:code-explorer", "claude-code-guide"):
             self.assertIsNone(self.dispatch(subagent_type=agent), agent)
-        self.assertTrue(self.denied(subagent_type="Explore", model="haiku"))  # still never haiku
         self.assertTrue(self.denied(subagent_type="general-purpose"))  # an agent that writes still names one
+
+    def test_haiku_is_for_an_explore_lookup_only(self):
+        # ADR 0042: a simple lookup may run on haiku; everything that judges, plans or writes never does
+        for model in ("haiku", "claude-haiku-5-5"):
+            self.assertIsNone(self.dispatch(subagent_type="Explore", model=model), model)
+        for agent in ("Plan", "sdlc:code-explorer", "claude-code-guide", "general-purpose", "sdlc:builder",
+                      "sdlc:code-reviewer", "other:Explore"):
+            self.assertTrue(self.denied(subagent_type=agent, model="haiku"), agent)
+        self.models(standard="session")
+        self.assertIsNone(self.dispatch(subagent_type="Explore", model="haiku"))
+        self.models(standard="opus")  # a floor the user raised holds for lookups too
+        self.assertTrue(self.denied(subagent_type="Explore", model="haiku"))
+
+    def test_the_fable_denial_names_a_command_that_works(self):
+        reason = self.dispatch(subagent_type="general-purpose", model="fable")["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("models top=fable", reason)
 
     def test_top_fable_in_config_allows_fable_and_raises_the_review_floor(self):
         self.models(top="fable")

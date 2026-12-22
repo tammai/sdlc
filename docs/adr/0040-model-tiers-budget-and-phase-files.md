@@ -1,6 +1,6 @@
 # ADR 0040: Each model tier is config, Review's command budget is config, and each M and L phase is a file of its own
 
-- **Status:** Accepted, 2026-12-11. Amends [ADR 0011](0011-track-cost.md) (fixed model tiers), [ADR 0012](0012-enforced-prove-budget.md) (the fixed 120 s) and [ADR 0030](0030-modes-and-skips.md) (one more relaxing change the trust anchor shows).
+- **Status:** Accepted, 2026-12-11; amended by [ADR 0042](0042-prompts-for-the-5-6-models.md) (`haiku` may run an Explore lookup). Amends [ADR 0011](0011-track-cost.md) (fixed model tiers), [ADR 0012](0012-enforced-prove-budget.md) (the fixed 120 s) and [ADR 0030](0030-modes-and-skips.md) (one more relaxing change the trust anchor shows).
 - **Deciders:** Tâm Mai.
 
 ## Context

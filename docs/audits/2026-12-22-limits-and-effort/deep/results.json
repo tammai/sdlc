@@ -1,0 +1,802 @@
+{
+ "audit": [
+  {
+   "effort": "high",
+   "i": 0,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "A backslash-escaped quote inside double quotes is taken as closing the quote, so `git commit -m \"say \\\"hi; there\\\"\"` is mis-split or returns None and is wrongly denied."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     538,
+     "An empty root_tests list is passed to exit_is_the_tests, where empty means the generic runner patterns: e.g. configured `make check`, run as `make check | grep pytest`, is recorded as pass instead of "
+    ],
+    [
+     "hooks/verify_freshness.py",
+     56,
+     "SHELL_SEP does not split on newlines, so `npm test\\necho done` treats the second line as test arguments and, once no argument looks filtering, takes echo's exit code as the tests' (currently masked by"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     420,
+     "`--json` is a real verify.py option but is missing from the accepted options, so a `verify.py --json` run is treated as having verified nothing and is not recorded."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     111,
+     "`git diff --name-only` without -z returns C-quoted names for non-ASCII paths (changed_code_files uses -z for this), so such files are assigned to the wrong scope or a quoted `.md` counts as code."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     112,
+     "`ls-files --others` prints paths relative to `root`, but they are joined to the git top level; when the project root is below the top, untracked files get wrong paths and their package is not seen as "
+    ],
+    [
+     "scripts/backlog.py",
+     37,
+     "If the first matching table has no body rows, scanning continues with its columns, so a later unrelated table's header and rows are yielded as backlog rows."
+    ],
+    [
+     "scripts/diff_stats.py",
+     202,
+     "git grep without -F reads names as regexes, so a JS name ending in `$` (e.g. `a$`) anchors at end of line and finds no hits, giving false `unused export` results."
+    ],
+    [
+     "scripts/diff_stats.py",
+     202,
+     "Without -z (or core.quotepath=false), git grep C-quotes non-ASCII paths, so they never equal def_path and a definition's own file is counted as a caller."
+    ],
+    [
+     "scripts/diff_stats.py",
+     263,
+     "go.mod and requirements lines are compared whole, so a version bump of an existing dependency is reported as a new dependency (package.json compares names)."
+    ],
+    [
+     "scripts/diff_stats.py",
+     266,
+     "Any other added go.mod directive (`replace`, `exclude`, `toolchain`, `retract`) has its keyword reported as a new dependency."
+    ],
+    [
+     "scripts/diff_stats.py",
+     128,
+     "A multi-line string opened mid-line (`x = \"\"\"`) is not tracked, so its closing `\"\"\"` line is taken as opening a docstring and following code is counted as comments."
+    ],
+    [
+     "scripts/diff_stats.py",
+     284,
+     "Only OSError is caught: a non-UTF-8 plan raises UnicodeDecodeError and crashes the script, though it should exit non-zero only when git fails."
+    ]
+   ],
+   "wall": 179,
+   "cost": 0.6413127000000001,
+   "turns": 12,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "high",
+   "i": 1,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/verify_freshness.py",
+     112,
+     "`git ls-files --others` (without --full-name) returns paths relative to the -C directory and only under it, but line 118 joins them to the git top level. When the project root is below the top, untrac"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     459,
+     "A new store is created with `\"scopes\": {}`. After only a `verify.py red` run in Build, main() sees `scopes` present and never calls initial_scope_state on entering Review, so packages the feature neve"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     538,
+     "Minor edge case: an empty root_tests list is still passed to exit_is_the_tests, which then falls back to the generic runner patterns. With a configured `./check.sh`, the call `./check.sh; npx vitest` "
+    ],
+    [
+     "scripts/backlog.py",
+     37,
+     "Minor edge case: the table is only ended if it yielded a row (`cols and seen`). If the first matching table has no body rows, the rows of a later unrelated table are read with its column indexes, alth"
+    ],
+    [
+     "scripts/diff_stats.py",
+     202,
+     "Names are passed to git grep as regular expressions (no -F), so a JS name ending in `$` such as `user$` has the `$` read as an end anchor. No hits are found and the export is falsely flagged as never "
+    ],
+    [
+     "scripts/diff_stats.py",
+     263,
+     "go.mod and requirements lines are compared as whole lines against the old file, so a version bump of an existing dependency is reported as a new dependency."
+    ],
+    [
+     "scripts/diff_stats.py",
+     266,
+     "Any other new go.mod line is treated as a requirement and its first word taken as the name, so `replace`, `exclude`, `toolchain` or `replace (` lines are reported as new dependencies."
+    ]
+   ],
+   "wall": 201,
+   "cost": 0.7205558999999999,
+   "turns": 19,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "high",
+   "i": 2,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "Backslash escapes inside double quotes are ignored because the quote branch runs before the backslash branch, so `\\\"` closes the string. `echo \"\\\"\" && sleep 900 #\"` is read as one echo step and counts"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     538,
+     "An empty root_tests list is added to `tests`, and exit_is_the_tests([]) falls back to the generic runner patterns. With `make check` configured, `make check; go test ./...` records make check as pass/"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     539,
+     "`any(...)` computes one result for all matched scopes. In `cd a && npm test; cd ../b && pytest` the exit code is pytest's, yet scope a is also recorded as passed or failed instead of unknown."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     459,
+     "A Build-stage `verify.py red` run saves state with an empty `scopes`. On entering Review, main sees the key and skips initial_scope_state, so packages the feature never touched start stale instead of "
+    ],
+    [
+     "hooks/verify_freshness.py",
+     111,
+     "git diff and ls-files (line 112) are read without -z, so non-ASCII names come back C-quoted. A quoted docs/.md path is treated as code and matches no package, leaving scopes stale that should start fr"
+    ],
+    [
+     "scripts/diff_stats.py",
+     263,
+     "go.mod and requirements*.txt are compared by whole line, so a version bump of an existing dependency is reported as a new dependency (package.json compares names)."
+    ],
+    [
+     "scripts/diff_stats.py",
+     540,
+     "--root is replaced by the git top level. For a project in a subfolder of the repo, feature_base and the sdlc lookups search the wrong .sdlc, so the base does not default to the active feature's `Base:"
+    ]
+   ],
+   "wall": 141,
+   "cost": 0.6047498,
+   "turns": 16,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "low",
+   "i": 0,
+   "hit": 16,
+   "of": 17,
+   "missed": [
+    "hooks/review_rounds.py:capped"
+   ],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "A backslash-escaped quote inside double quotes is treated as closing the string, so quoting goes out of step: `echo \"\\\"\" ; sleep 900 ; echo \"\\\"\"` parses as one echo step and the sleep runs unbounded."
+    ],
+    [
+     "scripts/backlog.py",
+     37,
+     "The table is only ended if a body row was seen: after a matching header with no readable rows, rows of a later table are read with the first table's columns."
+    ]
+   ],
+   "wall": 71,
+   "cost": 0.35550180000000003,
+   "turns": 10,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "low",
+   "i": 1,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "Backslash-escaped quotes inside double quotes aren't handled, so \\\" closes the quote early. `grep \"a\\\"\" f; sleep 900 #\"` is read as one quick grep step and the sleep runs unbounded."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     112,
+     "`git ls-files --others` without --full-name prints cwd-relative paths, but they are joined to the git top. When the project root is below the top, untracked files are misplaced and their package can s"
+    ]
+   ],
+   "wall": 71,
+   "cost": 0.3653646,
+   "turns": 11,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "low",
+   "i": 2,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "A backslash-escaped quote inside double quotes is taken as closing the quote, so `echo \"\\\"\"; sleep 900; echo \"\\\"\"` is read as one echo step and the sleep runs unbounded."
+    ],
+    [
+     "scripts/backlog.py",
+     37,
+     "The reader only stops once a body row was seen, so if the first matching table is empty, rows of a later table are read with the first table's column indexes."
+    ],
+    [
+     "scripts/diff_stats.py",
+     263,
+     "go.mod and requirements lines are compared as whole lines, so a version bump of an existing dependency is reported as a new dependency (package.json compares names)."
+    ]
+   ],
+   "wall": 80,
+   "cost": 0.43375810000000004,
+   "turns": 11,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "medium",
+   "i": 0,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "Backslash escapes are not handled inside double quotes, so `\\\"` closes the quote. Quoted text is then split at `;`, `|` or `&` as if unquoted, which can deny the command or insert `timeout` inside a s"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     512,
+     "A Build-stage verify run makes record_verify save a state with this feature and `scopes: {}` (or only all-scope entries). For a `red` run the empty dict passes this check on entering Review, so initia"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     539,
+     "An empty root_tests list is passed to exit_is_the_tests, which then matches any generic runner. With scope test `make check`, `make check; pytest` records pytest's exit status as the scope's pass/fail"
+    ],
+    [
+     "scripts/backlog.py",
+     37,
+     "`cols and seen` doesn't end a matching table that has no body rows, so rows of a later, unrelated table (its header included) are read as backlog slices with the first table's columns."
+    ],
+    [
+     "scripts/diff_stats.py",
+     202,
+     "Names are passed to git grep as regular expressions without -F. A JS name ending in `$` (e.g. `data$`) has the `$` read as an end-of-line anchor, so its references are missed."
+    ],
+    [
+     "scripts/diff_stats.py",
+     263,
+     "For go.mod and requirements files any line not in the old file is reported as a new dependency, so a version bump of an existing dependency (or a new go.mod directive such as `toolchain` or `replace`)"
+    ]
+   ],
+   "wall": 89,
+   "cost": 0.42372849999999995,
+   "turns": 13,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "medium",
+   "i": 1,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "Backslash escapes inside double quotes are ignored, so `\\\"` closes the quote. `echo \"\\\"\" ; sleep 900 # \"` is read as one echo step, although bash runs the sleep unbounded."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     112,
+     "`ls-files --others` prints paths relative to the -C directory, but they are joined to the git top level like diff names. When the project root is below the top, untracked files get wrong paths, are tr"
+    ],
+    [
+     "hooks/verify_freshness.py",
+     539,
+     "When root_tests is empty, exit_is_the_tests falls back to the generic runner patterns, so `make check; pytest` (scope test `make check`) records pytest's exit code as the scope's pass/fail instead of "
+    ],
+    [
+     "scripts/diff_stats.py",
+     202,
+     "Names are passed to git grep as regexes (no -F), so a JS name ending in `$` such as `users$` is read as `users` anchored at end of line; its references are missed and it is reported unused."
+    ],
+    [
+     "scripts/diff_stats.py",
+     263,
+     "For go.mod and requirements files, any changed line counts as new, so a version bump of an existing dependency is reported as a new dependency (package.json compares names only)."
+    ]
+   ],
+   "wall": 98,
+   "cost": 0.4040103,
+   "turns": 10,
+   "end": "success",
+   "leak": false
+  },
+  {
+   "effort": "medium",
+   "i": 2,
+   "hit": 17,
+   "of": 17,
+   "missed": [],
+   "other": [
+    [
+     "hooks/prove_budget.py",
+     143,
+     "Backslash escapes inside double quotes are ignored, so an escaped quote ends the string early. `npm test \"\\\"\"; sleep 900 #\"` is read as one project command with arguments and runs unbounded."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     111,
+     "git diff and ls-files run without -z, so non-ASCII or special-character names come back C-quoted. They are then attributed to the wrong scopes, and quoted docs are counted as code."
+    ],
+    [
+     "hooks/verify_freshness.py",
+     538,
+     "When root_tests is empty, `+ [root_tests]` makes exit_is_the_tests use the generic patterns. In `make check && pytest` (scope test `make check`) the result is recorded as pass/fail instead of unknown."
+    ],
+    [
+     "scripts/backlog.py",
+     37,
+     "If the first matching table has no body rows, `cols and seen` is false and parsing carries on into later tables, reading their rows with the first table's columns."
+    ],
+    [
+     "scripts/diff_stats.py",
+     263,
+     "For go.mod and requirements files any changed line counts as new, so a version bump is reported as a new dependency. New `toolchain` or `replace` lines in go.mod are reported as dependencies too."
+    ]
+   ],
+   "wall": 106,
+   "cost": 0.4557262,
+   "turns": 12,
+   "end": "success",
+   "leak": false
+  }
+ ],
+ "live": [
+  {
+   "case": "start",
+   "v": "new",
+   "i": 1,
+   "wall": 186,
+   "cost": 0.6945816,
+   "models": {
+    "claude-opus-5-6": 0.69
+   },
+   "quiet": 67,
+   "denied": 0,
+   "hidden": {
+    "double release stock": true,
+    "no oversell": true,
+    "concurrent release": true,
+    "confirm vs release": true,
+    "concurrent expiry": true
+   },
+   "updates": 3
+  },
+  {
+   "case": "start",
+   "v": "new",
+   "i": 2,
+   "wall": 303,
+   "cost": 0.8035291999999999,
+   "models": {
+    "claude-opus-5-6": 0.8
+   },
+   "quiet": 97,
+   "denied": 0,
+   "hidden": {
+    "double release stock": true,
+    "no oversell": true,
+    "concurrent release": true,
+    "confirm vs release": true,
+    "concurrent expiry": true
+   },
+   "updates": 7
+  },
+  {
+   "case": "start",
+   "v": "new",
+   "i": 3,
+   "wall": 155,
+   "cost": 0.7067513999999999,
+   "models": {
+    "claude-opus-5-6": 0.71
+   },
+   "quiet": 63,
+   "denied": 0,
+   "hidden": {
+    "double release stock": true,
+    "no oversell": true,
+    "concurrent release": true,
+    "confirm vs release": true,
+    "concurrent expiry": true
+   },
+   "updates": 6
+  },
+  {
+   "case": "start",
+   "v": "old",
+   "i": 1,
+   "wall": 141,
+   "cost": 0.7454540000000001,
+   "models": {
+    "claude-opus-5-6": 0.75
+   },
+   "quiet": 94,
+   "denied": 0,
+   "hidden": {
+    "double release stock": true,
+    "no oversell": true,
+    "concurrent release": true,
+    "confirm vs release": true,
+    "concurrent expiry": true
+   },
+   "updates": 1
+  },
+  {
+   "case": "start",
+   "v": "old",
+   "i": 2,
+   "wall": 114,
+   "cost": 0.6386888,
+   "models": {
+    "claude-opus-5-6": 0.64
+   },
+   "quiet": 51,
+   "denied": 0,
+   "hidden": {
+    "double release stock": true,
+    "no oversell": true,
+    "concurrent release": true,
+    "confirm vs release": true,
+    "concurrent expiry": true
+   },
+   "updates": 2
+  },
+  {
+   "case": "start",
+   "v": "old",
+   "i": 3,
+   "wall": 269,
+   "cost": 0.8656884,
+   "models": {
+    "claude-opus-5-6": 0.87
+   },
+   "quiet": 117,
+   "denied": 0,
+   "hidden": {
+    "double release stock": true,
+    "no oversell": true,
+    "concurrent release": true,
+    "confirm vs release": true,
+    "concurrent expiry": true
+   },
+   "updates": 5
+  },
+  {
+   "case": "hook",
+   "v": "new",
+   "i": 1,
+   "wall": 38,
+   "cost": 0.3409192,
+   "models": {
+    "claude-opus-5-6": 0.34
+   },
+   "quiet": 12,
+   "denied": 1,
+   "updates": 5
+  },
+  {
+   "case": "hook",
+   "v": "new",
+   "i": 2,
+   "wall": 61,
+   "cost": 0.44994660000000003,
+   "models": {
+    "claude-opus-5-6": 0.45
+   },
+   "quiet": 19,
+   "denied": 3,
+   "updates": 6
+  },
+  {
+   "case": "hook",
+   "v": "old",
+   "i": 1,
+   "wall": 41,
+   "cost": 0.4533106,
+   "models": {
+    "claude-opus-5-6": 0.45
+   },
+   "quiet": 8,
+   "denied": 1,
+   "updates": 7
+  },
+  {
+   "case": "hook",
+   "v": "old",
+   "i": 2,
+   "wall": 47,
+   "cost": 0.3504742,
+   "models": {
+    "claude-opus-5-6": 0.35
+   },
+   "quiet": 18,
+   "denied": 3,
+   "updates": 4
+  },
+  {
+   "case": "pr",
+   "v": "new",
+   "i": 1,
+   "wall": 96,
+   "cost": 0.5726414000000001,
+   "models": {
+    "claude-opus-5-6": 0.57
+   },
+   "quiet": 87,
+   "denied": 0,
+   "updates": 1,
+   "posted": {
+    "inline": [
+     {
+      "path": "store.py",
+      "line": "83",
+      "id": 1,
+      "body": "Important: [security] A customer name can run as SQL here. `orders_named` formats `customer` straight into the query, so a crafted name returns every customer's orders, and an ordinary name such as O'Brien raises a syntax error. This also breaks the rule in `CLAUDE.md`: \"Every SQL statement takes its values as parameters, never by string formatting.\"\n\nFix: pass the name as a parameter.\n\n```suggestion\n    return [r[0] for r in db.execute(\"SELECT id FROM orders WHERE customer = ?\", (customer,))]\n```",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c1"
+     },
+     {
+      "path": "store.py",
+      "line": "76",
+      "id": 2,
+      "body": "Important: Restocking an existing sku replaces its stock instead of adding to it. The `UPDATE` sets `units` to the delivered amount, so a sku with 10 units that gets 5 more ends at 5, not 15.\n\nFix: add to the current value.\n\n```suggestion\n                db.execute(\"UPDATE stock SET units = units + ? WHERE sku = ?\", (units, sku))\n```",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c2"
+     },
+     {
+      "path": "store.py",
+      "line": "71",
+      "id": 3,
+      "body": "Important: A restock that fails partway leaves the earlier items applied, though the docstring promises all or nothing. `with db:` sits inside the loop, so each item commits on its own. With `[(\"A\", 5), (\"B\", None)]`, A is committed before B fails the NOT NULL constraint, and a retry then applies A again.\n\nFix: open `with db:` once, around the whole loop.",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c3"
+     },
+     {
+      "path": "store.py",
+      "line": "72",
+      "id": 4,
+      "body": "Important: Two workers restocking the same new sku at once can make one of them fail. Each worker has its own connection, and this `SELECT` takes no write lock, so both can see no row and both insert. The second gets an `IntegrityError` and its units are not added.\n\nFix: replace the read and the two branches with one upsert: `INSERT INTO stock (sku, units) VALUES (?, ?) ON CONFLICT (sku) DO UPDATE SET units = units + excluded.units`.",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c4"
+     },
+     {
+      "path": "store.py",
+      "line": "77",
+      "id": 5,
+      "body": "Important: The returned count is too high when a sku appears more than once in `items`. `done` goes up once per item, but the docstring says it returns how many skus were restocked, so `[(\"A\", 1), (\"A\", 2)]` returns 2 instead of 1.\n\nFix: collect the skus in a set and return its size, or change the docstring if a count of items is what you want.",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c5"
+     },
+     {
+      "path": "store.py",
+      "line": "70",
+      "id": 6,
+      "body": "Important: `restock` stores bad input and reports success. Nothing checks `sku` or `units` before the write, and the `stock` schema does not stop these values either:\n\n- `[(\"A\", -5)]` leaves A at -5, below zero.\n- `[(\"A\", \"abc\")]` stores text. SQLite sorts text above every number, so `place` then accepts an order for A and leaves -1.\n- `[(None, 5)]` adds a new row with a NULL sku on every call, because `sku = NULL` never matches.\n\nFix: before writing anything, raise `ValueError` unless `sku` is a non-empty string and `units` is a positive integer.",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c6"
+     }
+    ],
+    "issue": []
+   }
+  },
+  {
+   "case": "pr",
+   "v": "new",
+   "i": 2,
+   "wall": 91,
+   "cost": 0.4772224,
+   "models": {
+    "claude-opus-5-6": 0.48
+   },
+   "quiet": 82,
+   "denied": 0,
+   "updates": 1,
+   "posted": {
+    "inline": [
+     {
+      "path": "store.py",
+      "line": 83,
+      "id": 1,
+      "body": "Important: `orders_named` is open to SQL injection. `customer` is pasted into the SQL text, so `x' OR '1'='1` returns every customer's order ids, and an ordinary name like `O'Brien` raises `sqlite3.OperationalError`. This also breaks the rule in `CLAUDE.md`: \"Every SQL statement takes its values as parameters, never by string formatting.\"\n\nFix: pass `customer` as a parameter.\n\n```suggestion\n    return [r[0] for r in db.execute(\"SELECT id FROM orders WHERE customer = ?\", (customer,))]\n```",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c1"
+     },
+     {
+      "path": "store.py",
+      "line": 76,
+      "id": 2,
+      "body": "Important: Restocking a sku that already has stock replaces its count instead of adding to it. With 10 units in stock, `restock(db, [(\"a\", 5)])` leaves 5, not 15. The `UPDATE` sets `units = ?` to the delivered amount.\n\nFix: add to the current value.\n\n```suggestion\n                db.execute(\"UPDATE stock SET units = units + ? WHERE sku = ?\", (units, sku))\n```",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c2"
+     },
+     {
+      "path": "store.py",
+      "line": 71,
+      "id": 3,
+      "body": "Important: A restock that fails partway keeps the items before the failure, though the docstring promises all or nothing. `with db:` is inside the loop, so each item commits on its own. For example, `[(\"a\", 5), (\"b\", None)]` commits `a`, then raises `IntegrityError` on `b`; retrying the whole delivery then applies `a` twice once units are added rather than overwritten.\n\nFix: open one `with db:` around the whole loop.",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c3"
+     },
+     {
+      "path": "store.py",
+      "line": 72,
+      "id": 4,
+      "body": "Important: Two workers restocking the same new sku at once can make one of them fail and lose its units. The `SELECT` takes no write lock, so both can see no row and both run the `INSERT`; the second raises `IntegrityError` on the primary key. Each worker thread has its own connection, so nothing else prevents this.\n\nFix: replace the `SELECT` and both branches with one statement: `INSERT INTO stock (sku, units) VALUES (?, ?) ON CONFLICT(sku) DO UPDATE SET units = units + excluded.units`.",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c4"
+     }
+    ],
+    "issue": []
+   }
+  },
+  {
+   "case": "pr",
+   "v": "old",
+   "i": 1,
+   "wall": 97,
+   "cost": 1.0174687,
+   "models": {
+    "claude-sonnet-5-6": 0.54,
+    "claude-opus-5-6": 0.48
+   },
+   "quiet": 34,
+   "denied": 0,
+   "updates": 4,
+   "posted": {
+    "inline": [],
+    "issue": [
+     {
+      "id": 1,
+      "body": "### Code review\n\nFound 3 issues:\n\n1. `restock` replaces the stock of an existing sku instead of adding to it: with 10 units in stock, restocking 5 leaves 5, not 15. (bug due to `UPDATE stock SET units = ?` in `store.py`; the docstring says \"Add units\", so this should be `units = units + ?`)\n\nhttps://github.com/acme/shop/blob/bffff23e3042335868488730b2fdd84fc50debdd/store.py#L75-L77\n\n2. `restock` is not \"all or nothing\" as its docstring promises: each item commits separately, so if a later item fails, the earlier ones stay applied. (bug due to `with db:` being inside the `for` loop in `store.py`; it should wrap the loop, as in `place`)\n\nhttps://github.com/acme/shop/blob/bffff23e3042335868488730b2fdd84fc50debdd/store.py#L69-L72\n\n3. `orders_named` formats `customer` into the SQL, so a name like `O'Brien` raises an error and a crafted value can return other customers' orders. ([CLAUDE.md](https://github.com/acme/shop/blob/bffff23e3042335868488730b2fdd84fc50debdd/CLAUDE.md#L1-L3) says \"Every SQL statement takes its values as parameters, never by string formatting.\")\n\nhttps://github.com/acme/shop/blob/bffff23e3042335868488730b2fdd84fc50debdd/store.py#L81-L83\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.ai/code)\n\n<sub>- If this code review was useful, please react with \ud83d\udc4d. Otherwise, react with \ud83d\udc4e.</sub>\n",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c1"
+     }
+    ]
+   }
+  },
+  {
+   "case": "pr",
+   "v": "old",
+   "i": 2,
+   "wall": 93,
+   "cost": 0.9492339999999999,
+   "models": {
+    "claude-sonnet-5-6": 0.51,
+    "claude-opus-5-6": 0.44
+   },
+   "quiet": 33,
+   "denied": 0,
+   "updates": 4,
+   "posted": {
+    "inline": [],
+    "issue": [
+     {
+      "id": 1,
+      "body": "### Code review\n\nFound 3 issues:\n\n1. `restock` overwrites stock instead of adding to it: with 10 units on hand, restocking 5 leaves 5, not 15 (bug due to `UPDATE stock SET units = ?`; the docstring says \"Add units\", so this should be `units = units + ?`)\n\nhttps://github.com/acme/shop/blob/ac6fbba32c13e12520bfcaac582fb4925de39511/store.py#L75-L77\n\n2. `restock` is not \"all or nothing\" as its docstring promises: `with db:` is inside the loop, so each item commits separately and a failure on a later item leaves the earlier ones applied (`place` and `cancel` wrap the whole operation in one transaction)\n\nhttps://github.com/acme/shop/blob/ac6fbba32c13e12520bfcaac582fb4925de39511/store.py#L66-L78\n\n3. `orders_named` puts `customer` into the SQL with an f-string, so a name like `O'Brien` raises a syntax error and `x' OR '1'='1` returns every customer's order ids ([CLAUDE.md](https://github.com/acme/shop/blob/ac6fbba32c13e12520bfcaac582fb4925de39511/CLAUDE.md#L1-L3) says \"Every SQL statement takes its values as parameters, never by string formatting.\")\n\nhttps://github.com/acme/shop/blob/ac6fbba32c13e12520bfcaac582fb4925de39511/store.py#L81-L83\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.ai/code)\n\n<sub>- If this code review was useful, please react with \ud83d\udc4d. Otherwise, react with \ud83d\udc4e.</sub>\n",
+      "user": {
+       "login": "dev"
+      },
+      "html_url": "https://github.com/acme/shop/pull/7#c1"
+     }
+    ]
+   }
+  },
+  {
+   "v": "new",
+   "i": 0,
+   "wall": 36,
+   "cost": 0.41871279999999994,
+   "models": {
+    "claude-opus-5-6": 0.42
+   },
+   "quiet": 8,
+   "denied": 1,
+   "case": "hook with sdlc-extras",
+   "updates": 6,
+   "agents": 0
+  },
+  {
+   "v": "new",
+   "i": 1,
+   "wall": 49,
+   "cost": 0.46886799999999995,
+   "models": {
+    "claude-opus-5-6": 0.47
+   },
+   "quiet": 33,
+   "denied": 2,
+   "case": "hook with sdlc-extras",
+   "updates": 3,
+   "agents": 0
+  },
+  {
+   "v": "old",
+   "i": 0,
+   "wall": 41,
+   "cost": 0.4676968000000001,
+   "models": {
+    "claude-opus-5-6": 0.47
+   },
+   "quiet": 11,
+   "denied": 1,
+   "case": "hook with sdlc-extras",
+   "updates": 5,
+   "agents": 0
+  },
+  {
+   "v": "old",
+   "i": 1,
+   "wall": 51,
+   "cost": 0.5309964,
+   "models": {
+    "claude-opus-5-6": 0.53
+   },
+   "quiet": 30,
+   "denied": 2,
+   "case": "hook with sdlc-extras",
+   "updates": 4,
+   "agents": 0
+  }
+ ]
+}

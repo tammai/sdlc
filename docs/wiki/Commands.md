@@ -15,7 +15,7 @@
 | `/sdlc:prune [--older-than 45d]` | Delete the working files of merged, finished features; keeps the change file and state. Asks first, one commit |
 | `/sdlc:context-diet` | Propose turning off plugins and skills this project doesn't need, in `.claude/settings.local.json`, after you approve. Any repo, Claude Code only |
 | `/sdlc:review-pr [review-aspects]` | Local pre-PR review of the diff with the right agents for it |
-| `/sdlc:code-review` | Review a GitHub PR (needs `gh`) |
+| `/sdlc:code-review` | Review a GitHub PR and comment on it (needs `gh`): Claude Code's built-in review, or one top-tier reviewer on other agents |
 | `/sdlc:commit`, `/sdlc:commit-push-pr`, `/sdlc:clean-gone` | Git helpers |
 | `/sdlc:revise-claude-md`, `/sdlc:knowledge-audit` | Promote lessons; keep always-loaded context small |
 | `/sdlc:hookify` | Turn repeated corrections into rules |

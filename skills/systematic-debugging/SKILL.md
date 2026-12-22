@@ -9,15 +9,13 @@ description: Finds a failure's root cause before any fix by reproducing, isolati
 
 **Core principle:** ALWAYS find root cause before attempting fixes. Symptom fixes are failure.
 
-**Violating the letter of this process is violating the spirit of debugging.**
-
 ## The Iron Law
 
 ```
 NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST
 ```
 
-If you haven't completed Phase 1, you cannot propose fixes.
+A fix proposed before the cause is known is a guess: label it as one.
 
 ## When to Use
 
@@ -43,7 +41,7 @@ Use for ANY technical issue:
 
 ## The Four Phases
 
-You MUST complete each phase before proceeding to the next.
+Find the cause (phases 1 to 3) before fixing it (phase 4). When the evidence already names the cause, say what it is and go to phase 4.
 
 ### Phase 1: Root Cause Investigation
 
@@ -272,7 +270,7 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 3. Implement appropriate handling (retry, timeout, error message)
 4. Add monitoring/logging for future investigation
 
-**But:** 95% of "no root cause" cases are incomplete investigation.
+Before settling on this, name what you checked and what you couldn't.
 
 ## Supporting Techniques
 

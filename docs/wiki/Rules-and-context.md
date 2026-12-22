@@ -4,7 +4,7 @@
 
 **When:** you've corrected the same thing twice, **and** a pattern in a command, file edit, prompt or stop can catch it. Write a hookify rule instead of more prose.
 
-1. Run `/sdlc:hookify <description>`, or run it with no arguments to scan the session for candidates (with `sdlc-extras`, its `conversation-analyzer` agent does the scan).
+1. Run `/sdlc:hookify <description>`, or run it with no arguments to scan the session for candidates (it reads its own conversation; for an earlier session's transcript file, `sdlc-extras`' `conversation-analyzer` agent does the scan).
 2. Rules live in `.claude/hookify/<name>.md` (team, committed) or `.claude/hookify.<name>.local.md` (personal, git-ignored).
 3. A rule has an `event` (`bash`, `file`, `stop`, `prompt`, `all`), an `action` (`warn` or `block`) and conditions. For syntax, see the `sdlc:hookify` skill's `references/rule-syntax.md`.
 4. To manage rules: with `sdlc-extras`, `/sdlc-extras:hookify-list` and `/sdlc-extras:hookify-configure`. Without it, edit `enabled:` in the file.

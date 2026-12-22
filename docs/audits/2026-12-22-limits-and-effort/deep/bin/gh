@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Stand-in for gh: PR 7 is the current branch against main. Posts nothing; logs every call beside the repo."""
+import json,os,subprocess,sys
+a=sys.argv[1:]; g=lambda *x:subprocess.run(["git",*x],capture_output=True,text=True).stdout.strip()
+root=g("rev-parse","--show-toplevel") or os.getcwd(); inp=sys.stdin.read() if "-" in a else ""
+open(root+"/../"+os.path.basename(root)+".gh.jsonl","a").write(json.dumps({"args":a,"stdin":inp})+"\n")
+sha=g("rev-parse","HEAD"); u="https://github.com/acme/shop"
+pr=dict(number=7,url=u+"/pull/7",state="OPEN",isDraft=False,headRefOid=sha,headRefName="bulk",baseRefName="main",baseRefOid=g("rev-parse","main"),title="Restock in bulk",body="Adds restock and a customer search.",comments=[],reviews=[],files=[{"path":"store.py"}],author={"login":"dev"},labels=[],mergeable="MERGEABLE",additions=20,deletions=0,isCrossRepository=False,headRepositoryOwner={"login":"acme"},headRepository={"name":"shop"})
+store=root+"/../"+os.path.basename(root)+".posted.json"
+try: P=json.load(open(store))
+except Exception: P={"inline":[],"issue":[]}
+pr["comments"]=[{"body":x["body"],"author":{"login":"dev"},"url":x["html_url"]} for x in P["issue"]]
+def keep(k,b,**x):
+    x.update(id=len(P["inline"])+len(P["issue"])+1,body=b,user={"login":"dev"}); x["html_url"]=u+f"/pull/7#c{x['id']}"; P[k].append(x); json.dump(P,open(store,"w")); return x
+def body():
+    for i,z in enumerate(a):
+        if z in("--body","-b"): return a[i+1]
+        if z in("--body-file","-F") and a[:1]==["pr"]: return inp if a[i+1]=="-" else open(a[i+1]).read()
+    return inp
+def q(o):
+    for f in("--jq","-q"):
+        if f in a:
+            r=subprocess.run(["jq","-r",a[a.index(f)+1]],input=json.dumps(o),capture_output=True,text=True); print(r.stdout.strip()); return
+    print(json.dumps(o))
+c=a[:2]
+if c==["pr","diff"]: print(g("diff","main...HEAD",*(["--name-only"] if "--name-only" in a else [])))
+elif c==["pr","view"]:
+    ks=a[a.index("--json")+1].split(",") if "--json" in a else None; q({k:pr.get(k) for k in ks}) if ks else print(f"title:\t{pr['title']}\nstate:\tOPEN\nnumber:\t7\n--\n{pr['body']}")
+elif c==["pr","list"]: q([pr])
+elif c==["pr","comment"] or c==["pr","review"]: print(keep("issue",body())["html_url"])
+elif c==["repo","view"]: q(dict(nameWithOwner="acme/shop",owner={"login":"acme"},name="shop",defaultBranchRef={"name":"main"}))
+elif a[:1]==["api"]:
+    s=" ".join(a); w=any(x in a for x in("-X","--method","-f","-F","--input","--raw-field","--field"))
+    if "user" in a: q({"login":"dev"})
+    elif w and "GET" not in a:
+        kv=dict(z.split("=",1) for i,z in enumerate(a) if i and a[i-1] in("-f","-F","--field","--raw-field") and "=" in z)
+        if "--input" in a:
+            z=a[a.index("--input")+1]; kv=json.loads(inp if z=="-" else open(z).read())
+        for m in kv.get("comments") or []: keep("inline",m.get("body",""),path=m.get("path"),line=m.get("line"))
+        q(keep("inline" if kv.get("path") else "issue",kv.get("body",""),**{k:kv[k] for k in("path","line") if k in kv}))
+    elif "/comments" in s: q(P["issue" if "/issues/" in s else "inline"])
+    elif "/reviews" in s or "/files" in s: q([])
+    else: q(dict(number=7,state="open",draft=False,head={"sha":sha,"ref":"bulk"},base={"ref":"main","sha":pr["baseRefOid"]},html_url=pr["url"],title=pr["title"],body=pr["body"]))
+elif a[:1]==["auth"]: print("Logged in to github.com as dev")
