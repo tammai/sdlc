@@ -5,6 +5,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 ## Unreleased
 
 Fixes:
+- **In a monorepo, the command the stale-tests block names now clears it.** `cd <package> && <test command>` from the repo root was not counted: Claude Code gives the hook the folder after the command, so the `cd` was applied twice and only a second run from inside the package counted (found by the 3.34.0 smoke test). The hook now reads the folder the call started in. Free-drive's commit gate reads it too. Spec 04 VER-FR-016.
+
+Fixes:
 - **Free-drive's commit gate covers a commit that names its files.** `git commit -m … -- <paths>` with nothing staged skipped the test check and the WIP count (found by the 3.34.0 smoke test); the gate now counts every changed tracked file. The word `add` in a commit message no longer reads as `git add`, here and in the secrets-file commit check.
 
 Quality first ([ADR 0044](docs/adr/0044-quality-first-failure-modes-and-one-closing-reviewer.md)):

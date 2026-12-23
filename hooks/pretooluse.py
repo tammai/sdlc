@@ -129,6 +129,9 @@ def main():
                                                      "permissionDecisionReason": reason}} if reason else {}))
             return
         import sdlc_scopes  # noqa: PLC0415
+        if input_data.get("tool_name") in ("Bash", "PowerShell"):
+            import call_cwd  # noqa: PLC0415  (sdlc patch: the Post hooks need the folder the call started in)
+            call_cwd.record(input_data)
         # first: the read-only guard and the secrets guard hold in every mode
         reason = role_guard_read_only(input_data) or secrets_read(input_data) or secrets_commit(input_data)
         # advisory: only a workbench's read-only guard still decides (it protects other teams' repos)
