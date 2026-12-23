@@ -12,7 +12,9 @@ turn already sent back) ends it whatever the reply. Any error, a missing transcr
 import json
 import os
 import sys
+import time
 
+WAIT = 3.0  # seconds to wait for a reply the transcript doesn't hold yet
 TAIL = 4 * 1024 * 1024  # the transcript's last bytes read: a turn's doctor call and reply are near the end
 
 
@@ -47,8 +49,9 @@ def turn(path):
     return entries[start + 1:]
 
 
-def owed(entries):
-    """The table rows the last doctor --format md call printed that the reply after it doesn't hold, or []."""
+def owed(entries, last=""):
+    """The table rows the last doctor --format md call printed that the reply after it doesn't hold, or []; None
+    while no reply follows the table."""
     calls, table, reply = set(), None, []
     for e in entries:
         content = (e.get("message") or {}).get("content")
@@ -65,6 +68,9 @@ def owed(entries):
                 reply.append(c.get("text") or "")
     if not table:
         return []
+    reply.append(last)  # Stop's own `last_assistant_message`: the reply, whether or not the transcript has it yet
+    if not "".join(reply).strip():
+        return None  # no reply after the table yet
     said = " ".join(" ".join(reply).split())
     rows = [" ".join(line.split()) for line in table.splitlines() if line.startswith("| ") and "---" not in line]
     return [r for r in rows if r not in said]
@@ -77,7 +83,19 @@ def main():
     path = data.get("transcript_path")
     if not path or not os.path.isfile(path):
         return
-    missing = owed(turn(path))
+    last = data.get("last_assistant_message")
+    last = last if isinstance(last, str) else ""
+    missing = owed(turn(path), last)
+    # Claude Code can run Stop before the reply's entry is in the transcript (3.35.1 smoke B2: a reply that held
+    # the whole table was sent back, and in the rerun the entry still wasn't there after 3 s). The input's
+    # `last_assistant_message` is the reply; the wait is only for a Claude Code that doesn't send it
+    waited = 0.0
+    while missing is None and waited < WAIT:
+        time.sleep(0.25)
+        waited += 0.25
+        missing = owed(turn(path), last)
+    if missing is None:
+        missing = ["the table (the reply has no text)"]
     if missing:
         print(json.dumps({"decision": "block", "reason": (
             "sdlc: /sdlc:doctor's reply starts with the table doctor.py printed, copied unchanged (every row, the ✅ "

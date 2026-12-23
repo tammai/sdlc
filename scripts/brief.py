@@ -148,7 +148,12 @@ def rules(root):
         items = given.get(doc)
         if isinstance(items, list) and any(isinstance(x, str) and x.strip() for x in items):
             lines += [f"{doc}:"] + [f"- {x.strip()}" for x in items if isinstance(x, str) and x.strip()]
-    return section("project rules (.sdlc/config.json `rules`)", "\n".join(lines)) if lines else None
+    if not lines:
+        return None
+    # 3.35.1 smoke E7: a rule was dropped for the one task it didn't fit, without a word
+    lines.append("Each rule holds for every task, section or finding of its document. Where one can't apply, write "
+                 "`n/a: <why>` in that place; never leave it out silently.")
+    return section("project rules (.sdlc/config.json `rules`)", "\n".join(lines))
 
 
 GRAPH = "graphify-out/graph.json"  # a code graph the graphify tool built, when the user runs it; sdlc never builds one

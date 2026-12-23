@@ -123,16 +123,17 @@ def area_paths(root, base):
 def fired(root, base, high=False):
     """Why a security review fires, from what a script can read, or None: `Risk: high`, a changed path in a
     sensitive or migration area, or added code of one of the four kinds."""
-    if high:
-        return "Risk: high"
+    # the rating is the agent's own, written at intake: say where it is, and what in the diff fires too, so a
+    # refusal gives something to look at (3.35.0 smoke: "Risk: high" alone)
+    rated = "`Risk: high` in the state file (rated when the change was sized)" if high else None
     base = (base or "").strip().strip("`").split()[0] if (base or "").strip() else ""
     if not re.fullmatch(r"[0-9a-fA-F]{7,40}", base) or gitq.run(root, "cat-file", "-e", base + "^{commit}")[0] != 0:
-        return None
+        return rated
     paths = area_paths(root, base)
-    if paths:
-        return f"a sensitive or migration area: {', '.join(paths[:3])}"
-    found = read(root, base)
-    return f"the change adds {summary(found)}" if found else None
+    found = [] if paths else read(root, base)
+    seen = f"a sensitive or migration area: {', '.join(paths[:3])}" if paths else \
+        f"the change adds {summary(found)}" if found else None
+    return f"{rated}; {seen}" if rated and seen else rated or seen
 
 
 def summary(found):

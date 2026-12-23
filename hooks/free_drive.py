@@ -27,7 +27,7 @@ LOG = ".sdlc/.work/free-drive.jsonl"
 SENTENCE = ("sdlc free-drive: if this turn changes code, first name the inputs the request doesn't: a damaged, "
             "malformed, empty or repeated value wherever the code reads a file, a record or outside data. Write a "
             "test for each that applies and see it fail, then write the code.")
-WIP = re.compile(r"""(?:-m|--message)[=\s]*["']?\s*WIP\b""", re.I)
+WIP = re.compile(r"""(?:-[a-zA-Z]*m|--message)[=\s]*["']?\s*WIP\b""", re.I)
 # `add` or `stage` as git's own subcommand: the word in a commit message stages nothing
 ALSO_STAGES = re.compile(r"\bgit(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+(?:add|stage)\b|\bcommit\b[^;&|\n]*\s(-[a-zA-Z]*a[a-zA-Z]*|--all)(\s|$)")
 REVIEWERS = ("security-reviewer", "code-reviewer")
@@ -143,6 +143,16 @@ def _signals(root, code):
     return f"adds {security_signals.summary(found)}" if found else None
 
 
+def _writes_first(command):
+    """The command runs something other than git or cd before its commit: the gate runs before the command, so
+    what that part writes isn't in the tree it judges (3.35.1 smoke D7: `printf … >> src.js && git add … && git
+    commit` went through with the tests failing). Only the text before the commit is read, never its message."""
+    import git_commands  # noqa: PLC0415
+    before = command[:git_commands.GIT_COMMIT_RE.search(command).start()]
+    parts = [p.strip().lstrip("( ") for p in re.split(r"&&|\|\||[;|\n]", before)]
+    return any(p and not re.match(r"(?:git|cd)(?:\s|$)", p) for p in parts)
+
+
 def commit_problem(data):
     """The deny reason for a `git commit` in an advisory repo, or None."""
     if data.get("tool_name") not in vf.SHELL_TOOLS:
@@ -154,6 +164,11 @@ def commit_problem(data):
     root = root_of(data)
     if not root:
         return None
+    if _writes_first(command) and not WIP.search(command):
+        _log(root, "held", why="tests")
+        return ("sdlc free-drive: this command changes files and commits them in one go, so the tests can't be "
+                "checked against what it commits. Make the change first, then run the commit as its own command "
+                "(`git add` and `cd` may go with it). To commit unfinished work, start the message with `WIP`.")
     code = [f for f in _staged(root, command) if vf.is_code_file(root, os.path.join(root, f))]
     if not code:
         return None

@@ -81,3 +81,7 @@
 - 2026-12-23 update knowledge/gotchas/hook-inputs.md — PostToolUse's cwd is the folder after the command; read call_cwd.before (from the 3.34.0 smoke test, G4)
 - 2026-12-23 update knowledge/gotchas/hook-inputs.md — a transcript's first timestamp is the session's start (from 3.35.0 release distill)
 - 2026-12-23 update knowledge/gotchas/hooks-read-command-text.md — judge what a command would remove when its words fire too often; measure a code-line pattern on history too (from 3.35.0 release distill)
+- 2026-12-23 update knowledge/gotchas/hook-inputs.md — Stop can run before the reply's transcript entry is written (from the 3.35.1 smoke test, B2)
+- 2026-12-23 update knowledge/gotchas/hook-inputs.md — Stop's input carries the reply as last_assistant_message; the transcript can lack it for seconds (from the 3.35.1 smoke rerun)
+- 2026-12-23 update knowledge/gotchas/hooks-read-command-text.md — a PreToolUse gate judges the tree before the command runs; hold a write-then-commit command (from the 3.35.1 smoke test, D7)
+- 2026-12-23 update .claude/rules/hooks.md — a record that makes a hook refuse needs an exit on every path the instructions allow (from 3.35.1 release distill)
