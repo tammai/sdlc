@@ -43,6 +43,7 @@ sdlc/
 │   ├── secrets_guard.py     denies reads and recursive searches that would print a local .env or .dev.vars into chat (original)
 │   ├── free_drive.py        an advisory repo's prompt sentence, commit gate on the tests, one review on a sensitive diff, summary (original)
 │   ├── secrets_commit.py    denies a commit that would add a local .env or .dev.vars git doesn't track yet (original)
+│   ├── call_cwd.py          keeps the folder a shell call started in, for the hooks that run after it (original)
 │   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored; pretooluse.py also runs the sdlc guards)
 │   ├── hookify_run.py       the one hookify event run those three entry points share (patch on vendored)
 │   ├── sg-python.sh         the launcher that starts every hook with a working Python 3 (vendored from security-guidance, patched)

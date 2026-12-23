@@ -496,6 +496,9 @@ def record_verify(root, feature, runs, exit_result=None):
 def main():
     data = json.load(sys.stdin)
     event = data.get("hook_event_name", "")
+    if event in ("PostToolUse", "PostToolUseFailure") and data.get("tool_name") in SHELL_TOOLS:
+        import call_cwd  # noqa: PLC0415  (the payload's cwd is the folder after the command)
+        data["cwd"] = call_cwd.before(data)
     global _root
     root = _root = project_root(data.get("cwd"))
     import sdlc_scopes  # noqa: PLC0415

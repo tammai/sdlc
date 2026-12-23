@@ -378,6 +378,27 @@ class VerifyFreshnessTest(ProjectTestCase):
         self.bash("cd 'apps/web' && pnpm test")
         self.assertAllows()
 
+    def test_a_cd_that_carries_over_is_not_applied_twice(self):
+        # 3.34.0 smoke G4, then checked live: PostToolUse's cwd is the folder after the command, so `cd apps/web &&
+        # pnpm test` from the root arrived with cwd apps/web and was read as apps/web/apps/web
+        self.monorepo()
+        pre = os.path.join(os.path.dirname(HOOK[-1]), "pretooluse.py")
+
+        def call(n, command, before, after):
+            base = {"cwd": self.path(before), "tool_name": "Bash", "tool_input": {"command": command},
+                    "tool_use_id": f"toolu_{n}"}
+            run_hook(["python3", pre], dict(base, hook_event_name="PreToolUse"), self.root,
+                     env_extra={"CLAUDE_PROJECT_DIR": self.root})
+            run_hook(HOOK, dict(base, hook_event_name="PostToolUse", cwd=self.path(after), tool_response={}),
+                     self.root, env_extra={"CLAUDE_PROJECT_DIR": self.root})
+
+        call(1, "cd apps/web && pnpm test", ".", "apps/web")
+        reason = self.assertBlocks()["reason"]
+        self.assertNotIn("web:", reason)
+        self.assertIn("api:", reason)
+        call(2, "cd ../../services/api && go test ./...", "apps/web", "services/api")
+        self.assertAllows()
+
     def test_session_cwd_counts_as_the_run_directory(self):
         self.monorepo()
         self.bash("cd services/api && go test ./...")
