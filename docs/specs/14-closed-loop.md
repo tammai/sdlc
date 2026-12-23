@@ -12,7 +12,7 @@ Close sdlc into a loop that runs itself between the owner's decisions: work come
 |---|---|
 | The loop starts only when someone types a request | `/sdlc:start` takes a request or a ticket link; nothing reads issues, `todo.md` or a code-health report on its own. |
 | Work sdlc already finds is left lying | Review leftovers go to `<docs>/todo.md`, `/sdlc:code-health` writes `CH-n` findings, a blocked part adds an open question; none of them becomes the next change unless someone copies it into `/sdlc:start`. |
-| The loop ends at an open PR | Ship stops at `PR <url> open, local and CI green` and asks `Merge now?`. `/sdlc:deploy` runs only on request; Operate was removed (`skills/orchestrator/references/operate.md`) and the PRD lists "Operating production" as a non-goal. |
+| The loop ends at an open PR | Ship stops at `PR <url> open, local and CI green` and asks `Merge now?`. `/sdlc:deploy` runs only on request; Operate was removed and the PRD lists "Operating production" as a non-goal. |
 | Nobody checks a change after it lands | The acceptance tests prove the change on its branch. Nothing reruns them on the default branch after merge, reads the deploy's smoke test back, or notices the linked issue reopened. |
 | Autopilot covers only parts of one feature | `autopilot.py` runs the backlog slices of a feature already defined; a fresh request has no headless start. |
 | An approval an agent can write is only a notice | `.sdlc/.work/approvals.json` is agent-writable: "no store a same-user agent can't reach exists without a second process" (spec 02 Known gaps, Limitations). |

@@ -19,7 +19,6 @@ agents/
 commands/
 core/
 hooks/
-knowledge/
 skills/
 templates/
 

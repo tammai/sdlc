@@ -47,7 +47,8 @@ LOCAL_SETTINGS = ".claude/settings.local.json"
 GITIGNORE = ".gitignore"
 PLUGIN_MERGE = LOCAL_SETTINGS + "#plugin"  # lock key for the plugin-enablement keys we add to settings.local.json
 TEAM_PLUGIN_MERGE = SETTINGS + "#plugin"  # the ones enable-plugin --team (or a setup before 2.0.1) added there
-MARKETPLACE = ("sdlc", {"source": {"source": "github", "repo": "tammai/sdlc"}})
+# `dist` holds only the files the plugins run on, rebuilt at each release; the README installs from it
+MARKETPLACE = ("sdlc", {"source": {"source": "github", "repo": "tammai/sdlc", "ref": "dist"}})
 PLUGIN_KEY = "sdlc@sdlc"
 AGENTS = "AGENTS.md"
 AGENTS_MERGE = AGENTS + "#sdlc"  # lock key for the managed block in AGENTS.md
@@ -2658,6 +2659,20 @@ def installed_plugins():
     return records if isinstance(records, dict) else {}
 
 
+def marketplace_source():
+    """The sdlc marketplace as a project's settings should name it: the way this machine added it (the whole repo, or
+    its `dist` branch), so one name never has two sources; `dist` when the machine has no record of it. Only the
+    repo's own name and a branch are taken from the record."""
+    known = read_json(os.path.join(claude_config_dir(), "plugins", "known_marketplaces.json"), {})
+    entry = known.get(MARKETPLACE[0]) if isinstance(known, dict) else None
+    source = entry.get("source") if isinstance(entry, dict) else None
+    ours = MARKETPLACE[1]["source"]
+    if not isinstance(source, dict) or any(source.get(k) != ours[k] for k in ("source", "repo")):
+        return MARKETPLACE[1]
+    ref = source.get("ref")
+    return {"source": dict({k: ours[k] for k in ("source", "repo")}, **({"ref": ref} if isinstance(ref, str) and ref else {}))}
+
+
 def not_the_installed_copy():
     """Why enabling sdlc for the repo would be wrong here, or None: the running plugin isn't Claude Code's
     installed sdlc (loaded with --plugin-dir, or not installed at all), so enabling it would load a second copy."""
@@ -2752,12 +2767,13 @@ def cmd_enable_plugin(p, a):
         return {"removed": removed, "kept": kept}
     team_path, local_path = fixed_target(p, SETTINGS), fixed_target(p, LOCAL_SETTINGS)
     skipped = not_the_installed_copy()
-    wanted = [] if skipped else [("extraKnownMarketplaces", MARKETPLACE[0], MARKETPLACE[1]),
+    ours = marketplace_source()
+    wanted = [] if skipped else [("extraKnownMarketplaces", MARKETPLACE[0], ours),
                                  ("enabledPlugins", PLUGIN_KEY, True)]
     for c in known.values():
         if c.get("default") or c["id"] in (a.with_ or []):
             market = c.get("marketplace")
-            source = MARKETPLACE[1] if market == MARKETPLACE[0] else {"source": c["source"]} if c.get("source") else None
+            source = ours if market == MARKETPLACE[0] else {"source": c["source"]} if c.get("source") else None
             if market and source:
                 wanted.append(("extraKnownMarketplaces", market, source))
             wanted.append(("enabledPlugins", c["id"], True))

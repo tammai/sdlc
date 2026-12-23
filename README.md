@@ -33,11 +33,11 @@ https://github.com/user-attachments/assets/c82013f0-b7f1-44a0-85d2-9407dfa36334
 ## Install
 
 ```
-/plugin marketplace add tammai/sdlc
+/plugin marketplace add tammai/sdlc#dist
 /plugin install sdlc@sdlc
 ```
 
-Restart the session so the commands and hooks load.
+Restart the session so the commands and hooks load. `#dist` is the branch with only the files the plugin runs on, rebuilt at each release (about a third of the repo's files); `tammai/sdlc` alone installs the whole repo, tests and docs included.
 
 Optional companions from the same marketplace (`/sdlc:setup` offers them):
 
