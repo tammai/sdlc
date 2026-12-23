@@ -88,6 +88,17 @@ class FreeDriveTest(ProjectTestCase):
         self.assertIsNone(self.try_commit("git commit -m 'Document add and stage'"))
         self.assertIn(TEST, self.try_commit("git add -A && git commit -m docs") or "")
 
+    def test_a_command_that_writes_and_commits_in_one_go_is_held(self):
+        # 3.35.1 smoke D7: `printf … >> src.js && git add src.js && git commit` went through with the tests failing;
+        # the gate runs before the command, so it saw no changed code
+        self.tests_ran()
+        held = self.try_commit("git switch -c feat/x && printf 'B = 1\\n' >> src/app.py && git add src/app.py && "
+                               "git commit -m 'add B'")
+        self.assertIn("its own command", held or "")
+        self.assertIn("1 commit held", self.summary())
+        self.assertIsNone(self.try_commit("cd . && git add -A && git commit -m docs"))  # git and cd only
+        self.assertIsNone(self.try_commit("echo x >> src/app.py && git commit -am 'WIP: half'"))
+
     def test_what_the_gate_lets_through(self):
         self.edit("README.md", "docs only\n")
         self.assertIsNone(self.try_commit())

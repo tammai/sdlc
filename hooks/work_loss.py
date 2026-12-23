@@ -136,7 +136,7 @@ def _removed(clock, command, cwd, start):
             continue
         inner = os.path.join(path, ".git", "config")
         if os.path.exists(inner):  # a whole repo: its history goes too
-            if _older(inner, start):
+            if _older(inner, start) and not _in_temp(path):  # a copy under the temp folder keeps old times
                 return word, ["its own git history"]
             continue
         if _git(clock, path, "rev-parse", "--show-toplevel"):

@@ -81,6 +81,8 @@ class BriefTest(ProjectTestCase):
         self.assertIn("===== project rules (.sdlc/config.json `rules`) =====\n"
                       "plan:\n- Every task touching file paths adds a Windows check.\nreview:\n- No raw SQL.\n", out)
         self.assertNotIn("- ignored", out.split("===== project rules")[1])
+        # 3.35.1 smoke E7: "Every task names its test file" was dropped for a README task without a word
+        self.assertIn("n/a: <why>", out.split("===== project rules")[1].split("=====")[1])
         self.write(".sdlc/config.json", json.dumps({"rules": ["not", "a", "dict"]}))  # malformed: no section
         self.assertNotIn("===== project rules", self.brief())
 

@@ -10,6 +10,10 @@ Fixes, from what the 3.35.0 smoke test saw and left:
 - **Verify read before a task's code exists says so.** `drift_unrecorded` for a task reads "changed none of the files it names (not built yet?)", not only that a deviation is missing.
 - **Guided: the flow's `<Phase> · <part> · <step>` prefix is named as replaced by plain words,** with phase names added to what a message leaves out. Instruction text; not yet seen in a session.
 - **`/sdlc:doctor`'s table is no longer asked for twice.** The Stop hook that checks the reply could read the transcript before the reply was written and send back a reply that already held the table (found by the 3.35.1 smoke test); it now reads the reply from the Stop input's `last_assistant_message` (waiting 3 s for the transcript missed it in one rerun of three).
+- **Free-drive holds a command that writes files and commits in one go.** `printf … >> src.js && git add src.js && git commit` went through with the tests failing, because the gate runs before the command (found by the 3.35.1 smoke test). Commit as its own command; `git add` and `cd` may go with it, and a `WIP` message still passes (now also after `-am`).
+- **Removing a whole repo under the temp folder no longer asks.** A reviewer's scratch copy that kept its old file times asked a guided user for confirmation (3.35.1 smoke).
+- **Project rules say what to do where one can't apply.** The brief's rules section now asks for `n/a: <why>` in that place; a plan rule was dropped for a README task without a word (3.35.1 smoke). Instruction text.
+- **Guided: the last message may carry the one command that starts the app,** when only the user can start it, with what it does.
 
 ## 3.35.0 — 2026-12-23
 
