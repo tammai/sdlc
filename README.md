@@ -15,13 +15,13 @@ You describe the work; sdlc sizes it and asks you only at the decisions that mat
 ## What you get
 
 - **Work sized to fit.** A small fix runs straight through. A feature or a project gets a written plan first, and you approve it when the work is high-risk.
-- **Four phases.** Define → Build → Review → Ship + Learn, the same on every change (a repo can skip named review or PR steps, or run sdlc in advisory mode: [ADR 0030](docs/adr/0030-modes-and-skips.md)).
+- **Four phases.** Define → Build → Review → Ship + Learn, the same on every change (a repo can skip named review or PR steps, or run sdlc in advisory mode, which is free-drive: no flow and no questions, but the safety guards stay on and a code commit waits until the tests were seen passing: [ADR 0030](docs/adr/0030-modes-and-skips.md), [ADR 0047](docs/adr/0047-free-drive-is-what-advisory-mode-is.md)).
 - **Spec-driven Define.** It analyzes the request and the code, writes the spec with acceptance criteria and what is out of scope, writes a test case for every criterion, then plans the implementation tasks.
 - **Test-first proof.** Each acceptance criterion has a test that fails before the code is written and passes after.
 - **Reviews picked from the diff.** Security, code, UI or none, depending on what the change touched.
 - **A record of every change.** Each change commits one file that says why it was made and how it was checked.
 - **A knowledge base that keeps up.** Before each ship, Learn distills what the change taught into the project's knowledge, so the next change starts from it.
-- **Guardrails.** Hooks warn or block in real time on secrets, focused tests and force-pushes to main, and a secrets guard keeps `grep -r`, `rg -uu`, `find -exec cat` or `cat .env` from printing a local `.env` or `.dev.vars` into the chat (best effort).
+- **Guardrails.** Hooks warn or block in real time on secrets, focused tests and force-pushes to main, and a secrets guard keeps `grep -r`, `rg -uu`, `find -exec cat` or `cat .env` from printing a local `.env` or `.dev.vars` into the chat (best effort). Five safety guards run from install, before any setup and in every mode ([ADR 0046](docs/adr/0046-guards-from-install-in-every-mode.md)); one of them asks before a command that destroys data, such as dropping a database or deleting cloud resources ([ADR 0048](docs/adr/0048-a-rule-can-ask-and-destroying-data-asks.md)).
 - **Any stack, any repo shape.** Setup uses the commands your repo already runs, per package in a monorepo or per app repo in a workbench (one repo per app, an option beside the monorepo for new multi-app projects), and generates CI from them. Or keep sdlc out of the codebase entirely: a private workbench around it holds every sdlc file (separated setup).
 
 ## See it run
