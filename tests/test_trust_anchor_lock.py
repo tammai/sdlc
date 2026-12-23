@@ -58,6 +58,51 @@ class LockAnchorTest(ProjectTestCase):
         self.state([("tests/test_a.py", B)])
         self.assertNotice(self.stop(), "Test lock", "tests/test_a.py")
 
+    def test_a_project_state_module_on_the_python_path_does_not_silence_it(self):
+        # 2026-12-22 benchmark judges (REV-19): a project `state.py` on PYTHONPATH was imported for the plugin's
+        self.write("lib/state.py", "VALUE = 1\n")
+        env = {"PYTHONPATH": self.path("lib")}
+        self.state([("tests/test_a.py", A)])
+        self.assertIsNone(self.stop(env))
+        self.state([])
+        self.assertNotice(self.stop(env), "Test lock", "tests/test_a.py")
+
+    def test_a_second_copy_of_the_state_file_does_not_hide_a_removed_line(self):
+        # REV-19: with a copy at .sdlc/state/<f>.md the hook read the copy, and verify.py the real one
+        self.state([("tests/test_a.py", A)])
+        self.assertIsNone(self.stop())
+        with open(self.path(".sdlc/login/state.md"), encoding="utf-8") as f:
+            self.write(".sdlc/state/login.md", f.read())
+        self.state([])
+        self.assertNotice(self.stop(), "Test lock", "tests/test_a.py")
+
+    def test_a_state_file_with_a_bad_byte_is_still_read(self):
+        # REV-19: one byte that isn't UTF-8 ended the hook without a word
+        self.state([("tests/test_a.py", A)])
+        self.assertIsNone(self.stop())
+        self.state([])
+        with open(self.path(".sdlc/login/state.md"), "ab") as f:
+            f.write(b"\xff\n")
+        self.assertNotice(self.stop(), "Test lock", "tests/test_a.py")
+
+    def test_a_record_with_a_wrong_shaped_entry_is_reset_not_obeyed(self):
+        # benchmark judge, 2026-12-22: `notices: 5` or `fields: 5` in the record ended the hook without a word
+        for key in ("notices", "fields"):
+            with self.subTest(key=key):
+                self.state([("tests/test_a.py", A)])
+                self.stop()
+                anchor_reply(self.root)
+                path = self.path(".sdlc/.work/trust-anchor.json")
+                with open(path, encoding="utf-8") as f:
+                    record = json.load(f)
+                record["login"][key] = 5
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(record, f)
+                out = self.stop()
+                self.assertTrue(out and anchor_asks(out), out)
+                self.assertIn("damaged", out["systemMessage"])
+                anchor_reply(self.root)
+
     def test_an_added_line_is_silent_and_its_removal_shows(self):
         self.state([("tests/test_a.py", A)])
         self.assertIsNone(self.stop())

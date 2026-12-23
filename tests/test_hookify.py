@@ -31,8 +31,8 @@ class HookifyTest(ProjectTestCase):
     def assertDenied(self, out):
         self.assertEqual((out.get("hookSpecificOutput") or {})["permissionDecision"], "deny", out)
 
-    def test_no_rules_allows_everything(self):
-        self.assertEqual(self.pre("Bash", command="rm -rf /"), {})
+    def test_no_rules_allows_what_no_guard_names(self):
+        self.assertEqual(self.pre("Bash", command="rm -rf dist"), {})  # the guards themselves: test_guards_from_install
 
     def test_dangerous_rm_is_blocked(self):
         self.install("dangerous-rm.local.md")

@@ -6,7 +6,7 @@
 
 1. Run `/sdlc:hookify <description>`, or run it with no arguments to scan the session for candidates (it reads its own conversation; for an earlier session's transcript file, `sdlc-extras`' `conversation-analyzer` agent does the scan).
 2. Rules live in `.claude/hookify/<name>.md` (team, committed) or `.claude/hookify.<name>.local.md` (personal, git-ignored).
-3. A rule has an `event` (`bash`, `file`, `stop`, `prompt`, `all`), an `action` (`warn` or `block`) and conditions. For syntax, see the `sdlc:hookify` skill's `references/rule-syntax.md`.
+3. A rule has an `event` (`bash`, `file`, `stop`, `prompt`, `all`), an `action` (`warn`, `ask` or `block`) and conditions. For syntax, see the `sdlc:hookify` skill's `references/rule-syntax.md`.
 4. To manage rules: with `sdlc-extras`, `/sdlc-extras:hookify-list` and `/sdlc-extras:hookify-configure`. Without it, edit `enabled:` in the file.
 
 **Start with `warn`.** Switch to `block` once the pattern has no false positives. Rule not firing? [R7](Troubleshooting.md#r7-a-hookify-rule-doesnt-fire-or-fires-too-much).

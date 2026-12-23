@@ -1196,12 +1196,15 @@ def cmd_done(p, a):
 
 
 def cmd_mode(p, a):
-    """The repo's sdlc mode: `full` (default) or `advisory` (skills and agents as aids; no hook gates anything). With
-    a mode, records it; the trust anchor shows a move to advisory to the user at the next turn end."""
+    """The repo's sdlc mode: `full` (default) or `advisory`, also typed `free-drive` (skills and agents as aids, no
+    flow; the safety guards and free-drive's commit gate stay). With a mode, records it; the trust anchor shows a move to advisory to the user at the next turn end."""
     out = {}
+    if a.mode == "free-drive":  # the profile's name for what advisory mode now is (ADR 0047); config keeps one word
+        a.mode = "advisory"
     if a.mode is not None:
         if a.mode not in sdlc_scopes.MODES:
-            raise Refused(f"mode is one of {', '.join(sdlc_scopes.MODES)}, not {a.mode!r}")
+            raise Refused(f"mode is one of {', '.join(sdlc_scopes.MODES)} (or free-drive, advisory's other name), "
+                          f"not {a.mode!r}")
         gate_of(p)
         p.config = p.config or {}
         p.config["mode"] = a.mode
@@ -4403,7 +4406,7 @@ def build_parser():
     s.add_argument("items", nargs="*")
     s.add_argument("--clear", action="store_true", help="no Definition of Done")
     s.set_defaults(fn=cmd_done)
-    s = sub.add_parser("mode", help="full (default) or advisory (skills and agents as aids, no gates); with a mode, "
+    s = sub.add_parser("mode", help="full (default) or advisory, also typed free-drive (no flow; guards and a commit gate stay); with a mode, "
                                     "record it")
     s.add_argument("mode", nargs="?")
     s.set_defaults(fn=cmd_mode)

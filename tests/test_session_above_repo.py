@@ -110,21 +110,23 @@ class SessionAboveRepoTest(ProjectTestCase):
     def test_a_project_with_any_sdlc_folder_never_looks_below(self):
         # sdlc used without setup (.sdlc/ but no config.json): still the project's rules only
         self.write(".sdlc/todo.md", "")
-        self.assertEqual(self.pre(self.root, "Bash", command="cd api && git push --force origin main"), {})
+        self.assertEqual(self.pre(self.root, "Bash", command="cd api && git reset --hard"), {})
+        # the guards hold from install, with or without a repo's rules (ADR 0046)
+        self.assertTrue(self.denied_by(self.pre(self.root, "Bash", command="cd api && git push --force origin main")))
         self.assertEqual(self.guard(self.root, "Write", self.path("api/.sdlc/.work/findings/r.md"),
                                     "sdlc:code-reviewer"), "deny")
 
     # d. nothing to resolve, or nothing usable there: silent
     def test_unresolvable_calls_and_bad_repos_stay_silent(self):
-        self.assertEqual(self.pre(self.root, "Bash", command="git push --force origin main"), {})  # acts in the workbench
-        self.assertEqual(self.pre(self.root, "Bash", command="cd /nowhere/at/all && git push --force origin main"), {})
-        self.assertEqual(self.pre(self.root, "Bash", command="cd 'unterminated && git push -f origin main"), {})
+        self.assertEqual(self.pre(self.root, "Bash", command="git reset --hard"), {})  # acts in the workbench
+        self.assertEqual(self.pre(self.root, "Bash", command="cd /nowhere/at/all && git reset --hard"), {})
+        self.assertEqual(self.pre(self.root, "Bash", command="cd 'unterminated && git reset --hard"), {})
         outside = os.path.dirname(self.root)
-        self.assertEqual(self.pre(self.root, "Bash", command=f"cd {outside} && git push --force origin main"), {})
+        self.assertEqual(self.pre(self.root, "Bash", command=f"cd {outside} && git reset --hard"), {})
         # a folder with guardrails but no .sdlc/config.json isn't an sdlc repo
         os.makedirs(self.path("web/.claude"))
         shutil.copytree(self.path("api/.claude/hookify"), self.path("web/.claude/hookify"))
-        self.assertEqual(self.pre(self.root, "Bash", command="cd web && git push --force origin main"), {})
+        self.assertEqual(self.pre(self.root, "Bash", command="cd web && git reset --hard"), {})
         # a broken rule in the repo below is reported, never blocks, and the hook still exits 0
         self.write("api/.claude/hookify/broken.md", "no frontmatter here")
         out = self.pre(self.root, "Bash", command="cd api && ls")

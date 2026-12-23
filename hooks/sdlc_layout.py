@@ -139,8 +139,9 @@ def paths(root, name=None):
 
 
 def features(root):
-    """Every feature in either layout: {name: {state, change, work, intents, layout}}. A name in both: the new one
-    wins."""
+    """Every feature in either layout: {name: {state, change, work, intents, layout}}. A name in both: the layout
+    `paths` gives wins, so every reader opens the file verify.py does."""
+    legacy_wins = not docs_dir(root)
     docs = docs_dir(root) or DOCS_DEFAULT
     found = {}
     for path in sorted(glob.glob(os.path.join(root, SDLC, "*", "state.md"))):
@@ -149,6 +150,8 @@ def features(root):
                        "intents": f"{SDLC}/{name}/", "layout": "legacy"}
     for path in sorted(glob.glob(os.path.join(root, SDLC, "state", "*.md"))):
         name = os.path.basename(path)[:-3]
+        if legacy_wins and name in found:
+            continue
         found[name] = {"state": f"{SDLC}/state/{name}.md", "change": f"{docs}/changes/{name}.md",
                        "work": f"{SDLC}/state/{name}/", "intents": f"{docs}/intents/{name}/", "layout": "new"}
     return found
@@ -202,7 +205,7 @@ def active(root):
     guards (security review SEC-1 of 2026-11-29-l-code-health-fixes)."""
     for name, f in features(root).items():
         try:
-            with open(os.path.join(root, f["state"]), encoding="utf-8") as fh:
+            with open(os.path.join(root, f["state"]), encoding="utf-8", errors="replace") as fh:
                 text = fh.read()
         except (OSError, UnicodeDecodeError):
             continue

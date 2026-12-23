@@ -144,6 +144,90 @@ FILES = [
 ]
 
 
+def _jwt(role):
+    """A token of the right shape with a made-up signature, built here so no file holds one."""
+    import base64, json
+    enc = lambda d: base64.urlsafe_b64encode(json.dumps(d, separators=(",", ":")).encode()).decode().rstrip("=")
+    return enc({"alg": "HS256", "typ": "JWT"}) + "." + enc({"iss": "supabase", "role": role, "iat": 1700000000}) + "." + "s1G" * 14
+
+
+_RAND = "q7Rk2ZpX9tLm4VbN8cYw3HdJ6sFg"  # 28 mixed characters, the shape of a generated value
+# (text, blocked) for both secret-value rules: what SH-03 added, and what must stay allowed.
+WIDER_SECRETS = [
+    ("postgresql://app:" + _RAND[:16] + "@db.example-host.com:5432/app", True),
+    ("mongodb+srv://app:" + _RAND[:12] + "@cluster0.abcde.mongodb.net/app", True),
+    ("postgresql://postgres:" + _RAND[:16] + "@localhost:5432/app", False),
+    ("postgresql://app:" + _RAND[:16] + "@db:5432/app", False),
+    ("postgresql://app:${DB_PASSWORD}@db.example-host.com/app", False),
+    ("postgres://user:password@db.example-host.com/app", False),
+    ("postgres://app:<password>@db.example-host.com/app", False),
+    (_jwt("service_role"), True),
+    (_jwt("authenticated"), True),
+    (_jwt("anon"), False),
+    ("aws_secret_access_key = " + (_RAND + _RAND)[:40], True),
+    ("sk_test_" + _RAND, True),
+    ("rk_test_" + _RAND, True),
+    ("whsec_" + _RAND, True),
+    ("STRIPE_SECRET=" + _RAND, True),
+    ('API_TOKEN: "' + _RAND + '"', True),
+    ("DB_PASSWORD=" + _RAND, True),
+    ("API_TOKEN=$OTHER_TOKEN", False),
+    ("API_TOKEN=your-api-token-goes-here-1234", False),
+    ("API_KEY=${{ secrets.API_KEY_FOR_DEPLOY_1 }}", False),
+    ("S3_ACCESS_KEY_ID=" + _RAND.upper(), False),
+    ("SECRET_KEY=django-insecure-" + _RAND, False),
+    ("token = " + _RAND, False),
+    ("MAX_TOKENS=4096", False),
+    ("TOKEN_FILE=path/to/some_directory/with-a-long-name.v2", False),
+]
+BASH += [("sdlc-secret-values-bash", "export X='" + t + "'", b) for t, b in WIDER_SECRETS]
+FILES += [("sdlc-secret-values", "src/config.ts", "// cfg\n" + t + "\n", b) for t, b in WIDER_SECRETS]
+
+# (command, asks) for sdlc-destructive-data: a program that destroys data, run as the command; never its name in text.
+DESTROYS = [
+    ("dropdb app_production", True),
+    ("psql $DATABASE_URL -c 'DROP TABLE users'", True),
+    ("mysql -e 'drop database app'", True),
+    ("sqlite3 data.db 'DROP TABLE users;'", True),
+    ("docker exec cache redis-cli FLUSHALL", True),
+    ("npx prisma migrate reset --force", True),
+    ("cd api && pnpm prisma db push --force-reset", True),
+    ("supabase db reset", True),
+    ("bundle exec rake db:drop", True),
+    ("php artisan migrate:fresh --seed", True),
+    ("CLOUDFLARE_ACCOUNT_ID=x npx wrangler d1 delete app-db", True),
+    ("gcloud projects delete my-project --quiet", True),
+    ("aws s3 rb s3://bucket --force", True),
+    ("aws s3 rm s3://bucket/ --recursive", True),
+    ("aws dynamodb delete-table --table-name users", True),
+    ("kubectl delete namespace prod", True),
+    ("terraform destroy -auto-approve", True),
+    ("terraform -chdir=infra destroy", True),
+    ("gh repo delete owner/name --yes", True),
+    ("docker compose down -v", True),
+    ("docker volume rm pgdata", True),
+    ("fly apps destroy app", True),
+    ("psql $DATABASE_URL -c 'select count(*) from users'", False),
+    ("psql -f migrations/001_init.sql", False),
+    ("git commit -m 'DROP TABLE users in the down migration'", False),
+    ("grep -rn 'DROP TABLE' migrations/", False),
+    ("echo 'run dropdb app to start over' >> README.md", False),
+    ("cat > down.sql <<'SQL'\nDROP TABLE users;\nSQL", False),
+    ("npx prisma migrate dev", False),
+    ("supabase db push", False),
+    ("npx wrangler d1 execute app-db --command 'select 1'", False),
+    ("npx wrangler deploy", False),
+    ("gcloud projects list", False),
+    ("aws s3 ls s3://bucket", False),
+    ("aws s3 rm s3://bucket/one-file.txt", False),
+    ("kubectl get pods", False),
+    ("terraform plan -destroy", False),
+    ("docker compose down", False),
+    ("gh repo view owner/name", False),
+]
+BASH += [("sdlc-destructive-data", c, a) for c, a in DESTROYS]
+
+
 class GuardrailsTest(ProjectTestCase):
     def setUp(self):
         super().setUp()
@@ -192,7 +276,24 @@ class GuardrailsTest(ProjectTestCase):
         names = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(RULES, "*.md"))}
         for name in names:
             with open(os.path.join(RULES, name + ".md")) as f:
-                self.assertEqual("action: block" in f.read(), name in blocks, name)
+                text = f.read()
+            self.assertEqual("action: block" in text, name in blocks, name)
+            self.assertEqual("action: ask" in text, name == "sdlc-destructive-data", name)
+
+    def test_an_ask_rule_asks_and_a_block_beats_it(self):
+        out = self.pre("Bash", {"command": "dropdb app"})
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertIn("sdlc-destructive-data", out["hookSpecificOutput"]["permissionDecisionReason"])
+        out = self.pre("Bash", {"command": "dropdb app && git push --force origin main"})
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("sdlc-destructive-data", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_ask_is_a_known_action(self):
+        self.write(".claude/hookify/mine.md", "---\nname: mine\nenabled: true\nevent: bash\naction: ask\n"
+                   "conditions:\n  - field: command\n    operator: contains\n    pattern: zzz\n---\n\nsure?\n")
+        out = self.pre("Bash", {"command": "echo zzz"})
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertNotIn("unknown action", out.get("systemMessage", ""))
 
     def test_rules_load_when_the_hook_starts_in_a_subdirectory(self):
         sub = self.path("packages/web")
