@@ -9,6 +9,7 @@ Fixes, from what the 3.35.0 smoke test saw and left:
 - **A context-diet question asked as plain text no longer leaves its hold behind.** The user's next message removes the record, so later dialogs about trimming aren't refused for an hour. The step now names the question tool.
 - **Verify read before a task's code exists says so.** `drift_unrecorded` for a task reads "changed none of the files it names (not built yet?)", not only that a deviation is missing.
 - **Guided: the flow's `<Phase> · <part> · <step>` prefix is named as replaced by plain words,** with phase names added to what a message leaves out. Instruction text; not yet seen in a session.
+- **`/sdlc:doctor`'s table is no longer asked for twice.** The Stop hook that checks the reply could read the transcript before the reply was written and send back a reply that already held the table (found by the 3.35.1 smoke test); it now waits up to 3 s for the reply.
 
 ## 3.35.0 — 2026-12-23
 

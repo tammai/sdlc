@@ -32,5 +32,7 @@ Register a hook that cares about failures on `PostToolUseFailure` too (`hooks/ho
 ## How to detect early
 Log raw hook input with a throwaway `--settings` file in a scratch repo and run one headless session (`claude -p … --settings`), as done on 2026-10-23; then check the plugin's own registrations in a `--plugin-dir` session.
 
+**Stop can run before the reply is in the transcript.** In the 3.35.1 smoke test (Claude Code 2.1.357) a Stop hook read `transcript_path` 70 ms before the turn's last assistant text entry was written, so a check on the reply saw none and sent back a reply that was already right. A Stop hook that judges the reply waits a few seconds for an entry it doesn't find yet before it blocks (`hooks/doctor_table.py`). Seen once; how often it happens is unmeasured.
+
 ## Related
 - [Windows stdout encoding](windows-stdout-encoding.md)

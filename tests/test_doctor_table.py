@@ -3,6 +3,7 @@ and 3.31.7 B2: on Sonnet the reply said "results as in the table above", and the
 import json
 import os
 import sys
+import threading
 import unittest
 
 from helpers import HOOKS, ProjectTestCase, run_hook
@@ -43,6 +44,31 @@ class DoctorTableTest(ProjectTestCase):
 
     def test_the_table_copied_into_the_reply_ends_the_turn(self):
         self.assertEqual(self.stop(self.transcript(TABLE + "\nNo failures; run /sdlc:setup when you're ready."))[2], "")
+
+    def test_a_reply_not_yet_in_the_transcript_is_waited_for(self):
+        # 3.35.1 smoke B2: the hook read the transcript 70 ms before the reply's entry was written, and sent back a
+        # reply that already held the whole table
+        path = self.transcript("x")
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines(keepends=True)
+        reply = json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": TABLE + "\nNo failures."}]}}, ensure_ascii=False) + "\n"
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.writelines(lines[:-1])
+
+        def late():
+            with open(path, "a", encoding="utf-8", newline="\n") as f:
+                f.write(reply)
+        timer = threading.Timer(0.8, late)
+        timer.start()
+        try:
+            self.assertEqual(self.stop(path)[2], "")
+        finally:
+            timer.join()
+        # a reply that never arrives is still sent back, after the wait
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.writelines(lines[:-1])
+        self.assertEqual(self.stop(path)[1]["decision"], "block")
 
     def test_a_turn_without_doctor_or_without_md_is_left_alone(self):
         self.assertEqual(self.stop(self.transcript("ok", command="git status"))[2], "")
