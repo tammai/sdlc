@@ -202,6 +202,18 @@ class DiffStatsTest(ProjectTestCase):
         self.assertIn("declared but not built: planned", flags)
         self.assertNotIn("undeclared export: createSession", flags)
 
+    def test_a_name_the_diff_defines_and_lists_for_export_is_an_export(self):
+        # 3.35.2 smoke: `module.exports = { add, subtract }` with `function subtract` added was "declared but not
+        # built: subtract"; only `export function …` lines counted
+        self.write("lib/old.js", "function add() {}\nmodule.exports = { add };\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "old")
+        self.write("lib/old.js", "function add() {}\nfunction subtract() {}\nmodule.exports = { add, subtract };\n")
+        self.write("lib/esm.mjs", "const one = 1\nfunction two() {}\nexport { one, two as deux }\n")
+        self.write("lib/cjs.cjs", "exports.three = () => 3\nmodule.exports.four = 4\n")
+        names = sorted(e["name"] for e in self.stats("--base", "HEAD")["exports"])
+        self.assertEqual(names, ["deux", "four", "one", "subtract", "three"])  # not `add`: the diff only lists it again
+
     def test_plan_surface_none_declared(self):
         self.plan("# P\n\n## Public Surface\n\n- none\n")
         self.write("src/a.ts", "export const extra = 1\n")
