@@ -79,3 +79,5 @@
 - 2026-12-23 update knowledge/gotchas/hook-inputs.md — a PreToolUse hook can answer ask; headless doesn't run it in any permission mode (from 3.34.0 release distill)
 - 2026-12-23 add knowledge/gotchas/stacked-prs-close-when-their-base-is-deleted.md — the 3.34.0 stack closed two PRs on merge (from 3.34.0 release distill)
 - 2026-12-23 update knowledge/gotchas/hook-inputs.md — PostToolUse's cwd is the folder after the command; read call_cwd.before (from the 3.34.0 smoke test, G4)
+- 2026-12-23 update knowledge/gotchas/hook-inputs.md — a transcript's first timestamp is the session's start (from 3.35.0 release distill)
+- 2026-12-23 update knowledge/gotchas/hooks-read-command-text.md — judge what a command would remove when its words fire too often; measure a code-line pattern on history too (from 3.35.0 release distill)

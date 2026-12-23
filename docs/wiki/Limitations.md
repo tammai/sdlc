@@ -11,12 +11,16 @@ Most gates are instructions plus your approval. These are enforced by code:
 | Undeclared public surface | `diff_stats.py --plan` |
 | Subagent model rules | Model router |
 | Leaving Review only on a passing full run with no unwaived `VERDICT: FAIL` | Trust anchor |
+| A security review that fires on `Risk: high`, a sensitive or migration path, or added code that registers an endpoint, writes SQL, touches auth or calls a shell has its report before Ship | `ship.py`, `security_signals.py` |
+| Uncommitted work from before the session isn't removed by `rm -r`, `git reset --hard` or `git clean -f` without your answer | `work_loss.py` |
 | Your guardrails | hookify |
 
-**Not** machine-checked: which reviews run is the agent's judgment (yours where you pick). An S change whose recommendation is none gets no reviewer.
+**Not** machine-checked: which code and UI reviews run is the agent's judgment (yours where you pick), and so is a security review for input that reaches a shell, path or database in a way no pattern reads. An S change whose recommendation is none gets no reviewer.
 
 ## Known gaps
 
+- **The guided profile is mostly instruction text, and untried with a real non-programmer.** Code holds three things (a security review that fires must run, no third review round, a security finding left after the closing check is cut). Plain words, the one question, the cross-user data test and the launch list are what the agent is told ([ADR 0050](../adr/0050-the-guided-profile.md)).
+- **The security signals read one added line by pattern.** A route registered in a way no pattern knows is missed; a build script's `child_process` fires.
 - **Freshness detection is heuristic.** It catches edits by any tool and filtered runs (file, name or package arguments), but not every possible filter, and not `.only` inside a test file (a guardrail warns on that instead).
 - **A workbench's read-only guard stops mistakes, not a determined agent.** The guard reads command text, and the read-only watch behind it keeps its baseline and marker outside the agent's view only by name: an agent set on it can spell around the text check, remove or rewrite those files, feed the watch a fake event, or forge `refs/remotes` so a local commit looks pushed. The same goes for the guard's reading of a shell command: it denies the syntax it knows it reads differently from the shell, but a determined spelling (ANSI-C quoting as an argument, a substitution split by quotes, an array subscript evaluated as arithmetic) can still get a write past it; the watch reports what changed afterwards. Treat it as a seatbelt; keep another team's repos protected on their remote (branch protection, no push rights).
 - **A git worktree inside the project is its own project to the hooks.** A call made in a linked worktree of the project's repo (`git worktree add`, a Claude Code worktree under `.claude/worktrees/`) is gated by that worktree's features and config, not the main checkout's, so a feature active only in the main checkout (uncommitted there) doesn't hold a session working in a worktree. An agent could create a worktree itself to step out from under such a feature; the hooks see only worktrees git registered, not a hand-made `.git` file.

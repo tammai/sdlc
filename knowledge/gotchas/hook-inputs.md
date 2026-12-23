@@ -24,6 +24,8 @@ PostToolUse and PostToolUseFailure carry the `cwd` **after** the command: `cd su
 
 A PreToolUse hook may answer `permissionDecision: "ask"`. With nobody to answer (headless, 2.1.355, 2026-12-23) the call doesn't run under `default`, `auto` or `bypassPermissions`. In an interactive session, auto mode included, Claude Code shows "Hook PreToolUse:Bash requires confirmation for this command:" with the reason, then "Do you want to proceed? 1. Yes 2. No" (3.34.0 smoke).
 
+Every hook payload carries `transcript_path`, and the first line of that file with a `timestamp` (within its first few lines; checked on 2.1.356, 2026-12-23) is when the session began. `hooks/work_loss.py` `session_start` reads it to tell a file the session wrote from one that was there before. A resumed session keeps the first timestamp.
+
 ## Fix
 Register a hook that cares about failures on `PostToolUseFailure` too (`hooks/hooks.json`). Key role checks on `agent_type` (`hooks/role_guard.py`). Find the repo a call acts in with `sdlc_layout.target_repo` rather than trusting `CLAUDE_PROJECT_DIR`, and read the session's project through `sdlc_scopes.session_project(cwd)`, never the variable itself. Change a call's input with `updatedInput` alone (`hooks/prove_budget.py`). The exit is the tests' only when nothing runs after them: `| tail` or `; echo $?` report their own (`verify_freshness.exit_is_the_tests`).
 
