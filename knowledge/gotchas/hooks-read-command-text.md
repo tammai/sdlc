@@ -44,3 +44,9 @@ rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a pr
   of Markdown prose. Numbers: `docs/audits/2026-12-23-guard-false-positives.md`.
 - An action the user usually wants but can't undo gets `action: ask`, not `block` (ADR 0048): each of those 29 was
   wanted work.
+- When the words fire too often to ask on (`rm -r` of a named folder: once in 400 commands), judge what the command
+  would remove, not the command: can git give the file back, and did this session write it (`hooks/work_loss.py`,
+  ADR 0049). The agent's own clean-up then passes without a pattern for it.
+- A pattern over added code lines needs the same measurement as one over commands: `scripts/security_signals.py`'s
+  first route pattern matched `e.get(` and `r.get(`, a dictionary read, on 13 commits of this repo; a route now
+  needs a path string starting with `/` (3.35.0).
