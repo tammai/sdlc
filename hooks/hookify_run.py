@@ -14,15 +14,22 @@ if PLUGIN_ROOT not in sys.path:
     sys.path.insert(0, PLUGIN_ROOT)
 
 
-def evaluate(event, input_data, extra_root=None, guards_only=False):
-    """Print the rules' result for `event` (one JSON object, {} when nothing matched)."""
+def evaluate(event, input_data, extra_root=None, guards_only=False, ask=None):
+    """Print the rules' result for `event` (one JSON object, {} when nothing matched). `ask` is a question another
+    PreToolUse guard has for the user: it stands unless a rule blocks."""
     from core.config_loader import attach_problems, load_rules
     from core.rule_engine import RuleEngine
     problems = []
     rules = load_rules(event=event, problems=problems, extra_root=extra_root, guards_only=guards_only)
     engine = RuleEngine()
     result = engine.evaluate_rules(rules, input_data)
-    print(json.dumps(attach_problems(result, problems + engine.problems)), file=sys.stdout)
+    result = attach_problems(result, problems + engine.problems)
+    spec = result.get("hookSpecificOutput") or {}
+    if ask and spec.get("permissionDecision") != "deny":
+        also = spec.get("permissionDecisionReason") if spec.get("permissionDecision") == "ask" else None
+        result["hookSpecificOutput"] = dict(spec, hookEventName="PreToolUse", permissionDecision="ask",
+                                            permissionDecisionReason="\n\n".join(filter(None, [ask, also])))
+    print(json.dumps(result), file=sys.stdout)
 
 
 def main(event):

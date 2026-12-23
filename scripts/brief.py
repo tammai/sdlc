@@ -112,6 +112,16 @@ def review_areas(root):
                    "fires Security, ui fires UI)", "\n".join(lines)) if lines else None
 
 
+def guided(root):
+    """The guided profile's rules, whole, when config says `profile: guided`: the user doesn't read code, and a file
+    only named here isn't read in the phases after Define."""
+    import sdlc_scopes  # noqa: PLC0415
+    if sdlc_scopes.profile(root) != "guided":
+        return None
+    return section("profile: guided (these rules hold through every phase of this change)",
+                   read(os.path.dirname(HERE), "skills/orchestrator/references/guided.md"))
+
+
 def platform(root):
     return reference(root, "deploy", "target", PLATFORMS, "platform")
 
@@ -238,6 +248,9 @@ def brief(root, name=None, criteria=()):
     areas = review_areas(root)
     if areas:
         parts.append(areas)
+    profile = guided(root)
+    if profile:
+        parts.append(profile)
     for checks in (platform(root), secrets(root)):
         if checks:
             parts.append(checks)
