@@ -4,6 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Review's budget lets a loop of reads run.** `for f in a.js b.js; do echo "== $f"; cat -n "$f"; done` was refused for being a loop, mostly for reviewers reading the changed files (12 refusals in 61 smoke sessions). A `for … in` loop whose every step is a quick read now runs as written; `while`, `until` and a loop with a slow step are still refused. Ship's one call may end with quick reads (`&& git log --oneline -1 && git status --short`). Replayed on the 1,467 distinct Bash commands of the 3.34 to 3.35.2 smoke sessions: 24 changed verdict, every one a loop of reads over named files.
+- **`find` and `git check-ignore` are quick reads in Review** (`find` with `-exec`, `-ok`, `-delete` or `-fprint` keeps its limit): both were refused beside the project's test command.
+
 ## 3.35.2 — 2026-12-24
 
 No migration.

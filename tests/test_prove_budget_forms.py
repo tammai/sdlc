@@ -48,6 +48,33 @@ class CommandFormsTest(ProjectTestCase):
                     "echo 'a\nb $(c) `d` <<e'; ls"):
             self.assertEqual(self.call(cmd), {}, cmd)
 
+    def test_a_loop_of_reads_over_named_files_runs_and_any_other_loop_is_refused(self):
+        # Refused for reviewers in 3.35.x smoke sessions (12 of 61): each ends on its own, as the same reads chained do
+        for cmd in ('for f in index.js test/a.test.js package.json; do echo "=================== $f"; cat -n "$f"; done',
+                    'for f in .claude/rules/*.md docs/sdlc/constitution.md\ndo\n  cat -n "$f" | head -40\ndone',
+                    "for t in 1587d0ea 89bd153b; do git show $t:index.js | shasum -a 256; done; shasum -a 256 index.js",
+                    "for d in a b; do for f in x y; do wc -l $d/$f; done; done; git status --short"):
+            self.assertEqual(self.call(cmd), {}, cmd)
+        for cmd in ("for f in a b; do node probe.js $f; done",  # a slow step in a loop: its limit would be per turn
+                    "for d in a b; do for f in x y; do cat $f; done; node probe.js; done",
+                    "while true; do cat a; done", "for f in a b; do cat $f; done > out.txt",
+                    "until grep -q done log; do sleep 3; done", "for ((;;)); do cat a; done"):
+            self.denied(cmd)
+
+    def test_find_and_check_ignore_are_reads_unless_find_acts(self):
+        # refused beside the project's test command in 3.35.x sessions
+        for cmd in ("npm test 2>&1 | tail -30; find docs knowledge .claude -type f | head -50",
+                    "git check-ignore -v .env; find . -name '*.md' -newer a.md"):
+            self.assertEqual(self.call(cmd), {}, cmd)
+        for cmd in ("find . -name '*.tmp' -delete", "find . -type f -exec node probe.js {} +", "find . -ok rm {} ;"):
+            self.assertIn("timeout", json.dumps(self.call(cmd)), cmd)  # an action runs or removes: it keeps its limit
+
+    def test_ships_one_call_may_end_with_reads(self):
+        ship = os.path.join(SCRIPTS, "ship.py")
+        self.assertEqual(self.call(f'python3 "{ship}" login --note "x" && git commit -q -F .sdlc/.work/commit-msg.txt '
+                                   "&& git log --oneline -1 && git status --short"), {})
+        self.denied(f'python3 "{ship}" login && git commit -q -F m.txt && node probe.js')
+
     def test_a_prefix_stays_in_front_of_the_kill(self):
         for cmd, want in (("time node p.js", "^time " + KILL + r"node p\.js$"),
                           ("A=1 B='x y' node p.js", "^A=1 B='x y' " + KILL + r"node p\.js$"),

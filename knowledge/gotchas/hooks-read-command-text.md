@@ -52,3 +52,4 @@ rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a pr
   needs a path string starting with `/` (3.35.0).
 
 **A PreToolUse gate judges the tree before the command runs.** `printf … >> src.js && git add src.js && git commit` passed free-drive's commit gate with the tests failing (3.35.1 smoke D7): when the hook ran, nothing had changed yet. A gate on a commit holds a command that runs anything but `git` or `cd` before the commit, and asks for the commit as its own command, instead of guessing what the earlier part writes (`free_drive._writes_first`).
+- 3.35.3: the budget hook now reads one more form, a `for NAME in <words>` loop of quick reads. It was added from a replay, not from a guess: every distinct Bash command of the smoke sessions run through the old and the new hook, and only loops of reads changed verdict. Do the same before the next form.

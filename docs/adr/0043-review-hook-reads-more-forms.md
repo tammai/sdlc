@@ -22,7 +22,7 @@ now reads more forms before it refuses:
    longer refuses the call.
 4. **The plugin's own scripts are known through a variable** the same call set to plain text (`P=…; python3 $P/state.py`).
 
-Loops, `$(…)`, heredocs, subshells and two slow steps are still refused: the hook can't put one kill around them without
+Loops (but, from 3.35.3, a `for NAME in <words>` loop whose every step is a quick read), `$(…)`, heredocs, subshells and two slow steps are still refused: the hook can't put one kill around them without
 hiding the command from the user's deny rules (ADR 0012).
 
 ## Consequences
