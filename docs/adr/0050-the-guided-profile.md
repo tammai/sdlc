@@ -52,3 +52,5 @@ Nothing here was run with a real non-programmer. That session is still owed, and
 - A guided repo runs more security reviews than it would with a user who declines them, and never a third round.
 - The launch list is a list the agent walks and records in `.sdlc/launch.md`. Nothing refuses a deploy without it.
 - `profile` is not shown by the trust anchor when it changes. Its one loosening effect is read at Base (decision 4).
+
+3.35.1: the session status line names the profile and its plain-words rule, because the first updates of a change are written before the brief is read (seen in the 3.35.1 smoke rerun).

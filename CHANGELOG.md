@@ -14,6 +14,7 @@ Fixes, from what the 3.35.0 smoke test saw and left:
 - **Removing a whole repo under the temp folder no longer asks.** A reviewer's scratch copy that kept its old file times asked a guided user for confirmation (3.35.1 smoke).
 - **Project rules say what to do where one can't apply.** The brief's rules section now asks for `n/a: <why>` in that place; a plan rule was dropped for a README task without a word (3.35.1 smoke). Instruction text.
 - **Guided: the last message may carry the one command that starts the app,** when only the user can start it, with what it does.
+- **Guided: the session's status line says so.** The first updates of a change are written before the brief is read, and two still read `Define · reading · …` in the 3.35.1 rerun; the status line a session starts with now carries the plain-words rule.
 
 ## 3.35.0 — 2026-12-23
 
