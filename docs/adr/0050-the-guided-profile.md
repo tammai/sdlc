@@ -41,6 +41,10 @@ Nothing here was run with a real non-programmer. That session is still owed, and
   in 78 seconds for $0.52, recorded `profile: guided`, and ended with a plain list of what it chose. The same kind of
   run stopped 12 times before (about 5 minutes, $1.63). One slip in its message: it said review rounds go on "before
   I ask you", which this profile doesn't do.
+- A change run the same way in that repo (`/sdlc:start` with a two-sentence request): sized M by the agent, no
+  question, code and UI reviews run unasked, committed on its branch, in 5 minutes for $1.60. Its last message had
+  the four parts (what changed, how it was tested, what was not tested, steps to try with the result to expect) in
+  plain words. Two slips: it opened with the flow's own "Ship · done", and it named `index.html`.
 - Everything in decision 2 is instruction text. How well a model follows it, and whether a non-programmer can act on
   a "try this in the product" check, is unmeasured.
 - Decision 3's cut rule is coarse: it reads round 1's security verdict, not each finding. A guided feature whose
