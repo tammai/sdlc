@@ -5,7 +5,7 @@ import os
 import subprocess
 import time
 
-from helpers import HOOKS, ProjectTestCase, run_hook
+from helpers import HOOKS, ProjectTestCase, rmtree, run_hook
 
 HOUR = 3600
 
@@ -58,13 +58,24 @@ class RemovingAFolderTest(WorkLossCase):
             self.assertIsNone(self.pre(command)[0], command)
 
     def test_a_whole_repo_from_before_the_session_asks(self):
+        import tempfile
+        home = tempfile.mkdtemp(dir=os.path.expanduser("~"), prefix=".sdlc-test-")
+        self.addCleanup(lambda: rmtree(home))
+        sub = os.path.join(home, "lib")
+        os.makedirs(sub)
+        subprocess.run(["git", "-C", sub, "init", "-q"], check=True)
+        config = os.path.join(sub, ".git", "config")
+        self.assertIsNone(self.pre(f"rm -rf {sub}")[0])  # cloned in this session
+        os.utime(config, (self.started - HOUR, self.started - HOUR))
+        self.assertEqual(self.pre(f"rm -rf {sub}")[0], "ask")
+        # 3.35.1 smoke: a reviewer's scratch copy under the temp folder, its times kept by the copy, asked a
+        # guided user; a temp folder is disposable here as it is without git
         sub = self.path("vendor/lib")
         os.makedirs(sub)
         subprocess.run(["git", "-C", sub, "init", "-q"], check=True)
         config = os.path.join(sub, ".git", "config")
-        self.assertIsNone(self.pre("rm -rf vendor/lib")[0])  # cloned in this session
         os.utime(config, (self.started - HOUR, self.started - HOUR))
-        self.assertEqual(self.pre("rm -rf vendor/lib")[0], "ask")
+        self.assertIsNone(self.pre("rm -rf vendor/lib")[0])
 
     def test_outside_git_an_old_folder_asks_and_a_temp_one_passes(self):
         import tempfile

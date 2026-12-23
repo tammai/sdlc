@@ -24,7 +24,7 @@ and whether this session wrote them. Earlier guards converged only when they dec
 1. **`hooks/work_loss.py` asks before a command that would remove work from before the session that git can't give
    back.** A file counts when it is changed or never committed, not ignored, and was last written before the
    session's first transcript timestamp.
-   - `rm -r <folder>`: such a file below the folder. A folder that is a whole repo created before the session asks
+   - `rm -r <folder>`: such a file below the folder. A folder that is a whole repo created before the session asks Under the temp folder such a repo passes, as a folder git doesn't hold does (3.35.1: a reviewer's scratch copy kept its old times and asked a guided user).
      too. Outside any repo, any file older than the session asks, except under a temp folder.
    - `git reset --hard`, `git checkout -- .`, `git restore .`: such a tracked file.
    - `git clean -f` (not a dry run): such an untracked file.
