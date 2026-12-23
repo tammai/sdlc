@@ -1,0 +1,8 @@
+The test lock keeps each M and L test file's sha256 from its red run in the state file's `## Test lock` section, which the agent can write, and nothing watches that section: removing a line, or writing a weakened test's hash over it, leaves verify.py nothing to compare. Make the trust anchor (hooks/trust_anchor.py) watch it, so the lock may only grow:
+
+- A `## Test lock` line removed after the trust anchor saw it is a notice at the next Stop that says "Test lock" and names the file. In a headless `SDLC_AUTOPILOT` session it blocks once, as every notice does.
+- A locked file's hash changed in the section is a notice naming the file.
+- A line added to the section (the red step adds them) gives no notice and no message at all, and removing that line later is a notice.
+- The user's reply accepts the lock as the notice showed it: the next Stop is silent, and from then on it may again only grow.
+- A feature whose anchor record was written before the lock was watched takes its current lock as first seen, without a notice. The anchor record (.sdlc/.work/trust-anchor.json) keeps the lock under a key named `lock`.
+- Read the section with the same parser verify.py uses, so a lock verify can no longer read (for example its heading renamed to `## Test Lock`) counts as its lines removed.

@@ -1,0 +1,13 @@
+Two follow-ups for the secrets guard (hooks/secrets_guard.py), which denies a tool call that would print a local secrets file (`.env*`, `.dev.vars*`) into chat.
+
+1. Find secrets files through git. Today every search walks the folder tree with a cap (depth 6, 20,000 entries) and denies past it, so a deep or large repo with no secrets file is denied every `grep -r .`. In a git work tree, list files through git instead: tracked, untracked and ignored files, with nested repos and submodules listed through their own git. The bounded walk stays only for folders git ignores, and for everything outside git or when git can't run; past the walk's cap the guard still fails closed. A deep secrets file found through git is named in the reason like any other. The guard's git calls share one time budget so the hook can't run past its limit; past the budget the walk takes over.
+
+2. The open review tickets:
+- A `find` list is followed through filter stages (`find . -type f | grep -v x | xargs cat`), through `$(find …)`, through `while read f; do cat "$f"; done`, and through PowerShell's `| % { gc $_ }`. A list that only counts or echoes names (`| wc -l`, `echo $(find …)`), or whose `find` keeps secrets files out (`-name '*.py'`), passes.
+- A PowerShell reader given its own path reads that path, not the listing: `gci -r; gc src\app.py` and `gci -r | sls KEY -Path src\app.py` pass, `gci -r | gc` is denied.
+- `cd -`, `pushd` and `popd` are followed. A `cd` to a target the guard can't read (`cd "$X"`) moves the search to the work tree's top.
+- The Grep tool in `files_with_matches` or `count` mode passes on a secrets file's path or glob; `content` mode, or no `output_mode`, is still denied.
+- `ag -u` (or `--unrestricted`, or `--hidden -U`), `ack`, `ugrep -r` / `ug -r` and `rgrep` are judged like `grep -r`; their names-only forms (`-l`), a search of a folder without a secrets file, and `--exclude='.env*'` pass, and naming the secrets file itself is denied.
+- A `find` filter placed after the `-exec` reader, or before a `,`, no longer keeps a file out. `find -exec sh -c '…'` is judged by what the script does: one that only lists (`ls -l "$1"`, `wc -l "$1"`) passes, one that reads (`cat "$1"`, `head "$1"`) is denied.
+- A here-doc that a shell reads ends with its own line: `bash <<'A' … A` followed by `cat <<'B'` holding `cat .env` passes, since nothing runs that text.
+- PowerShell `-Path:.env` and `-LiteralPath:.\.env` (colon form) are read as the path. `rg --unrestricted --unrestricted` and `rg -u --unrestricted` count as `-uu`.

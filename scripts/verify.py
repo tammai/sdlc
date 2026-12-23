@@ -548,7 +548,13 @@ def full(root, feature, timeout=1800, whole=False):
     wrong = sdlc_scopes.codebase_problem(root, config)  # never a command in a folder config alone names (S-1)
     if wrong:
         failures.append(P.problem("codebase_invalid", wrong, target="config"))
-    for step in [] if wrong else scaffold.verify_plan(config)["verify"]:
+    steps = [] if wrong else scaffold.verify_plan(config)["verify"]
+    if not wrong and not why and not any(s["step"] == "test" for s in steps) and not branched_repos(root, feature):
+        # a pass with no suite proves each AC's test and nothing around it: say so, every run
+        notes.append(P.problem("no_test_command", "no test command in .sdlc/config.json (commands.test): the suite "
+                               "wasn't run, only each AC's own test ran, so a regression elsewhere would not show",
+                               fix="/sdlc:setup, or set commands.test", severity="warning"))
+    for step in steps:
         name = f"{step['scope'] or scaffold.ROOT_SCOPE} {step['step']}"
         code, out = run(step["run"], os.path.join(root, step["cwd"]), timeout,
                         tail=TEST_OUTPUT if step["step"] == "test" else 2000)
@@ -1169,6 +1175,15 @@ def red_one(root, rows, ac, timeout, ran, build):
     if code in NOT_RUNNABLE or NOT_FOUND.search(out) or recorded and "not run: " in out:
         return None, P.problem("test_did_not_run", f"{ac}: the test did not run (exit {code}): check the Test and "
                                f"Run cells\n{out[-500:]}", target=ac, fix=CHECK_CELLS)
+    if row["file"].endswith(".py") and re.search(r"\b(SyntaxError|IndentationError)\b", out):
+        # Both must hold: this Python may be older than the project's, so its own parse alone proves nothing
+        import ast  # noqa: PLC0415
+        try:
+            ast.parse(read(os.path.join(root, row["file"])) or "")
+        except SyntaxError as e:
+            return None, P.problem("test_file_unparsable", f"{ac}: {row['file']} doesn't parse (line {e.lineno}: "
+                                   f"{e.msg}), so its failure proves nothing about the code", target=ac,
+                                   fix="fix the test file, then run the red step again")
     return code, None
 
 

@@ -95,7 +95,7 @@ The freshness hook acts only while an active feature (`Process: 3`) is at `Curre
 ## R8. `/sdlc:start` picks the wrong feature, or says there are several
 
 1. `/sdlc:status` lists every feature with its phase and status.
-2. A finished feature: `state.py set <feature> Status done`. One on hold: `state.py set <feature> Status paused` (this raises one trust-anchor notice, [R19](#r19-a-trust-anchor-notice-asks-for-your-ok)).
+2. A finished feature: `state.py set <feature> Status done` (at Ship; one finished outside the flow: `state.py advance <feature> 4` first). One on hold: `state.py set <feature> Status paused` (this raises one trust-anchor notice, [R19](#r19-a-trust-anchor-notice-asks-for-your-ok)).
 3. If it still asks which one, answer the prompt.
 
 ## R9. A state file is missing, stale or wrong
@@ -103,7 +103,7 @@ The freshness hook acts only while an active feature (`Process: 3`) is at `Curre
 | Problem | Fix |
 |---|---|
 | Wrong field | `state.py set <feature> <Field> <value>` (Status, Track, Risk, Top model, Base, Owner, Tool, Slice gates, Process). Changing Track, Risk, Top model, Base or Process raises a notice ([R19](#r19-a-trust-anchor-notice-asks-for-your-ok)) |
-| Wrong phase | `state.py advance <feature> <n>` without `--gate` (1 Define, 2 Build, 3 Review, 4 Ship; a backlog stays at 2 between parts) |
+| Wrong phase | `state.py advance <feature> <n>` without `--gate` (with `--gate pass`, leaving Build or Review also needs `--verified`; 1 Define, 2 Build, 3 Review, 4 Ship; a backlog stays at 2 between parts) |
 | Hand-edited, or `.json` missing/damaged | `state.py sync <feature>` rewrites the control contract. It refuses a state file without `Status:`, `Current: Stage <n> – <name>` and `Process: 3` |
 | State file lost | Restore it from git history. Otherwise see below |
 
@@ -212,6 +212,6 @@ The files the hooks trust (state, change file, baseline, config) are writable by
 
 **Cause:** the review-rounds hook holds a feature whose last allowed review round still ends `VERDICT: FAIL` (round 2, unless `review_rounds` in `.sdlc/config.json` allows more). Everything except the project's tests, `verify.py` and a reviewer's report is denied until you decide.
 
-1. Claude should already be asking in a `Review cap` dialog: one more fix round, `Cut scope` (recommended when the last highs came from the previous round's fixes), a waiver (`waived round <N>`), or stop. Answer it, or send any message; either allows one more round.
+1. Claude should already be asking in a `Review cap` dialog: one more fix round, `Cut scope` (recommended when the last highs came from the previous round's fixes), a waiver (`waived round <N>`), or stop. Answer it, or send any message; either allows one more round. A `Cut scope` that only removes code needs no further round: the tests close it and the answer is recorded as that round's waiver.
 2. To allow more rounds for this and later features, type `/sdlc:setup review-rounds <n>` (2 to 3) yourself. The hook reads the number from your prompt and writes it to `.sdlc/config.json`; commit that so later features start from it. This prompt only sets the cap and doesn't also grant a round, so a number at or below the round already reached keeps the hold. A higher number helps only while the cap is below 3, the top; at 3, answer the `Review cap` question.
 3. A number the agent writes into config can only **lower** the cap: a feature's ceiling follows config down, and goes up only on your typed command. If a value you committed doesn't take effect, check the feature's `ceiling` in `.sdlc/.work/review-rounds.json`.

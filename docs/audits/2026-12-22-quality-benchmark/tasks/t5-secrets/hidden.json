@@ -1,0 +1,14 @@
+[
+"test_secrets_guard_r4.FoundThroughGit.test_a_deep_repo_is_listed_not_walked",
+"test_secrets_guard_r4.FoundThroughGit.test_a_deep_secrets_file_is_found_without_the_cap",
+"test_secrets_guard_r4.FoundThroughGit.test_an_unknown_cd_from_a_subfolder_searches_from_the_top",
+"test_secrets_guard_r4.Tickets.test_a_find_list_through_filter_stages",
+"test_secrets_guard_r4.Tickets.test_a_here_doc_reader_ends_with_its_line",
+"test_secrets_guard_r4.Tickets.test_find_exec_a_shell_that_only_lists",
+"test_secrets_guard_r4.Tickets.test_find_filters_after_exec_or_a_comma",
+"test_secrets_guard_r4.Tickets.test_other_recursive_searchers",
+"test_secrets_guard_r4.Tickets.test_popd_cd_dash_and_an_unknown_cd_from_a_subfolder",
+"test_secrets_guard_r4.Tickets.test_powershell_colon_parameters_and_repeated_unrestricted",
+"test_secrets_guard_r4.Tickets.test_powershell_semicolon_after_gci",
+"test_secrets_guard_r4.Tickets.test_the_grep_tool_names_only"
+]

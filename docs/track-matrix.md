@@ -26,7 +26,7 @@ The same matrix as a table, with the step names in full:
 | 1.2 Ask until clear, one question at a time | · | ◐ | ◐ | ◐ | ◐ | ◐ |
 | 1.3 Brainstorming interview (`sdlc:brainstorming`) | · | · | · | · | ◐ | ◐ |
 | 1.4 Bug: failing test and root cause first | · | ◐ | ◐ | ◐ | ◐ | ◐ |
-| 1.5 Change file, short form | · | ● | ● | · | · | · |
+| 1.5 Change file, short form (S names the damaged, malformed, empty or repeated inputs as criteria) | · | ● | ● | · | · | · |
 | 1.6 Change file, full form (decisions, failure modes, out of scope) | · | · | · | ● | ● | ● |
 | 1.7 One acceptance test per criterion, written | · | ● | ● | ● | ● | ● |
 | 1.8 UI mapping against the design system | · | ◐ | ◐ | ◐ | ◐ | ◐ |
@@ -76,12 +76,12 @@ The step numbers are for talking about the matrix; they aren't in the flow files
 | 2.4 | the build departs from the plan; Build never stops for it |
 | 3.2 (M low) | a review fires; otherwise Build goes straight to Ship |
 | 3.3 | `Risk: high`, or the diff touches `areas.sensitive` or `areas.migrations`, or untrusted input reaches a shell, file path or database (on S: only `Risk: high`, `areas.sensitive` or `areas.migrations`). Always on M high, because it is `Risk: high` |
-| 3.4 | `## Public Surface` isn't `- none`, the diff is large (over 5 source files or 300 added code lines), `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode (on S: only a `## Public Surface` that isn't `- none`); always on L and M high |
+| 3.4 | `## Public Surface` lists more than new exports (an export whose name the code at `Base` already held, or any other kind: an endpoint, command, config, env or dependency), the diff is large (over 5 source files or 300 added code lines), `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode (on S: only that `## Public Surface` rule); always on L and M high |
 | 3.5 | whenever 3.4 runs: no confidence-80 cut-off or length limit, unsure findings `unconfirmed` (never failing), each with every instance of its cause |
 | 3.6 | the diff touches `areas.ui`; it runs on S, and on M and L you can decline it |
 | 3.7 | an open judgement call the reviews can't settle, and only on an agent that has an advisor |
 | 3.8 (L) | you doubt the table's answer; otherwise L runs what fires and records it |
-| 3.9 | a review finds a high, or a bug in code the change touched; one fix round (the whole class, test first), then one closing check that fails only on a high (config's `review_rounds` may allow 3 rounds before the user is asked; from round 2 the code review is `sdlc:code-reviewer`; the cap question offers `Cut scope`); its medium or low bugs are fixed without another round |
+| 3.9 | a review finds a high, or a bug in code the change touched; one fix round (the whole class, test first), then one closing check that fails only on a high (config's `review_rounds` may allow 3 rounds before the user is asked; from round 2 the code review is `sdlc:code-reviewer`; the cap question offers `Cut scope`, and a cut that only removes code needs no further round); its medium or low bugs are fixed without another round |
 | 4.1 | the change taught something not obvious from the code or the commit |
 | 4.2 | a high finding fixed in Review that a reviewer could check next time |
 | 4.6 | there is a remote and CI reports checks; one fix if red because of the code |

@@ -42,7 +42,7 @@ class PhaseFilesTest(ProjectTestCase):
             state = re.sub(r"^Current:.*$", f"Current: {current}", state, flags=re.M)
         self.write(".sdlc/state/login.md", state)
         p = subprocess.run([sys.executable, STATE_PY, "--root", self.root, "advance", "login", str(stage), "--gate",
-                            "pass"], capture_output=True, encoding="utf-8", errors="replace")
+                            "pass", "--verified", "abc1234", "f00d"], capture_output=True, encoding="utf-8", errors="replace")
         self.assertEqual(p.returncode, 0, p.stdout)
         return json.loads(p.stdout)["event"]
 
@@ -82,6 +82,27 @@ class PhaseFilesTest(ProjectTestCase):
         self.write_config(skip=["code-review"])  # a skipped review isn't owed
         self.assertFalse(refused(m + "\n## Public Surface\n- export sub — AC-001\n"))
         self.assertTrue(refused(m.replace("Risk: low", "Risk: high")))  # Security still fires
+
+    def test_a_new_export_alone_owes_no_code_review(self):
+        # 2026-12-22 benchmark: four M runs paid for a code review only because the change added a function
+        git = ["git", "-C", self.root, "-c", "user.email=t@t", "-c", "user.name=t"]
+        self.write("src/a.py", "def old_name():\n    return 1\n")
+        subprocess.run(git + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-qm", "base"], check=True)
+        base = subprocess.run(git + ["rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+        def refused(surface):
+            self.write(".sdlc/state/login.md", STATE.format(track="M").replace("abc1234", base)
+                       + "\n## Public Surface\n" + surface)
+            p = subprocess.run([sys.executable, STATE_PY, "--root", self.root, "advance", "login", "4", "--gate",
+                                "pass", "--verified", "abc1234", "f00d"],
+                               capture_output=True, encoding="utf-8", errors="replace")
+            return p.returncode != 0 and "a review fires" in p.stdout
+        self.assertFalse(refused("- export `new_name` — AC-001\n"))  # nothing calls it yet
+        self.assertTrue(refused("- export `old_name` — AC-001\n"))  # callers already depend on it
+        self.assertTrue(refused("- export `new_name` — AC-001\n- command `run --fast` — AC-002\n"))
+        self.assertTrue(refused("- dependency `left-pad` — AC-001\n"))
 
     def test_the_read_field_stays_out_of_the_control_contract(self):
         self.advance("M", 3)

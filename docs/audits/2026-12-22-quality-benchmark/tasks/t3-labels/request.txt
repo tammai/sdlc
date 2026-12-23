@@ -1,0 +1,10 @@
+`scripts/intake.py collect` already reads each GitHub issue's `labels`, but `/sdlc:intake` still guesses every row's size and priority. Make `collect` read them from labels, so a team that labels its issues gets those values as given. Another app reads `collect`'s JSON, so this is a contract:
+
+- A label is `<prefix>:<value>`, where the prefix is `priority`, `size` or `type`. Prefix and value are read case-insensitively and spaces around the colon are ignored (`Priority: High` counts).
+- Each `issue` candidate may carry `priority` (`"high"`, `"normal"` or `"low"`), `size` (`"S"`, `"M"` or `"L"`) and `type` (the lowercased name). A key is absent when no label sets it. Todo, code-health and observe candidates never carry these keys.
+- A `type` value is valid when, after lowercasing, it is 1 to 40 characters of `a-z`, `0-9`, `.`, `_`, `-`. Anything else is a strange value.
+- A strange value (`size:XL`, `priority:urgent`, `type:` with nothing after it) leaves only that key out and adds one line to `errors`: `issue #<n>: label size:XL isn't size:S, M or L: size left out`.
+- Two labels of one prefix with different values leave only that key out and add one line to `errors`: `issue #<n>: labels size:S and size:L disagree: size left out`. The same value twice (`size:M` and `Size:m`) is not a conflict.
+- The issue's other keys and the candidate itself always stay. A malformed label (not an object, no name, a name that isn't text) is ignored and never crashes `collect`.
+- The existing `intake.labels` config filter keeps exactly the issues it kept before.
+- commands/intake.md tells the agent to take a row's size and priority from the candidate when it has them instead of judging them, and to show `type` and write it into the row's reason.

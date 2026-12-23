@@ -24,11 +24,11 @@ The agent reads what actually changed (sensitive or migration paths, public inte
 | Review | Fires when |
 |---|---|
 | **Security** | Security-touched (`Risk: high`, or the diff hits `areas.sensitive` / `areas.migrations`), or untrusted input reaches a shell, file path or database |
-| **Code** | A declared Public Surface, a large diff (> 5 source files or > 300 added lines), L, `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode |
+| **Code** | A Public Surface that lists more than brand-new exports, a large diff (> 5 source files or > 300 added lines), L, `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode |
 | **UI** | The diff touches `areas.ui` (always) |
 | **Advisor** | Only where the agent has one, for a judgment call the reviews can't settle |
 
-- **S** uses a fixed list: security on `Risk: high`, `areas.sensitive` or `areas.migrations`; UI on `areas.ui`; code when Public Surface isn't `- none`; otherwise none.
+- **S** uses a fixed list: security on `Risk: high`, `areas.sensitive` or `areas.migrations`; UI on `areas.ui`; code when Public Surface lists more than brand-new exports (a changed existing export, an endpoint, command, config, env or dependency); otherwise none.
 - **Nothing fires** (for example a low-risk M where every AC was seen failing, then passing): no review, straight to Ship.
 - The code review has **one depth, the full one**. A lighter first round would only push findings into later rounds.
 - A `manual` AC is checked by whichever review runs, or by the session if none does.

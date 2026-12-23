@@ -42,6 +42,7 @@ import verify_freshness as vf  # sibling hook: project root, git, worktree trees
 
 STATE = os.path.join(".sdlc", ".work", "trust-anchor.json")
 HEADER = "Trust anchor"  # the AskUserQuestion header whose answer accepts the notices
+DONE = "_done"  # the record's list of finished features already seen, so a new one is checked once
 ASK = "_ask"  # the record's notices said at a Stop that the next prompt still has to carry to the agent
 # Base: the baseline and commands are compared at it. Process: 3 marks a current feature, the only kind the hooks act on
 FIELDS = ("Track", "Risk", "Top model", "Base", "Process")
@@ -221,6 +222,9 @@ def check(root, name, text, anchor, shown):
         if changed and anchor["untested_seen"] != anchor.get("untested_ok"):
             notices.append(f"left Stage {sdlc_layout.REVIEW} for Stage {st} with code changed since the last full test run: "
                            + ", ".join(changed[:5]))
+        if not changed and last_run_failed(root, name) and "baseline failures waived" not in text:
+            # The code is the code that was tested, and that run failed (Ship's own baseline waiver is logged)
+            notices.append(f"left Stage {sdlc_layout.REVIEW} for Stage {st} though the last full test run failed")
     # A review's report decides its findings: leaving Review needs the latest round's VERDICT lines to pass
     if prev is not None and st is not None and prev <= sdlc_layout.REVIEW < st:
         failed = failed_verdicts(root, name)
@@ -356,6 +360,12 @@ def suite_passed(root, name):
             and not changed_since_full_run(root, name))
 
 
+def last_run_failed(root, name):
+    fresh = vf.load(root)
+    return fresh.get("feature") == name and any(
+        s.get("last_result") == "fail" for s in (fresh.get("scopes") or {}).values())
+
+
 def changed_since_full_run(root, name):
     fresh = vf.load(root)
     if fresh.get("feature") != name:
@@ -480,6 +490,8 @@ def main():
     root = vf.project_root(data.get("cwd"))
     if not root or event not in ("Stop", "UserPromptSubmit", "PostToolUse"):
         return
+    if event == "UserPromptSubmit" and not user_answer.from_user(data):
+        return  # a background task's notice: it tells the agent nothing and accepts nothing
     replied = event == "UserPromptSubmit" or bool(user_answer.answered(root, data, HEADER))
     if event == "PostToolUse" and not replied:
         return
@@ -509,6 +521,8 @@ def main():
     features, left, finished = {}, [], {}
     seen = set()
     located = sdlc_layout.features(root)
+    known = saved.pop(DONE, None)
+    known = known.get("names") if isinstance(known, dict) and isinstance(known.get("names"), list) else None
     for name, f in ({} if advisory else located).items():  # advisory: only the mode change is said
         text = read(os.path.join(root, f["state"])) or ""
         seen.add(name)
@@ -525,6 +539,14 @@ def main():
                 was["status"] = status
             else:  # finished since the last Stop: what changed in that stretch is checked once more, then never
                 features[name], finished[name] = text, True
+        elif status == "done" and name not in saved and event == "Stop" and known is not None \
+                and name not in known and sdlc_layout.PROCESS_RE.search(text):
+            # Never seen active: begun and finished between two Stops, so nothing above ever checked it
+            if not suite_passed(root, name):
+                left.append(f"{name}: begun and finished since the last stop without a passing full test run")
+    if event == "Stop" and not advisory:  # the finished features known so far; the first Stop takes them as history
+        saved[DONE] = {"names": sorted(n for n, f in located.items() if n not in saved and (
+            field(read(os.path.join(root, f["state"])) or "", "Status") or "").lower() == "done")}
     for name, was in saved.items():
         if advisory or name == sdlc_scopes.CONFIG_KEY:
             continue

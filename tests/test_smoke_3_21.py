@@ -51,6 +51,7 @@ class WorkbenchWriteBeforeFeature(WorkbenchFeatureCase):
     def finished_setup(self):
         self.write(".sdlc/scaffold.lock.json", json.dumps({"scaffold_version": "3.21.0", "files": {},
                                                            "setup": {"complete": True, "completed_steps": []}}))
+        self.state("advance", "feat", "4", "--gate", "pass", "--verified", "abc1234", "f00d")  # done is Ship's
         self.assertEqual(self.state("set", "feat", "Status", "done")[0], 0)
 
     def test_no_write_lands_on_an_app_repos_default_branch_before_a_feature_branches_it(self):

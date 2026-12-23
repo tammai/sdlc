@@ -23,7 +23,7 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0017](0017-thin-main-session-and-stage-agents.md) | A thin main session, kept-alive stage agents, one record file | Superseded by 0020 |
 | [0018](0018-m-maker-in-the-main-session.md) | On M the main session is the maker; the checker stays a fresh subagent | Superseded by 0020 |
 | [0019](0019-model-security-review-only-for-security-touched-work.md) | The model security review runs only for security-touched work; the reviewer SDK installs lazily | Superseded by 0041 |
-| [0020](0020-sdlc-2-slim-process-core.md) | sdlc 2.0: the slim process core (same record at every size, intent before code, reviews recommended after the build) | Accepted, amended by 0022 and 0023 |
+| [0020](0020-sdlc-2-slim-process-core.md) | sdlc 2.0: the slim process core (same record at every size, intent before code, reviews recommended after the build) | Accepted, amended by 0022, 0023 and 0044 (the goal) |
 | [0021](0021-impeccable-for-ui-design.md) | UI design work can go to impeccable (config `design`); sdlc keeps the record, gates and review verdict | Accepted |
 | [0022](0022-phases-numbered-one-to-four.md) | The phases are numbered 1 to 4 (was 1, 4, 5, 8); `Process: 3`, a migration renumbers state files | Accepted |
 | [0023](0023-two-review-rounds.md) | Review aims for two rounds: one full review, one closing check (by `sdlc:code-reviewer` from round 2) | Accepted, amended by 0029 and 2026-12-02 |
@@ -47,5 +47,7 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0041](0041-security-guidance-from-upstream.md) | The security hooks are Anthropic's security-guidance plugin, which setup turns on as a companion (its turn-end review off); sdlc vendors none of it | Accepted |
 | [0042](0042-prompts-for-the-5-6-models.md) | Prompts for the 5.6 models: `/sdlc:code-review` runs the built-in review (a top-tier `code-reviewer` elsewhere), one line as each step starts, Haiku for Explore lookups only, Fable still by opt-in | Accepted |
 | [0043](0043-review-hook-reads-more-forms.md) | Review's budget hook reads more command forms (`time`, `NAME=value`, one step per line, more quick reads); its limit is unchanged | Accepted |
+| [0044](0044-quality-first-failure-modes-and-one-closing-reviewer.md) | Quality first: track S names failure modes as criteria, one closing reviewer from round 2, a background task's notice is no reply, verify says when it had no test command | Accepted |
+| [0045](0045-code-review-not-for-a-new-export-and-a-cut-closes-its-round.md) | A brand-new export alone fires no code review; a scope cut that only removes code needs no further review round | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.

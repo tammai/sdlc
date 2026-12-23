@@ -1,6 +1,7 @@
 # ADR 0020: sdlc 2.0, the slim process core
 
 - **Status:** Accepted, 2026-10-28. Supersedes the Prove parts of ADRs [0013](0013-build-proves-prove-judges.md) through [0019](0019-model-security-review-only-for-security-touched-work.md): Prove and its rounds, Lite/Full, `Prove: run|skip`, the verifier, the ac-checker and the relay. Keeps [0012](0012-enforced-prove-budget.md)'s command budget (now in Review), 0013's record (`verify.py`, red first) and 0019's security gate.
+- **Amended** by [ADR 0044](0044-quality-first-failure-modes-and-one-closing-reviewer.md): the goal is the best code first, then time and tokens, not only "no worse" than plain Claude.
 - **Deciders:** Tâm Mai. Design: `docs/sdlc/intents/2026-10-28-l-slim-process-core/brainstorm.md`.
 
 ## Context
