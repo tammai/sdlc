@@ -36,6 +36,11 @@ Nothing here was run with a real non-programmer. That session is still owed, and
 
 ## Consequences
 
+- Run once live (Claude Code headless, Sonnet, an empty repo, 2026-12-23): `/sdlc:setup` with "a small to-do list
+  web page … I describe what I want and try the result. I don't read code." finished in one turn with no question,
+  in 78 seconds for $0.52, recorded `profile: guided`, and ended with a plain list of what it chose. The same kind of
+  run stopped 12 times before (about 5 minutes, $1.63). One slip in its message: it said review rounds go on "before
+  I ask you", which this profile doesn't do.
 - Everything in decision 2 is instruction text. How well a model follows it, and whether a non-programmer can act on
   a "try this in the product" check, is unmeasured.
 - Decision 3's cut rule is coarse: it reads round 1's security verdict, not each finding. A guided feature whose
