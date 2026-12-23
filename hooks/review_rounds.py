@@ -115,6 +115,17 @@ def at_base(root, name):
         return CAP
 
 
+def guided_at_base(root, name):
+    """Whether config at the feature's Base says `profile: guided`. Base, not the working file: the profile swaps
+    the user's decision at the cap for a rule, so an edit during the feature can't switch it on."""
+    import sdlc_scopes  # noqa: PLC0415
+    base = vf.feature_base(root, name)
+    try:
+        return bool(base) and sdlc_scopes.profile_of(json.loads(vf.git(root, "show", f"{base}:./.sdlc/config.json"))) == "guided"
+    except Exception:
+        return False
+
+
 def cap_for(root, name, rec, now):
     """The feature's cap: its ceiling, first the value at Base, lowered to config's value whenever that is lower.
     Only the user's typed number raises it (capped()). `now` None: config couldn't be read as an object this time, so
@@ -231,6 +242,16 @@ def main():
     if path and rel.startswith(".sdlc/.work/findings/") and not any(c in rel for c in "~:"):
         return  # a reviewer finishing its report
     if tool in ("Bash", "PowerShell", "Monitor") and runs_tests(root, (data.get("tool_input") or {}).get("command") or ""):
+        return
+    if all(guided_at_base(root, n) for n in over):  # guided.md rule 6: no question, and no further round
+        if tool in ("Agent", "Task"):
+            names = ", ".join(over)
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason":
+                f"sdlc guided profile: {names}: the closing check still fails and no further review round runs. A "
+                "security finding rated high: cut the part of the feature that carries it and ship the rest. "
+                "Anything else: one ticket each and `state.py deviation <f> \"waived round <N>: <ids> — tickets\"`. "
+                "Then tell the user in plain words what is not there."}}))
         return
     rounds = ", ".join(f"{n} (round {r})" for n, r in over.items())
     reason = (f"sdlc: {rounds}: the last review round allowed before the user decides still fails, so the "

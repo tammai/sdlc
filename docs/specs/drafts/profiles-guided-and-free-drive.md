@@ -1,6 +1,6 @@
 # Spec (draft for review): two profiles for sdlc — "guided" for a non-programmer, "free-drive" for an expert
 
-Status: draft, 2026-12-22; its six open questions were decided by the user the same day (sections 3 and 4). Nothing here is built. Written after the audit and benchmark of the same date.
+Status: draft, 2026-12-22; its six open questions were decided by the user the same day (sections 3 and 4). Sections 2 and 4 are built; section 3 is built as the guided profile, not yet tried with a real non-programmer (see the Built notes). Written after the audit and benchmark of the same date.
 
 ## How to read this
 
@@ -68,6 +68,12 @@ Decided by the user, 2026-12-22:
 1. **This audience is in scope, built after free-drive.** It goes into the PRD's users; free-drive comes first because its user can check it himself, and this profile needs a session with a real non-programmer.
 2. **GD-06: a security high left after the closing check blocks the ship.** The plugin cuts the part of the feature that carries it, ships the rest, and says in plain words what is not there. Other findings become tickets.
 3. **The profile is a setup answer.** `/sdlc:setup` asks first, in plain words, who is driving; the answer is stored in config and can be changed.
+
+**Built 2026-12-23 ([ADR 0050](../../adr/0050-the-guided-profile.md), specs 01 SET-FR-067 and 03 SCO-FR-032)** as config `profile: guided`:
+
+- In code, with tests (`test_guided_profile`) **[run]**: the setting and `/sdlc:setup profile`; the brief carrying the rules whole; GD-03's "never no review" (Ship ignores a `no security review` line); GD-06's cap (no further round, no question; a security finding left is cut, read from round 1's security verdict).
+- As instruction text only (`skills/orchestrator/references/guided.md`, `skills/setting-up-projects/references/guided.md`, `launch-list.md`) **[read]**: GD-01, GD-02, GD-05, GD-07, GD-08, GD-09. Whether a model follows them and whether a non-programmer can act on them is an **Assumption** until the session with a real one.
+- Different from the rows: GD-06's cut rule reads the whole round 1 security verdict, not each finding. GD-08 is a list the agent walks; nothing refuses a deploy.
 
 ## 4. Profile B: free-drive (the expert who doesn't use the flow)
 

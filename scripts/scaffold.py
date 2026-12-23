@@ -1252,6 +1252,22 @@ def gating_report(p):
     return out
 
 
+def cmd_profile(p, a):
+    """Who drives (config `profile`): `standard` (default, a developer) or `guided` (someone who doesn't read code:
+    plain words, no technical question, reviews unasked, a hard review cap). With a value, records it."""
+    if a.value is not None:
+        if a.value not in sdlc_scopes.PROFILES:
+            raise Refused(f"profile is one of {', '.join(sdlc_scopes.PROFILES)}, not {a.value!r}")
+        p.config = p.config or {}
+        if a.value == "guided":
+            p.config["profile"] = "guided"
+        else:
+            p.config.pop("profile", None)
+        p.save()
+    return {"profile": sdlc_scopes.profile_of(p.config), "applies": "from the next feature started after it is "
+            "committed: the review cap reads the profile at a feature's Base"}
+
+
 def cmd_approval(p, a):
     """The repo's plan approval policy (config `approval`, ADR 0031): high-risk (default), ml or always. With a value,
     records it; the trust anchor shows a move to fewer stops to the user at the next turn end."""
@@ -1443,6 +1459,9 @@ def cmd_settings(p, a):
     rows = [
         dict(name="mode", value=gating["effective"]["mode"], asked=gating["mode"], default="full", gate=True,
              change="mode full|advisory", invalid=bad(gate_cfg, "mode", lambda v: v in sdlc_scopes.MODES)),
+        dict(name="profile", value=sdlc_scopes.profile_of(gate_cfg), default="standard", off=advisory,
+             change="profile standard|guided",
+             invalid=bad(gate_cfg, "profile", lambda v: v in sdlc_scopes.PROFILES)),
         dict(name="skip", value=gating["effective"]["skip"], asked=gating["skip"], default=[], gate=True,
              change=f"skip {'|'.join(sdlc_scopes.SKIPPABLE)} … (or skip --clear)",
              invalid=bad(gate_cfg, "skip", lambda v: isinstance(v, list) and set(v) <= set(sdlc_scopes.SKIPPABLE))),
@@ -4410,6 +4429,10 @@ def build_parser():
                                     "record it")
     s.add_argument("mode", nargs="?")
     s.set_defaults(fn=cmd_mode)
+    s = sub.add_parser("profile", help="who drives: standard (default) or guided (a user who doesn't read code); "
+                                       "with a value, record it")
+    s.add_argument("value", nargs="?")
+    s.set_defaults(fn=cmd_profile)
     s = sub.add_parser("skip", help="steps a full-mode repo skips (the names given replace the list): "
                                     "security-review, code-review, ui-review, pr")
     s.add_argument("steps", nargs="*")

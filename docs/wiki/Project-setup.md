@@ -5,7 +5,7 @@
 ```mermaid
 flowchart TD
     S["/sdlc:setup"] --> BR["Branch sdlc/setup<br/>(one commit per step, resumable)"]
-    BR --> MD{"Full or advisory?"}
+    BR --> MD{"Who drives?"}
     MD -->|advisory| AD["Free-drive: no flow or questions; safety guards, a failure-mode nudge and a commit gate"]
     MD -->|full| K
     K{"Source code?"}
@@ -18,7 +18,7 @@ flowchart TD
 
 ![Setup phase in detail](../diagrams/sdlc_setup_phase.svg)
 
-Setup asks first whether the repo runs sdlc in **full** mode (the four phases with hooks, gates and guardrails) or **advisory** mode (the skills and agents as aids, for a repo whose own workflow would conflict; the guards that hold in every mode (destructive commands, secret values, secrets files read or committed) stay on, with free-drive's commit gate: [ADR 0047](../adr/0047-free-drive-is-what-advisory-mode-is.md)). `/sdlc:setup mode full|advisory` changes it later, and a full repo can skip named steps with `/sdlc:setup skip` ([ADR 0030](../adr/0030-modes-and-skips.md)). In full mode it also asks whether the repo is **solo** or **shared**: shared makes every M and L plan wait for your approval and turns on the opt-in guards (an S test lock, new dependencies and lint config, UI evidence); `/sdlc:setup checks solo|shared` changes it later ([ADR 0031](../adr/0031-approval-policy.md), [ADR 0032](../adr/0032-opt-in-guards.md)).
+Setup asks first who drives, in plain words: someone who describes what they want and doesn't read code (the **guided** profile: setup then asks nothing technical, takes each recommended option and lists them once at the end; [ADR 0050](../adr/0050-the-guided-profile.md)), a developer who wants the full workflow, or a developer who drives by hand. The answer settles whether the repo runs sdlc in **full** mode (the four phases with hooks, gates and guardrails) or **advisory** mode (the skills and agents as aids, for a repo whose own workflow would conflict; the guards that hold in every mode (destructive commands, secret values, secrets files read or committed) stay on, with free-drive's commit gate: [ADR 0047](../adr/0047-free-drive-is-what-advisory-mode-is.md)). `/sdlc:setup mode full|advisory` changes it later, and a full repo can skip named steps with `/sdlc:setup skip` ([ADR 0030](../adr/0030-modes-and-skips.md)). In full mode it also asks whether the repo is **solo** or **shared**: shared makes every M and L plan wait for your approval and turns on the opt-in guards (an S test lock, new dependencies and lint config, UI evidence); `/sdlc:setup checks solo|shared` changes it later ([ADR 0031](../adr/0031-approval-policy.md), [ADR 0032](../adr/0032-opt-in-guards.md)).
 
 ## Principles
 
@@ -53,7 +53,7 @@ Existing monorepos keep their layout.
 
 ### Integrated or separated
 
-Setup's second question (after full or advisory) is where sdlc's files go ([ADR 0034](../adr/0034-separated-layout.md)):
+Setup's second question (after who drives) is where sdlc's files go ([ADR 0034](../adr/0034-separated-layout.md)):
 
 - **Integrated** (default): in your repo, as everything above describes.
 - **Separated**: in a private `<project>-workbench` repo of your own, with the codebase (one repo, a monorepo or polyglot) cloned inside it and gitignored. Pick it when teammates don't use sdlc, when their hooks would clash with sdlc's, or to keep the history free of sdlc.
