@@ -18,4 +18,4 @@ Ask nothing technical. For every other hard stop take the option you would have 
 
 Still ask, in plain words with what happens either way: what they are building, when the request didn't say; installing a tool on their machine; anything that needs an account or costs money.
 
-At the end, list once what you chose (for reviews say only that each change is reviewed and its fixes checked once: this profile never asks about another round), one plain line each (what it means for them, not its name), and say `/sdlc:setup settings` shows and changes every one. Then the next step: tell them to describe the first thing they want.
+At the end, in place of the skill's Report, list once what you chose (for reviews say only that each change is reviewed and its fixes checked once: this profile never asks about another round), one plain line each (what it means for them, not its name), and say they can ask you at any time to see or change any of them (you then run `/sdlc:setup settings` yourself). Then the next step: tell them to describe the first thing they want in their own words. A request like that starts the work, so this message has no command to type.
