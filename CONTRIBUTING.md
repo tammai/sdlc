@@ -42,6 +42,7 @@ sdlc/
 │   ├── guarded_changes.py   holds an edit to a guarded file until the user's `Allow change` answer (original, ADR 0032)
 │   ├── secrets_guard.py     denies reads and recursive searches that would print a local .env or .dev.vars into chat (original)
 │   ├── free_drive.py        an advisory repo's prompt sentence, commit gate on the tests, one review on a sensitive diff, summary (original)
+│   ├── work_loss.py         asks before rm -r, reset --hard or clean removes uncommitted work from before the session (original)
 │   ├── secrets_commit.py    denies a commit that would add a local .env or .dev.vars git doesn't track yet (original)
 │   ├── call_cwd.py          keeps the folder a shell call started in, for the hooks that run after it (original)
 │   ├── pretooluse.py, stop.py, userpromptsubmit.py   hookify entry points (vendored; pretooluse.py also runs the sdlc guards)

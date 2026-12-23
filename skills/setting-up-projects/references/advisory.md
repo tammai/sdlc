@@ -27,5 +27,5 @@ Record every other step done with "advisory". That means no guardrails, lint, CI
 
 - `/sdlc:setup mode full|advisory` (or `free-drive`, the same mode) runs `$S mode …`.
 - A full project can skip named steps: `/sdlc:setup skip security-review|code-review|ui-review|pr` runs `$S skip …`, and `--clear` undoes it.
-- Advisory in a set-up repo silences the guardrails already installed, except the five safety guards (`sdlc-dangerous-rm`, `sdlc-force-push-main`, `sdlc-secret-values`, `sdlc-secret-values-bash`, `sdlc-destructive-data`) (CI's own checks still run in CI), but doesn't remove their files; `$S mode` switches `.claude/rules/sdlc.md` to the advisory note and back while it is unedited. Say so; `/sdlc:eject` removes them.
+- Advisory in a set-up repo silences the guardrails already installed, except the five safety guards (`sdlc-dangerous-rm`, `sdlc-force-push-main`, `sdlc-secret-values`, `sdlc-secret-values-bash`, `sdlc-destructive-data`) and the work-loss guard (ADR 0049) (CI's own checks still run in CI), but doesn't remove their files; `$S mode` switches `.claude/rules/sdlc.md` to the advisory note and back while it is unedited. Say so; `/sdlc:eject` removes them.
 - Either change toward fewer checks is shown to the user by the trust anchor at the turn's end, and their reply accepts it.

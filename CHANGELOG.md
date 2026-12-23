@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **Deleting work from before the session asks first** ([ADR 0049](docs/adr/0049-old-uncommitted-work-asks-before-it-goes.md)). `rm -r` of a folder, `git reset --hard` (with `checkout -- .` and `restore .`) and `git clean -f` now wait for your answer when they would remove a file git can't give back that was last written before the session started. What the session wrote itself, an ignored file, a committed file and a build output pass, so the agent's own clean-up isn't questioned. A force push that names no branch is refused while on main or master. From install, in every mode. Spec 06 GRD-FR-039.
+
 ## 3.34.0 — 2026-12-23
 
 No migration. `/sdlc:upgrade` brings a set-up repo the wider secret-value rules and the new `sdlc-destructive-data` rule. **Two behaviours change without an upgrade:** a repo in advisory mode now holds a code commit until its tests were seen passing, and every repo with the plugin installed gets five safety guards, set up or not.

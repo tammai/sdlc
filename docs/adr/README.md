@@ -52,5 +52,6 @@ Decisions about how the plugin itself is built: what was decided, why, and what 
 | [0046](0046-guards-from-install-in-every-mode.md) | The four safety guards run from install and in advisory mode; a commit that adds a secrets file is refused | Accepted |
 | [0047](0047-free-drive-is-what-advisory-mode-is.md) | Advisory mode is free-drive: one failure-mode sentence on each prompt, a commit gate on the tests with a WIP way out, one review on a sensitive diff | Accepted |
 | [0048](0048-a-rule-can-ask-and-destroying-data-asks.md) | A hookify rule can ask the user; a command that destroys a database, cloud resource or volume asks first, from install | Accepted |
+| [0049](0049-old-uncommitted-work-asks-before-it-goes.md) | `rm -r`, `git reset --hard` and `git clean -f` ask when they would remove uncommitted work from before the session; a force push with no branch named is refused on main | Accepted |
 
 New ADR: copy the shape of an existing one (Status, Context, Decision, Consequences), take the next number, and add a row here.
