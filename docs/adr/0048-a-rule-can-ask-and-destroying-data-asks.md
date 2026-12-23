@@ -41,7 +41,8 @@ answer, the command did not run under `default`, `auto` and `bypassPermissions`.
   command doesn't run. A script that tears down its own test database must be run by the user or named in a
   project rule file that switches this one off.
 - In an interactive session the cost is one answer, about once in 4,000 commands on the measured history.
-- Not checked: how the question looks in an interactive session, and whether an allow rule in the user's settings
-  answers it for them.
+- Seen in the 3.34.0 smoke test: an interactive session, in auto mode too, shows "Hook PreToolUse:Bash requires
+  confirmation for this command" with the rule's message and a Yes/No choice. Not checked: whether an allow rule in
+  the user's settings answers it for them.
 - Not covered: a delete made inside a script or through an SDK, `rm -r` of a named folder (0.24% of commands,
   too common to ask on), a bare `git push --force` (never seen in the history).

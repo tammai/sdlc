@@ -3,7 +3,7 @@ type: gotcha
 title: What Claude Code sends hooks, checked live
 description: A failed Bash call is PostToolUseFailure; subagent calls carry agent_type; updatedInput alone keeps permissions; a background task's notice fires UserPromptSubmit; Post hooks get the cwd after the command.
 tags: [hooks, claude-code]
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # What Claude Code sends hooks, checked live
@@ -21,6 +21,8 @@ A Bash call's `tool_input` carries `command`, `description`, `timeout` (ms, when
 A background command that ends fires `UserPromptSubmit`, with a `prompt` starting `<task-notification>` (checked live on 2.1.354, headless, 2026-12-22). A gate that takes "the user's next message" as their reply took it too: a review cap unlocked with no reply from the user. `user_answer.from_user(data)` is false for such a prompt; a hook that reads a reply from `UserPromptSubmit` checks it first.
 
 PostToolUse and PostToolUseFailure carry the `cwd` **after** the command: `cd sub && echo one` from the repo arrives with `cwd` `<repo>/sub` when the `cd` carried over (checked live on 2.1.356, 2026-12-23), and PreToolUse of the same call has `<repo>`; both carry the same `tool_use_id`. The freshness hook joined the command's own `cd` onto that and read `sub/sub`, so in a monorepo the very command its block names never cleared it. A Post hook that needs where a command ran reads `call_cwd.before(data)`.
+
+A PreToolUse hook may answer `permissionDecision: "ask"`. With nobody to answer (headless, 2.1.355, 2026-12-23) the call doesn't run under `default`, `auto` or `bypassPermissions`. In an interactive session, auto mode included, Claude Code shows "Hook PreToolUse:Bash requires confirmation for this command:" with the reason, then "Do you want to proceed? 1. Yes 2. No" (3.34.0 smoke).
 
 ## Fix
 Register a hook that cares about failures on `PostToolUseFailure` too (`hooks/hooks.json`). Key role checks on `agent_type` (`hooks/role_guard.py`). Find the repo a call acts in with `sdlc_layout.target_repo` rather than trusting `CLAUDE_PROJECT_DIR`, and read the session's project through `sdlc_scopes.session_project(cwd)`, never the variable itself. Change a call's input with `updatedInput` alone (`hooks/prove_budget.py`). The exit is the tests' only when nothing runs after them: `| tail` or `; echo $?` report their own (`verify_freshness.exit_is_the_tests`).
