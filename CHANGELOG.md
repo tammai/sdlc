@@ -4,7 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
-Fixes, from what the 3.35.0 smoke test saw and left:
+## 3.35.1 — 2026-12-23
+
+No migration. Fixes, from what the 3.35.0 smoke test saw and left:
 - **A security refusal on `Risk: high` says where the rating is and what in the diff fires.** `ship.py` and `advance 4` printed "Risk: high" alone; they now name the state file's line and, when there is one, the path or the first line of each kind.
 - **A context-diet question asked as plain text no longer leaves its hold behind.** The user's next message removes the record, so later dialogs about trimming aren't refused for an hour. The step now names the question tool.
 - **Verify read before a task's code exists says so.** `drift_unrecorded` for a task reads "changed none of the files it names (not built yet?)", not only that a deviation is missing.
@@ -15,6 +17,8 @@ Fixes, from what the 3.35.0 smoke test saw and left:
 - **Project rules say what to do where one can't apply.** The brief's rules section now asks for `n/a: <why>` in that place; a plan rule was dropped for a README task without a word (3.35.1 smoke). Instruction text.
 - **Guided: the last message may carry the one command that starts the app,** when only the user can start it, with what it does.
 - **Guided: the session's status line says so.** The first updates of a change are written before the brief is read, and two still read `Define · reading · …` in the 3.35.1 rerun; the status line a session starts with now carries the plain-words rule.
+
+Smoke test (real Claude Code 2.1.357 sessions, Sonnet, three groups side by side; H and K not run, nothing of theirs changed, F neither): A1, A2, B1 to B3, C1 to C3, C5, C10, C13, D1 to D8, E1 to E7, E14, E17 to E20 and G1 to G3 and G5 passed, with the four fixes above checked in session (the diet question, the `Risk: high` refusal, the drift message, a guided change's messages). It found the doctor table, the write-and-commit command, the temp repo, the dropped plan rule and the guided prefix, each fixed in its own PR (#284 to #287) and seen passing in a rerun: `/sdlc:doctor` five times, a guided change in two repos. Not run: the Grep-tool half of D5 (this Claude Code build has no Grep tool), the headless half of D8 in the rerun, and the should items other than C4. Seen and left: "remember:" goes to `CLAUDE.md` through managing-knowledge before auto-memory; a docs-only commit has no line in free-drive's summary; guided setup's last message names `/sdlc:setup settings` and `/sdlc:start`, which the user needs.
 
 ## 3.35.0 — 2026-12-23
 
