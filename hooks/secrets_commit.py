@@ -13,7 +13,8 @@ import git_commands  # sibling leaf module: which commands commit
 import secrets_guard  # sibling hook: which file names are secrets files
 
 TIMEOUT = 3
-STAGES = re.compile(r"\bgit\b[^;&|\n]*\s(add|stage)\b|\bcommit\b[^;&|\n]*\s(-[a-zA-Z]*a[a-zA-Z]*|--all)(\s|$)")
+# `add` or `stage` as git's own subcommand: the word in a commit message stages nothing
+STAGES = re.compile(r"\bgit(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+(?:add|stage)\b|\bcommit\b[^;&|\n]*\s(-[a-zA-Z]*a[a-zA-Z]*|--all)(\s|$)")
 
 
 def _git(root, *args):

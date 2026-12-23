@@ -71,6 +71,23 @@ class FreeDriveTest(ProjectTestCase):
         self.tests_ran(command=TEST + " -k one")  # a partial run proves nothing
         self.assertIsNotNone(self.try_commit())
 
+    def test_a_commit_that_names_its_files_is_gated_too(self):
+        # 3.34.0 smoke D7: `git commit -m … -- calc.py` with nothing staged skipped the gate and the WIP count
+        self.write("src/app.py", "A = 2\n")  # changed, not staged
+        for command in ("git commit -m tidy -- src/app.py", "git commit src/app.py -m tidy", "git commit -m tidy"):
+            self.assertIn(TEST, self.try_commit(command) or "", command)
+        self.assertIsNone(self.try_commit("git commit -m 'WIP tidy' -- src/app.py"))
+        out = subprocess.run(["python3", os.path.join(HOOKS, "free_drive.py"), "summary", "--root", self.root, "--json"],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out)["wip"], 1, out)
+
+    def test_a_word_in_the_message_is_not_a_staging_command(self):
+        self.write("notes.py", "B = 1\n")  # untracked: only a command that stages would carry it
+        self.edit("README.md", "docs only\n")
+        subprocess.run(self.git + ["reset", "-q", "notes.py"], check=True)
+        self.assertIsNone(self.try_commit("git commit -m 'Document add and stage'"))
+        self.assertIn(TEST, self.try_commit("git add -A && git commit -m docs") or "")
+
     def test_what_the_gate_lets_through(self):
         self.edit("README.md", "docs only\n")
         self.assertIsNone(self.try_commit())
