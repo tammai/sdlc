@@ -47,7 +47,9 @@ def diet_retold(root, questions):
     if not rows or not fresh:
         return None
     texts = [" ".join(f"{q.get('header') or ''}\n{q.get('question') or ''}".split()) for q in questions]
-    if not any(w in t.lower() for t in texts for w in ("plugin", "diet", "settings.local")):
+    # a question about trimming, not any that names a plugin: /sdlc:eject's own question was refused for an hour
+    # after a diet question asked in chat left the record behind (3.35.0 smoke H5)
+    if not any(w in t.lower() for t in texts for w in ("diet", "trim", "turn off", "switch off", "disable")):
         return None
     if any(all(r in t for r in rows) for t in texts):
         os.remove(path)
