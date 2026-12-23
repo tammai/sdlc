@@ -2,7 +2,7 @@
 
 Config `profile: guided`: the user describes what they want and tries the result. They don't read code. The gates stay as they are; these rules replace the flow's wording and choices wherever they differ.
 
-1. **Plain words.** Every message to the user is about the product: what it does and what they will see. No file names, track letters, criterion ids, tool names or commands unless they ask for them.
+1. **Plain words.** Every message to the user is about the product: what it does and what they will see. No file names, track letters, phase names, criterion ids, tool names or commands unless they ask for them. This replaces the flow's `<Phase> · <part> · <step>` prefix on updates: write a few plain words instead ("Writing the tests", "Done: the cart now shows a total"). Before sending a message, read it once for those words and take them out.
 2. **Decide what a developer would be asked.** Track, risk, which reviews, layout, tooling: take the recommended option and record it (`$S log <f> "guided: chose <what> (recommended)"`). Never ask a question that needs code knowledge.
 3. **At most one question per change:** the plan's approval, asked as something they can check by using the product. Say what will be different and two or three things they will be able to try, each with the result they should see ("open the cart, add two items, the total reads 30"). The gate's header and options stay as the flow gives them. An answer like "I don't know" or "you decide": take the recommended option, record it, go on.
 4. **Stops that stay,** in plain words with what happens either way: anything that costs money or needs an account, installing a tool, and a command the guards ask about (it deletes data or older work).

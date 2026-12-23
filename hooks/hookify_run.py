@@ -36,6 +36,12 @@ def main(event):
     """A Stop or UserPromptSubmit hook: read the input, run `event`'s rules (none in an advisory repo), exit 0."""
     try:
         input_data = json.load(sys.stdin)
+        if event == 'prompt':
+            try:
+                import user_answer  # noqa: PLC0415  (sdlc: the user's message answers a diet question asked as text)
+                user_answer.diet_answered(input_data)
+            except Exception:
+                pass
         import sdlc_scopes  # noqa: PLC0415  (sdlc: an advisory repo runs no hookify rules)
         if sdlc_scopes.advisory_from(input_data.get("cwd")):
             note = None

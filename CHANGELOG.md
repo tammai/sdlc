@@ -4,6 +4,12 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+Fixes, from what the 3.35.0 smoke test saw and left:
+- **A security refusal on `Risk: high` says where the rating is and what in the diff fires.** `ship.py` and `advance 4` printed "Risk: high" alone; they now name the state file's line and, when there is one, the path or the first line of each kind.
+- **A context-diet question asked as plain text no longer leaves its hold behind.** The user's next message removes the record, so later dialogs about trimming aren't refused for an hour. The step now names the question tool.
+- **Verify read before a task's code exists says so.** `drift_unrecorded` for a task reads "changed none of the files it names (not built yet?)", not only that a deviation is missing.
+- **Guided: the flow's `<Phase> · <part> · <step>` prefix is named as replaced by plain words,** with phase names added to what a message leaves out. Instruction text; not yet seen in a session.
+
 ## 3.35.0 — 2026-12-23
 
 No migration. **Three behaviours change on updating the plugin, without `/sdlc:upgrade`:** a change whose added code registers an endpoint, writes SQL, touches auth or calls a shell now needs a security review before Ship, on every track; `rm -r`, `git reset --hard` and `git clean -f` ask before removing uncommitted work from before the session; and setup's first question is who drives.
