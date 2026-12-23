@@ -511,7 +511,6 @@ def valid_record(entry):
 
 # Model tiers (ADR 0040): config `"models": {"top": …, "standard": …}`. `session` dispatches without a model, so the
 # subagent runs on whatever model the session runs; the model router can't see that model, so it checks no floor then
-MODEL_RANK = {"sonnet": 1, "opus": 2, "fable": 3}
 MODEL_CHOICES = {"top": ("opus", "fable", "session"), "standard": ("sonnet", "opus", "fable", "session")}
 MODEL_DEFAULTS = {"top": "opus", "standard": "sonnet"}
 

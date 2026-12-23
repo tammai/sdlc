@@ -107,14 +107,6 @@ DEFAULT_BASELINE = sdlc_scopes.DEFAULT_BASELINE
 configured_baseline = sdlc_scopes.configured_baseline
 
 
-def in_repo(root, path):
-    try:
-        sdlc_scopes._inside(root, path)
-        return True
-    except (OSError, ValueError):  # ValueError: a NUL on a Python whose realpath raises it
-        return False
-
-
 def baseline_path(root):
     cfg, _ = sdlc_scopes.repo_config(root, missing=None)
     return configured_baseline(root, cfg)

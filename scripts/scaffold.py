@@ -47,7 +47,8 @@ LOCAL_SETTINGS = ".claude/settings.local.json"
 GITIGNORE = ".gitignore"
 PLUGIN_MERGE = LOCAL_SETTINGS + "#plugin"  # lock key for the plugin-enablement keys we add to settings.local.json
 TEAM_PLUGIN_MERGE = SETTINGS + "#plugin"  # the ones enable-plugin --team (or a setup before 2.0.1) added there
-MARKETPLACE = ("sdlc", {"source": {"source": "github", "repo": "tammai/sdlc"}})
+# `dist` holds only the files the plugins run on, rebuilt at each release; the README installs from it
+MARKETPLACE = ("sdlc", {"source": {"source": "github", "repo": "tammai/sdlc", "ref": "dist"}})
 PLUGIN_KEY = "sdlc@sdlc"
 AGENTS = "AGENTS.md"
 AGENTS_MERGE = AGENTS + "#sdlc"  # lock key for the managed block in AGENTS.md
@@ -194,7 +195,8 @@ def plugin_version():
 
 LOCK_KINDS = {dict: "an object", list: "a list", str: "a string", bool: "true or false"}
 LOCK_SHAPE = {"scaffold_version": str, "files": dict, "declined": list, "merged": dict, "migrations": dict,
-              "setup": dict, "command_runs": dict, "hosts": list}  # every key a command reads (conventions: per entry)
+              "setup": dict, "command_runs": dict, "command_inputs": dict,
+              "hosts": list}  # every key a command reads (conventions: per entry)
 LOCK_NESTED = {"setup": {"kind": str, "completed_steps": list, "pending": dict, "complete": bool},
                "migrations": {"applied": list, "skipped": dict}}
 
@@ -569,6 +571,13 @@ def cmd_step_done(p, a):
         if pending:
             p.save()
             raise Refused("steps still pending: " + "; ".join(f"{k} ({v})" for k, v in pending.items()))
+        stale = commands_stale(p)
+        if stale:
+            setup["completed_steps"].remove(a.step)
+            p.save()
+            raise Refused(f"{', '.join(stale[:5])} changed after the commands last ran, so their recorded results "
+                          "are for other files: run `scaffold.py run-commands` again, fix a command that now fails "
+                          "(a lockfile behind its manifest fails a frozen install in CI), then finish this step")
         setup["complete"] = True
     p.save()
     out = {"completed_steps": setup["completed_steps"], "complete": setup.get("complete", False)}
@@ -1974,6 +1983,37 @@ def shell():
     return None
 
 
+# What a recorded command's result depends on besides the code: manifests and their lockfiles, by file name
+COMMAND_INPUTS = {"package.json", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "pnpm-workspace.yaml",
+                  "pyproject.toml", "poetry.lock", "uv.lock", "go.mod", "go.sum", "cargo.toml", "cargo.lock",
+                  "gemfile", "gemfile.lock", "composer.json", "composer.lock", "pubspec.yaml", "pubspec.lock"}
+
+
+def command_inputs(p):
+    """{path: sha256} of every manifest and lockfile git lists (tracked, or untracked and not ignored)."""
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    code, out, _ = gitq.run(p.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    found = {}
+    for rel in sorted({f for f in out.split("\0") if f} if code == 0 else ()):
+        name = os.path.basename(rel).lower()
+        if name in COMMAND_INPUTS or (name.endswith(".txt") and "requirements" in name):
+            try:
+                with open(p.path(rel), "rb") as f:
+                    found[rel] = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                continue  # deleted since: its absence is the difference
+    return found
+
+
+def commands_stale(p):
+    """Manifests and lockfiles that differ from what `run-commands` last ran on; [] with no record (an older lock)."""
+    seen = (p.lock or {}).get("command_inputs")
+    if not isinstance(seen, dict):
+        return []
+    now = command_inputs(p)
+    return sorted(f for f in set(seen) | set(now) if seen.get(f) != now.get(f))
+
+
 def cmd_run_commands(p, a):
     """Run install, then the verify plan, each in its directory; record every exit in the lock. A command that
     can't start (tool missing, timeout) fails this; a non-zero exit is only recorded (a known failure is normal
@@ -2008,6 +2048,7 @@ def cmd_run_commands(p, a):
     p.require_lock()["command_runs"] = {
         name: {k: {f: r[f] for f in ("command", "ran", "exit", "at")} for k, r in steps.items()}
         for name, steps in runs.items()}
+    p.lock["command_inputs"] = command_inputs(p)  # read after the runs: an install writes its lockfile
     try:
         p.save()
     except (ValueError, OSError) as e:  # the lock went away or couldn't be written: what ran is still the user's
@@ -2658,6 +2699,20 @@ def installed_plugins():
     return records if isinstance(records, dict) else {}
 
 
+def marketplace_source():
+    """The sdlc marketplace as a project's settings should name it: the way this machine added it (the whole repo, or
+    its `dist` branch), so one name never has two sources; `dist` when the machine has no record of it. Only the
+    repo's own name and a branch are taken from the record."""
+    known = read_json(os.path.join(claude_config_dir(), "plugins", "known_marketplaces.json"), {})
+    entry = known.get(MARKETPLACE[0]) if isinstance(known, dict) else None
+    source = entry.get("source") if isinstance(entry, dict) else None
+    ours = MARKETPLACE[1]["source"]
+    if not isinstance(source, dict) or any(source.get(k) != ours[k] for k in ("source", "repo")):
+        return MARKETPLACE[1]
+    ref = source.get("ref")
+    return {"source": dict({k: ours[k] for k in ("source", "repo")}, **({"ref": ref} if isinstance(ref, str) and ref else {}))}
+
+
 def not_the_installed_copy():
     """Why enabling sdlc for the repo would be wrong here, or None: the running plugin isn't Claude Code's
     installed sdlc (loaded with --plugin-dir, or not installed at all), so enabling it would load a second copy."""
@@ -2752,12 +2807,13 @@ def cmd_enable_plugin(p, a):
         return {"removed": removed, "kept": kept}
     team_path, local_path = fixed_target(p, SETTINGS), fixed_target(p, LOCAL_SETTINGS)
     skipped = not_the_installed_copy()
-    wanted = [] if skipped else [("extraKnownMarketplaces", MARKETPLACE[0], MARKETPLACE[1]),
+    ours = marketplace_source()
+    wanted = [] if skipped else [("extraKnownMarketplaces", MARKETPLACE[0], ours),
                                  ("enabledPlugins", PLUGIN_KEY, True)]
     for c in known.values():
         if c.get("default") or c["id"] in (a.with_ or []):
             market = c.get("marketplace")
-            source = MARKETPLACE[1] if market == MARKETPLACE[0] else {"source": c["source"]} if c.get("source") else None
+            source = ours if market == MARKETPLACE[0] else {"source": c["source"]} if c.get("source") else None
             if market and source:
                 wanted.append(("extraKnownMarketplaces", market, source))
             wanted.append(("enabledPlugins", c["id"], True))

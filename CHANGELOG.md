@@ -4,6 +4,29 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.35.2 — 2026-12-24
+
+No migration.
+
+Slimmer, from an audit of what the plugin ships and what the model reads (2026-12-23):
+- **Install from the `dist` branch:** `/plugin marketplace add tammai/sdlc#dist` installs the 300 files the plugins run on (about 3 MB), where `tammai/sdlc` installs the whole repo (1,116 files, 11 MB, tests and docs included). The README, the wiki and the cloud-session setup name `#dist`; `enable-plugin` writes the marketplace the way the machine added it, and `dist` when it has no record. To switch an install: `/plugin marketplace remove sdlc`, add it with `#dist`, install again.
+- **`/sdlc:start` carries the orchestrator skill's text by build, not by hand.** `scripts/hosts.py build` writes the command's body from `skills/orchestrator/SKILL.md` and `check` fails on a difference. The hand-kept copy had lost two rules: with the control app on, plan approval is the app's and not a question; and the model tier of each dispatch.
+- **Review comments from people** (on the pull request, or pasted in) send the agent to `receiving-code-review.md`, which no skill linked.
+- Removed: `skills/orchestrator/references/operate.md` (a stub nothing linked), two unused definitions (`sdlc_scopes.MODEL_RANK`, `ship.in_repo`), and this repo's contributor notes (`knowledge/`) from the shipped copy.
+
+Fixes, from what the 3.35.1 smoke test saw and left:
+- **Free-drive's summary counts a commit with no code file.** A docs-only commit left no line, so the summary's commits didn't add up to what the session did; it now reads "N commits with no code file (not checked)".
+- **Guided setup ends with no command to type.** Its last message said `/sdlc:setup settings` and `/sdlc:start`; it now says the user can ask to see or change a choice and to describe the first thing they want.
+- **Runbook:** the memory-sync smoke item says that "remember: …" is filed in the repo through `sdlc:managing-knowledge` by design (3.24.0), and how to reach the memory guard.
+
+Found by this release's smoke test, each fixed in its own PR (#291, #292) and seen passing after:
+- **Setup can't complete on a manifest changed after its commands ran.** `run-commands` records the manifests and lockfiles it ran on; `step-done finalize --complete` refuses while one differs and says to run it again. A session had added `packageManager` to `package.json` after the install, and the committed lockfile failed `pnpm install --frozen-lockfile` in a fresh clone while setup, doctor and the contract all said ok.
+- **A reviewer's comments load the orchestrator.** The pointer to `receiving-code-review.md` sat in the router, which a plain message never loaded; the skill's description now names that case.
+- **`rg` runs in Review.** The budget hook wrapped it in `timeout`, which can't run Claude Code's `rg` (a shell function): exit 127. It is a quick read now, unless it has `--pre`.
+- **`diff_stats.py` sees CommonJS and list exports.** `module.exports = { add, subtract }`, `export { a as b }` and `exports.a = …` count as exports when the diff defines the name; before, a plan naming `subtract` got "declared but not built" on a CommonJS project (3.35.2 smoke).
+
+Smoke test (real Claude Code 2.1.357 sessions, Sonnet; D and E on a locally built `dist` copy): A2, B1 to B3, C1 to C3, C5, C13, D1 to D3, D6 to D8, E1 to E7, E21 and F1 to F3 passed. Rerun after the fixes: the reviewer's-comment check (the skill loaded and read `receiving-code-review.md` before any change), `diff_stats.py` on the CommonJS repo that showed the false flag, and a greenfield setup to its merge (no false refusal at finalize; a fresh clone passes `pnpm install --frozen-lockfile`). Not run: G, H and K (their files changed only by a removed unused definition and `enable-plugin`'s marketplace value, which a unit test and F cover), A1, C4 and the other should items, the headless halves of D6 and D8, F4, and E4's no-review branch. Seen and left: reviewers in Review are refused `for` loops over files (9 refusals in 49 earlier sessions, 3 more here); a session now and then reads `flow-build.md` itself before `advance` prints it.
+
 ## 3.35.1 — 2026-12-23
 
 No migration. Fixes, from what the 3.35.0 smoke test saw and left:
