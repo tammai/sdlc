@@ -62,7 +62,21 @@ The 29: 14 `wrangler` deletes (a D1 database or an R2 object), 7 `gcloud` delete
 
 Checked live, Claude Code 2.1.355 headless: a hook answering `ask` kept the command from running under `default`, `auto` and `bypassPermissions`; with the plugin loaded in an empty folder, `docker volume rm <name>` did not run.
 
+## Security review triggers (SH-08)
+
+`scripts/security_signals.py` was run over the last 300 commits (merges left out) of ten local repos, each commit's own diff: 946 commits that change a code file.
+
+| | Commits |
+|---|---|
+| A path in `areas.sensitive` or `areas.migrations` (the trigger before) | 88 |
+| Added code that registers an endpoint, writes SQL, touches auth or calls a shell | 105 |
+| Both | 35 |
+
+So the signals send 70 more commits to a security review, 7% of those with code. Read by the keyword that matched, never the line: most are SQL (`sql` tagged templates, `SELECT`, `conn.execute`), Nuxt and Go handlers, and `child_process` in build scripts. A first version matched `e.get(` and `r.get(` (a dictionary read) as a route and fired on 13 commits of this repo; a route now needs a path string that starts with `/`. Lower-case `select … from` in prose and an outgoing `Authorization` header were dropped too.
+
 ## Limits
+
+- The security signals read one added line by pattern: a route registered in a way no pattern knows is missed, and a build script's `child_process` fires.
 
 - One person's machine and stacks. Another team's commands may differ.
 - A match's shape was read, not its value: whether each was a live secret is unknown.

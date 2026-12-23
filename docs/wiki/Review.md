@@ -23,7 +23,7 @@ The agent reads what actually changed (sensitive or migration paths, public inte
 
 | Review | Fires when |
 |---|---|
-| **Security** | Security-touched (`Risk: high`, or the diff hits `areas.sensitive` / `areas.migrations`), or untrusted input reaches a shell, file path or database |
+| **Security** | Security-touched (`Risk: high`, or the diff hits `areas.sensitive` / `areas.migrations`, or the added code registers an endpoint, writes SQL, touches auth or calls a shell: `security_signals.py`; Ship refuses while one of these fires and no security report exists), or untrusted input reaches a shell, file path or database |
 | **Code** | A Public Surface that lists more than brand-new exports, a large diff (> 5 source files or > 300 added lines), L, `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode |
 | **UI** | The diff touches `areas.ui` (always) |
 | **Advisor** | Only where the agent has one, for a judgment call the reviews can't settle |

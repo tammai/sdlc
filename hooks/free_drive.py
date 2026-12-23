@@ -132,6 +132,17 @@ def _reviewed_areas(root, files):
     return [f for f in files if any(globmatch.glob_match(g, f) for g in globs)]
 
 
+def _signals(root, code):
+    """What the uncommitted code does that a security review should read (scripts/security_signals.py), as a
+    phrase, or None."""
+    try:
+        import security_signals  # noqa: PLC0415  (scripts/, on the path since _reviewed_areas)
+        found = [f for f in security_signals.read(root, "HEAD") if f[1] in code]
+    except Exception:
+        return None
+    return f"adds {security_signals.summary(found)}" if found else None
+
+
 def commit_problem(data):
     """The deny reason for a `git commit` in an advisory repo, or None."""
     if data.get("tool_name") not in vf.SHELL_TOOLS:
@@ -164,9 +175,10 @@ def commit_problem(data):
                     "nothing after it, and commit when it passes. To commit unfinished work, start the message "
                     "with `WIP`.")
     touched = _reviewed_areas(root, code)
-    if touched and (state.get("review") or {}).get("head") != vf.git_head(root):
+    what = f"touches {', '.join(touched[:5])}, a sensitive or migration area" if touched else _signals(root, code)
+    if what and (state.get("review") or {}).get("head") != vf.git_head(root):
         _log(root, "held", why="review")
-        return (f"sdlc free-drive: this commit touches {', '.join(touched[:5])}, a sensitive or migration area, and "
+        return (f"sdlc free-drive: this commit {what}, and "
                 "no review ran since the last commit. Dispatch one `sdlc:security-reviewer` on `git diff --cached`, "
                 "show the user its findings, fix what they choose, then commit: one round, no second review. To "
                 "commit unfinished work, start the message with `WIP`.")

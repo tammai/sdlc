@@ -109,6 +109,16 @@ def secrets_commit(input_data):
         return None
 
 
+def work_loss(input_data):
+    """("ask" or "deny", reason) when a command would throw away work this session didn't write (hooks/work_loss.py,
+    ADR 0049); it holds in every mode and without .sdlc/, like the guards; None on its own error."""
+    try:
+        import work_loss as guard
+        return guard.problem(input_data)
+    except Exception:
+        return None
+
+
 def free_drive_commit(input_data):
     """An advisory repo's commit gate (hooks/free_drive.py); None on its own error."""
     try:
@@ -134,6 +144,9 @@ def main():
             call_cwd.record(input_data)
         # first: the read-only guard and the secrets guard hold in every mode
         reason = role_guard_read_only(input_data) or secrets_read(input_data) or secrets_commit(input_data)
+        lost = None if reason else work_loss(input_data)
+        ask = lost[1] if lost and lost[0] == "ask" else None
+        reason = reason or (lost[1] if lost and lost[0] == "deny" else None)
         # advisory: only a workbench's read-only guard still decides (it protects other teams' repos)
         advisory = not reason and sdlc_scopes.advisory_from(input_data.get("cwd"))
         reason = reason or (free_drive_commit(input_data) if advisory else _unbranched_write(input_data)) or (
@@ -154,7 +167,7 @@ def main():
             event = 'file'
 
         # advisory: no process rules, but the guards (destructive commands, secret values) hold in every mode
-        hookify_run.evaluate(event, input_data, extra_root=_target_repo(input_data), guards_only=bool(advisory))
+        hookify_run.evaluate(event, input_data, extra_root=_target_repo(input_data), guards_only=bool(advisory), ask=ask)
 
     except Exception:
         pass  # on its own error: allow, with no output

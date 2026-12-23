@@ -4,6 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **A security review fires on what the code does, and Ship holds for it.** Besides `Risk: high` and the sensitive and migration paths, a change whose added code registers an endpoint, writes SQL, touches auth or calls a shell now fires the security review, wherever the file lives (`scripts/security_signals.py`). `ship.py` refuses on every track while a review that fires this way has no report, and `advance 4` from Build refuses on M and L. Only you decide against one (`no security review: <reason>` as a deviation). In free-drive, a commit carrying such code waits for one review. On 946 commits with code from ten local repos this fires on 70 the paths did not (the paths fired on 88). **No migration, and it changes behaviour on a plugin update:** an S fix that adds a query now runs a security review. Spec 05 SEC-FR-009.
+- **Deleting work from before the session asks first** ([ADR 0049](docs/adr/0049-old-uncommitted-work-asks-before-it-goes.md)). `rm -r` of a folder, `git reset --hard` (with `checkout -- .` and `restore .`) and `git clean -f` now wait for your answer when they would remove a file git can't give back that was last written before the session started. What the session wrote itself, an ignored file, a committed file and a build output pass, so the agent's own clean-up isn't questioned. A force push that names no branch is refused while on main or master. From install, in every mode. Spec 06 GRD-FR-039.
+
 ## 3.34.0 — 2026-12-23
 
 No migration. `/sdlc:upgrade` brings a set-up repo the wider secret-value rules and the new `sdlc-destructive-data` rule. **Two behaviours change without an upgrade:** a repo in advisory mode now holds a code commit until its tests were seen passing, and every repo with the plugin installed gets five safety guards, set up or not.

@@ -121,6 +121,14 @@ class FreeDriveTest(ProjectTestCase):
         self.tests_ran()
         self.assertIsNotNone(self.try_commit())
 
+    def test_code_that_adds_a_query_asks_for_one_review_wherever_it_lives(self):
+        self.edit("src/orders.py", 'def find(n):\n    return db.execute("SELECT id FROM orders WHERE n = " + n)\n')
+        self.tests_ran()
+        reason = self.try_commit()
+        self.assertIn("adds query (src/orders.py:2)", reason)
+        self.run_one("model_router.py", "PreToolUse", "Agent", subagent_type="sdlc:security-reviewer", prompt="review")
+        self.assertIsNone(self.try_commit())
+
     def summary(self):
         p = subprocess.run([sys.executable, os.path.join(HOOKS, "free_drive.py"), "summary", "--root", self.root],
                            capture_output=True, encoding="utf-8")

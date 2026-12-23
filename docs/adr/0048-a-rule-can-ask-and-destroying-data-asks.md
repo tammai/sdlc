@@ -1,6 +1,6 @@
 # ADR 0048: A rule can ask, and destroying data asks first
 
-- **Status:** Accepted, 2026-12-23. Extends [ADR 0046](0046-guards-from-install-in-every-mode.md) (a fifth guard).
+- **Status:** Accepted, 2026-12-23. Decision 5 is replaced by [ADR 0049](0049-old-uncommitted-work-asks-before-it-goes.md). Extends [ADR 0046](0046-guards-from-install-in-every-mode.md) (a fifth guard).
 - **Deciders:** Tâm Mai.
 
 ## Context
