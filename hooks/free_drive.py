@@ -169,8 +169,11 @@ def commit_problem(data):
         return ("sdlc free-drive: this command changes files and commits them in one go, so the tests can't be "
                 "checked against what it commits. Make the change first, then run the commit as its own command "
                 "(`git add` and `cd` may go with it). To commit unfinished work, start the message with `WIP`.")
-    code = [f for f in _staged(root, command) if vf.is_code_file(root, os.path.join(root, f))]
+    staged = _staged(root, command)
+    code = [f for f in staged if vf.is_code_file(root, os.path.join(root, f))]
     if not code:
+        if staged:  # docs or config only: nothing to hold it to, but the summary's commits should add up
+            _log(root, "no-code", files=len(staged))
         return None
     if WIP.search(command):
         _log(root, "wip", files=len(code))
@@ -221,11 +224,13 @@ def summary(root):
 
 def _text(c):
     held = c.get("held:tests", 0) + c.get("held:review", 0)
+    plain = c.get("no-code", 0)
     return "\n".join([
         f"Test runs seen: {c.get('tests:pass', 0)} passed, {c.get('tests:fail', 0)} failed, "
         f"{c.get('tests:unknown', 0)} with a result the hook couldn't read.",
         f"Commits: {c.get('commit', 0)} let through, {held} commit{'' if held == 1 else 's'} held "
-        f"({c.get('held:tests', 0)} for tests, {c.get('held:review', 0)} for a review).",
+        f"({c.get('held:tests', 0)} for tests, {c.get('held:review', 0)} for a review), {plain} "
+        f"commit{'' if plain == 1 else 's'} with no code file (not checked).",
         f"Ways out: {c.get('wip', 0)} WIP commit(s); {c.get('no-test-command', 0)} commit(s) with no test command on "
         "record.",
         f"Reviews dispatched: {c.get('review', 0)}."])

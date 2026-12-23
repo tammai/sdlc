@@ -23,6 +23,14 @@ class ProfileSettingTest(ProjectTestCase):
         self.assertEqual(scaffold(self.root, "profile", "standard", json=True)[1]["profile"], "standard")
         self.assertNotIn("profile", json.loads(self.read(".sdlc/config.json")))
 
+    def test_setup_ends_without_a_command_to_type(self):
+        # 3.35.1 smoke: guided setup's last message named `/sdlc:setup settings` and `/sdlc:start`
+        with open(os.path.join(PLUGIN_ROOT, "skills", "setting-up-projects", "references", "guided.md"), encoding="utf-8") as f:
+            end = f.read().split("At the end,")[1]
+        self.assertIn("in place of the skill's Report", end)  # the Report names `/sdlc:start`
+        self.assertIn("no command to type", end)
+        self.assertNotIn("/sdlc:start", end)
+
     def test_the_session_status_says_it_before_the_brief_is_read(self):
         # 3.35.1 smoke rerun: the first two messages of a guided change read "Define · reading · …"; they are
         # written before brief.py runs, so the rule has to be in what the session starts with

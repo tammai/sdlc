@@ -111,6 +111,16 @@ class FreeDriveTest(ProjectTestCase):
         self.assertIn("WIP", log)
         self.assertIn("no test command", log)
 
+    def test_a_commit_with_no_code_file_has_its_own_count(self):
+        # 3.35.1 smoke: a docs-only commit left no line, so the summary's commits didn't add up to the log's
+        self.assertIsNone(self.try_commit())  # nothing changed: nothing to count
+        self.assertIn("0 commits with no code file", self.summary())
+        self.edit("README.md", "docs only\n")
+        self.assertIsNone(self.try_commit())
+        out = self.summary()
+        self.assertIn("1 commit with no code file", out)
+        self.assertIn("Commits: 0 let through", out)
+
     def test_a_full_repo_gets_none_of_it(self):
         self.write_config(mode="full")
         self.edit()

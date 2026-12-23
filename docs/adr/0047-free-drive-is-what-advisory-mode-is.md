@@ -26,7 +26,7 @@ An advisory repo gets free-drive (`hooks/free_drive.py`), with no feature, state
 3. **One review on a sensitive diff.** A commit whose code touches `areas.sensitive` or `areas.migrations` is denied
    until a reviewer was dispatched since HEAD. One round: fixes after it need no second review.
 4. **A way out:** a commit message starting `WIP` passes both gates and is logged.
-5. **A summary on request:** `free_drive.py summary` counts test runs seen, commits held and let through, WIP
+5. **A summary on request:** `free_drive.py summary` counts test runs seen, commits held and let through, commits with no code file (not checked), WIP
    commits and reviews.
 
 The mode keeps its config word, `advisory`; `scaffold.py mode free-drive` records the same. It has no hook entry of
