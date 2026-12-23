@@ -13,7 +13,8 @@ nothing else chained):
     stay in front of the timeout), which the user's permission rules still match through the wrapper. The tool `timeout` becomes the budget plus 10 s, past the kill. Returned as `updatedInput` with
     no permission decision. Without a `timeout` binary (macOS without coreutils) only the tool `timeout` is lowered,
     to 120 s.
-  - Bash that can't take the prefix (two timed steps, loops, subshells, `$(...)`, `&`), Bash with
+  - Bash that can't take the prefix (two timed steps, a loop that isn't `for NAME in <words>` over quick reads,
+    subshells, `$(...)`, `&`), Bash with
     `run_in_background`, PowerShell and Monitor: denied with the reason. Wrapping the first in `bash -c` would hide
     it from the user's deny rules.
 The project's own commands are left alone, and so is Ship's one call: the plugin's ship.py followed only by
@@ -45,7 +46,7 @@ CHAINABLE = UNTIMED - {"source", "."}  # beside a project command: `cd app && np
 QUICK = {"tail", "head", "cat", "wc", "ls", "grep", "sort", "uniq", "cut", "tr", "diff", "cmp", "stat", "file", "pwd", "date",
          "basename", "dirname", "realpath", "readlink", "which", "mkdir", "shasum", "sha1sum", "sha256sum", "md5", "md5sum"}
 QUICK_GIT = {"status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "describe", "ls-tree",
-             "hash-object", "cat-file", "merge-base", "rev-list", "diff-tree", "show-ref", "blame"}
+             "hash-object", "cat-file", "merge-base", "rev-list", "diff-tree", "show-ref", "blame", "check-ignore"}
 VERSION_OF = re.compile(r"^(python[\d.]*|node|npm|pnpm|yarn|go|cargo|ruby|git)$")  # `python3 --version`
 FOLLOW = {"-f", "-F", "--follow", "--retry"}
 BOOKKEEPING = re.compile(r"[/\\]((state|review_report|diff_stats)\.py)$")
@@ -56,6 +57,8 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # Claude Code's deny rules look past them
 PREFIX = re.compile(r"""\s*(?:(?:time(?:\s+-p)?|[A-Za-z_]\w*=(?:[^\s'"\\$`()|&;<>]|'[^']*'|"[^"\\$`]*"|\$\w+|\$\{\w+\})*)\s+)*""")
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
+# `for NAME in <words>`: a loop over a list ends; `while`, `until` and `for ((…))` need not
+FOR = re.compile(r"^for\s+[A-Za-z_]\w*\s+in\s+[^;&|<>]+$")
 PLUGIN_VERIFY = re.compile(r"""^python3?(?:\.exe)?[ \t]+(?:"([^"]+)"|([^ \t"]+))(?:[ \t]+[\w.=-]+)*\Z""")
 
 
@@ -92,9 +95,17 @@ def is_plugin_ship(step):
 
 
 def is_ship_call(parts):
-    """Ship's one call: the plugin's ship.py, then only the commit, push and PR it readies, each after `&&`."""
+    """Ship's one call: the plugin's ship.py, then only the commit, push and PR it readies and quick reads, each after `&&`."""
     return (bool(parts) and is_plugin_ship(parts[0][0]) and all(sep == "&&" for _, sep in parts[:-1])
-            and all(SHIP_STEP.match(step) for step, _ in parts[1:]))
+            and all(SHIP_STEP.match(step) or reads_only(step) for step, _ in parts[1:]))
+
+
+def reads_only(step):
+    try:
+        words = shlex.split(step)
+    except ValueError:
+        return False
+    return bool(words) and is_quick(words)
 
 
 def is_project_command(command, commands):
@@ -204,6 +215,8 @@ def is_quick(words):
         return True
     if words[0] == "sed":
         return len(words) >= 3 and words[1] == "-n" and bool(SED_RANGE.match(words[2]))
+    if words[0] == "find":  # a listing, unless an action runs a program, removes files or writes one
+        return not any(re.match(r"-(exec|execdir|ok|okdir|delete|fprint|fprintf|fprint0|fls)$", w) for w in words[1:])
     if words[0] == "rg":  # Claude Code's rg is a shell function `timeout` can't exec; `--pre` runs a program per file
         return not any(w.startswith("--pre") for w in words[1:])
     return words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))
@@ -265,8 +278,19 @@ def bounded(command, cap=CAP_S):
     parts = split_top_level(command)
     if parts and "&" not in (sep for _, sep in parts):
         wrapped, known, before = [], {}, ""
+        depth = 0  # inside `for NAME in …; do …; done`: only steps that end on their own, since a limit there is per turn
         for step, sep in parts:
-            wrapped.append((wrap_step(step, cap, known), sep))
+            body = re.sub(r"^\s*do\b", "", step, count=1) if depth else step
+            if FOR.match(body.strip()) and sep in (";", "\n"):
+                depth, w = depth + 1, (step, False)
+            elif depth and body.strip() == "done":
+                depth, w = depth - 1, (step, False)
+            elif depth:
+                w = wrap_step(body, cap, known)
+                w = (step, False) if w and not w[1] and w[0] == body else None
+            else:
+                w = wrap_step(step, cap, known)
+            wrapped.append((w, sep))
             learn(step, known, before in ("", ";", "&&", "\n") and sep != "|")
             before = sep
         timed_steps, in_pipe = 0, False
@@ -311,8 +335,8 @@ def main():
                    f"foreground (killed at {cap} s) instead of starting it and polling.")
     elif TIMEOUT_BIN and wrapped is None:
         out = deny(f"sdlc: in Review, a command other than the project's own runs one step at a time, killed at {cap} s: "
-                   "no loops, subshells, `$(...)`, `&` or two slow steps chained (quick reads like `git log` or "
-                   "`tail -5` chain freely). Split it into separate calls; write a file with the Edit or Write tool, not a "
+                   "no subshells, `$(...)`, `&`, two slow steps chained or a loop that runs more than quick reads "
+                   "(reads like `git log` or `tail -5` chain freely, in a `for … in` loop too). Split it into separate calls; write a file with the Edit or Write tool, not a "
                    "heredoc.")
     elif TIMEOUT_BIN and wrapped == command:
         return  # every step ends on its own or carries its kill; auto mode reviews a rewritten command again
