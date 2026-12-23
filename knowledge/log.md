@@ -82,3 +82,4 @@
 - 2026-12-23 update knowledge/gotchas/hook-inputs.md — a transcript's first timestamp is the session's start (from 3.35.0 release distill)
 - 2026-12-23 update knowledge/gotchas/hooks-read-command-text.md — judge what a command would remove when its words fire too often; measure a code-line pattern on history too (from 3.35.0 release distill)
 - 2026-12-23 update knowledge/gotchas/hook-inputs.md — Stop can run before the reply's transcript entry is written (from the 3.35.1 smoke test, B2)
+- 2026-12-23 update knowledge/gotchas/hook-inputs.md — Stop's input carries the reply as last_assistant_message; the transcript can lack it for seconds (from the 3.35.1 smoke rerun)
