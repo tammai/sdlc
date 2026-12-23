@@ -28,7 +28,8 @@ SENTENCE = ("sdlc free-drive: if this turn changes code, first name the inputs t
             "malformed, empty or repeated value wherever the code reads a file, a record or outside data. Write a "
             "test for each that applies and see it fail, then write the code.")
 WIP = re.compile(r"""(?:-m|--message)[=\s]*["']?\s*WIP\b""", re.I)
-ALSO_STAGES = re.compile(r"\bgit\b[^;&|\n]*\s(add|stage)\b|\bcommit\b[^;&|\n]*\s(-[a-zA-Z]*a[a-zA-Z]*|--all)(\s|$)")
+# `add` or `stage` as git's own subcommand: the word in a commit message stages nothing
+ALSO_STAGES = re.compile(r"\bgit(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+(?:add|stage)\b|\bcommit\b[^;&|\n]*\s(-[a-zA-Z]*a[a-zA-Z]*|--all)(\s|$)")
 REVIEWERS = ("security-reviewer", "code-reviewer")
 REVIEWED_AREAS = ("sensitive", "migrations")
 
@@ -109,9 +110,12 @@ def dispatch(data):
 
 
 def _staged(root, command):
+    """What the commit may carry: the index, and every changed tracked file, since `git commit -- <paths>` and
+    `commit -a` take those with nothing staged (the command's paths aren't parsed: a parser of agent-written
+    commands never converges). Untracked files only when the command also stages."""
     names = vf.git(root, "diff", "--cached", "--name-only", "-z") or ""
+    names += "\0" + (vf.git(root, "diff", "--name-only", "-z") or "")
     if ALSO_STAGES.search(command):
-        names += "\0" + (vf.git(root, "diff", "--name-only", "-z") or "")
         names += "\0" + (vf.git(root, "ls-files", "--others", "--exclude-standard", "-z") or "")
     return sorted({n for n in names.split("\0") if n})
 

@@ -4,6 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+Fixes:
+- **Free-drive's commit gate covers a commit that names its files.** `git commit -m … -- <paths>` with nothing staged skipped the test check and the WIP count (found by the 3.34.0 smoke test); the gate now counts every changed tracked file. The word `add` in a commit message no longer reads as `git add`, here and in the secrets-file commit check.
+
 Quality first ([ADR 0044](docs/adr/0044-quality-first-failure-modes-and-one-closing-reviewer.md)):
 - **Track S names the awkward inputs before its criteria.** A damaged, malformed, empty or repeated value, wherever the code reads a file, a record or outside data, becomes a criterion with its test. On replayed fixes from this repo this was the step that separated the plugin's code from plain Claude's.
 - **One closing reviewer.** From round 2 a single `sdlc:code-reviewer` run checks the fixes for every failed code or security review, where each failed review ran again. Spec 03 SCO-FR-030.

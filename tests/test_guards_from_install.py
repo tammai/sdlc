@@ -80,6 +80,8 @@ class SecretsCommitTest(PreCase):
                     "git add api/.dev.vars && git commit -m wip"):
             self.assertTrue(self.denied(self.pre("Bash", command=cmd)), cmd)
         self.assertEqual(self.pre("Bash", command="git commit -m wip"), {})  # untracked and not added: not in it
+        self.assertEqual(self.pre("Bash", command="git commit -m 'Document add and stage'"), {})  # a word, not a command
+        self.assertTrue(self.denied(self.pre("Bash", command="git -C . add -A && git commit -m wip")))
 
     def test_what_is_not_a_new_secrets_file_passes(self):
         self.write(".env.example", "TOKEN=\n")
