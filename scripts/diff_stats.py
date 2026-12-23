@@ -39,6 +39,33 @@ EXPORT_PATTERNS = {
     "py": re.compile(r"^(?:async\s+)?(?:def|class)\s+([A-Za-z]\w*)"),
     "go": re.compile(r"^(?:func\s+(?:\([^)]*\)\s*)?|type\s+)([A-Z]\w*)"),
 }
+# Exports that aren't on the declaration: `module.exports = { a, b }`, `export { a, b as c }`, `exports.a = …`. A
+# listed name counts only when the diff also defines it, since adding one name rewrites the whole list
+JS_LIST = re.compile(r"^\s*(?:export|module\.exports\s*=)\s*\{([^}]*)\}")
+JS_ASSIGN = re.compile(r"^\s*(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=")
+JS_DEFINES = re.compile(r"^\s*(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)")
+JS_NAME = re.compile(r"^[A-Za-z_$][\w$]*$")
+
+
+def js_listed(lines):
+    """Names the added lines of one JS file export through a list or an `exports.` assignment."""
+    defined = {m.group(1) for l in lines if (m := JS_DEFINES.match(l))}
+    out = []
+    for line in lines:
+        if m := JS_ASSIGN.match(line):
+            out.append(m.group(1))
+        for item in (m.group(1).split(",") if (m := JS_LIST.match(line)) else []):
+            if " as " in item:  # export { local as public }
+                local, public = (x.strip() for x in item.split(" as ", 1))
+            elif ":" in item:  # module.exports = { public: local }
+                public, local = (x.strip() for x in item.split(":", 1))
+            else:
+                local = public = item.strip()
+            if JS_NAME.match(public) and local in defined:
+                out.append(public)
+    return out
+
+
 INTERFACE = re.compile(r"^\s*(?:export\s+)?(?:interface|abstract\s+class)\s+([A-Za-z_$][\w$]*)")
 SURFACE_LINE = re.compile(r"^\s*[-*]\s*(export|endpoint|command|config|env|dependency)\s+`([^`]+)`", re.I)
 COMMENT_RATIO_FLAG = 0.25
@@ -431,6 +458,8 @@ def collect(root, base, plans=()):
                 im = INTERFACE.match(line) if lang(path) == "js" else None
                 if im:
                     pending.append(("interface", im.group(1), path))
+            if lang(path) == "js":
+                pending += [("export", name, path) for name in js_listed([l for l in lines if l is not None])]
         hits = grep_words(repo, [name for _, name, _ in pending])
         for kind, name, path in pending:
             if kind == "export":

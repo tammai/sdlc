@@ -4,6 +4,8 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+- **`diff_stats.py` sees CommonJS and list exports.** `module.exports = { add, subtract }`, `export { a as b }` and `exports.a = …` count as exports when the diff defines the name; before, a plan naming `subtract` got "declared but not built" on a CommonJS project (3.35.2 smoke).
+
 Fixes, from what the 3.35.1 smoke test saw and left:
 - **Free-drive's summary counts a commit with no code file.** A docs-only commit left no line, so the summary's commits didn't add up to what the session did; it now reads "N commits with no code file (not checked)".
 - **Guided setup ends with no command to type.** Its last message said `/sdlc:setup settings` and `/sdlc:start`; it now says the user can ask to see or change a choice and to describe the first thing they want.
