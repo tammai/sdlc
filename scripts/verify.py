@@ -635,8 +635,11 @@ def full(root, feature, timeout=1800, whole=False):
                                       "declare; a deviation can't cover it", target=d["item"],
                                       fix=f'state.py surface {feature} "{d["surface"]} {d["item"]} — AC-…"'))
         elif not d["covered"]:
-            failures.append(P.problem("drift_unrecorded", f"drift: {d['item']} has no Deviations entry with What:, "
-                                      "Why: and Effect:", target=d["item"],
+            # a task: verify read before its code exists says the same thing, so the message names that case first
+            what = (f"drift: {d['item']} changed none of the files it names (not built yet?) and has no Deviations "
+                    "entry with What:, Why: and Effect:") if d["kind"] == "task" else \
+                f"drift: {d['item']} has no Deviations entry with What:, Why: and Effect:"
+            failures.append(P.problem("drift_unrecorded", what, target=d["item"],
                                       fix=f'state.py deviation {feature} "{d["item"]} What: … Why: … Effect: …"'))
     failures += P.tag("criterion_citation", (spec_backed(root, feature) if backed else None) or [])
     cited_count = len({c for ids in spec_lock.cited(ac_entries(docs(root, feature)[0])).values() for c in ids}) \

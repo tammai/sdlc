@@ -64,6 +64,17 @@ class SecurityOwedTest(ProjectTestCase):
         self.assertIn("src/routes/orders.ts:1", out)
         self.assertNotIn("Status: done", self.state_text())
 
+    def test_a_high_risk_refusal_says_where_the_risk_is_recorded_and_names_the_line(self):
+        # 3.35.0 smoke: an S change the agent rated high was refused with "Risk: high" and nothing to look at
+        self.write(".sdlc/login/state.md", self.state_text().replace("Status: active", "Status: active\nRisk: high"))
+        owed, out = self.ship()
+        self.assertTrue(owed, out)
+        self.assertIn("`Risk: high` in the state file", out)
+        self.write("src/routes/orders.ts", "app.get('/orders', (req, res) => res.json(all()))\n")
+        owed, out = self.ship()
+        self.assertIn("`Risk: high` in the state file", out)
+        self.assertIn("src/routes/orders.ts:1", out)
+
     def test_a_report_lets_it_through(self):
         self.write("src/routes/orders.ts", "app.get('/orders', (req, res) => res.json(all()))\n")
         self.write(".sdlc/.work/findings/login/security-r1.md", "# Security\n\nVERDICT: PASS\n")

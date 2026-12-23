@@ -136,6 +136,20 @@ class ContextDietTest(ProjectTestCase):
         # only name a plugin were refused: /sdlc:eject's own question among them
         self.assertIsNone(ask("Eject", "Remove the sdlc plugin's files from this repo? Your docs stay."))
         self.assertIsNone(ask("Plugin keys", "Where do the plugin keys go: this machine or the team's settings?"))
+        # asked as plain text (the step's own fallback): the user's next message is the answer, so the record goes
+        prompt = [sys.executable, os.path.join(HOOKS, "userpromptsubmit.py")]
+
+        def says(words):
+            run_hook(prompt, {"hook_event_name": "UserPromptSubmit", "cwd": self.path("project"), "prompt": words},
+                     self.path("project"), {"PYTHONUTF8": "1"})
+
+        says("<task-notification>a background command ended</task-notification>")
+        self.assertTrue(os.path.exists(record))  # not the user's words
+        says("all of them")
+        self.assertFalse(os.path.exists(record))
+        self.assertIsNone(ask("Context diet", "Turn off playwright as well?"))
+        self.render({"sdlc@sdlc": {"verdict": "keep", "reason": "sdlc repo"},
+                     "playwright@claude-plugins-official": {"verdict": "off", "reason": "no browser tests here"}})
         self.assertIsNone(ask("Context diet", text + "\n\nWrite the file?"))  # the table whole passes
         self.assertFalse(os.path.exists(record))  # asked: the next plugin question isn't held
         self.assertIsNone(ask("Plugins", "Turn on sdlc-extras?"))

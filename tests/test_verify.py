@@ -418,6 +418,8 @@ class VerifyTest(ProjectTestCase):
         self.plan([], tasks=["1. **Docs** — FR-001\n   - Files: `README.md`"])
         code, out, _ = self.verify()
         self.assertIn("drift: task 1", out)  # still drift while the README is untouched
+        # 3.35.0 smoke: read before any code, "has no Deviations entry" hid that the task just isn't built yet
+        self.assertIn("task 1 changed none of the files it names (not built yet?)", out)
         self.write("README.md", "usage\n")
         code, out, _ = self.verify()
         self.assertEqual(code, 0, out)

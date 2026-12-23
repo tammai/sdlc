@@ -59,6 +59,18 @@ def diet_retold(root, questions):
             "your words or a summary. Ask again with that text as the question.")
 
 
+def diet_answered(data):
+    """A message the user wrote ends the diet question's hold: asked as plain text (the step's fallback when the
+    dialog refuses the table), the question never passes diet_retold, and its record held later dialogs for an hour
+    (3.35.0 smoke H5). The dialog's own answer is no prompt, so a question still waiting is not let go by this."""
+    root = vf.project_root(data.get("cwd"))
+    if root and from_user(data):
+        try:
+            os.remove(os.path.join(root, DIET))
+        except OSError:
+            pass
+
+
 def asks_queue_item(tool_input):
     """The call holds a question headed `Approve item`: recorded whether or not a feature is active."""
     return any(isinstance(q, dict) and (q.get("header") or "").strip().lower() == QUEUE_HEADER.lower()

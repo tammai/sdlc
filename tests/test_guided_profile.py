@@ -35,6 +35,8 @@ class ProfileSettingTest(ProjectTestCase):
         out = brief()
         self.assertIn("profile: guided", out)
         self.assertIn("what to try by hand", out)  # the last rule: the file came whole
+        # 3.35.0 smoke: "Ship · done" and a file name reached the user; the flow's update prefix is named as replaced
+        self.assertIn("`<Phase> · <part> · <step>` prefix", out)
         self.assertNotIn("more lines: read the file", out.split("profile: guided")[1].split("=====")[1])
 
 
