@@ -2,6 +2,68 @@
 
 Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the version they were set up or upgraded with; `/sdlc:upgrade` brings them forward.
 
+## Unreleased
+
+## 3.34.0 — 2026-12-23
+
+No migration. `/sdlc:upgrade` brings a set-up repo the wider secret-value rules and the new `sdlc-destructive-data` rule. **Two behaviours change without an upgrade:** a repo in advisory mode now holds a code commit until its tests were seen passing, and every repo with the plugin installed gets five safety guards, set up or not.
+
+Quality first ([ADR 0044](docs/adr/0044-quality-first-failure-modes-and-one-closing-reviewer.md)):
+- **Track S names the awkward inputs before its criteria.** A damaged, malformed, empty or repeated value, wherever the code reads a file, a record or outside data, becomes a criterion with its test. On replayed fixes from this repo this was the step that separated the plugin's code from plain Claude's.
+- **One closing reviewer.** From round 2 a single `sdlc:code-reviewer` run checks the fixes for every failed code or security review, where each failed review ran again. Spec 03 SCO-FR-030.
+
+Free-drive ([ADR 0047](docs/adr/0047-free-drive-is-what-advisory-mode-is.md)): **advisory mode gets stricter.**
+- **Advisory mode is now free-drive** (`/sdlc:setup mode free-drive` records the same mode): no flow and no question, but each prompt you write carries one sentence (name the awkward inputs and test them first), a commit that carries code waits until `commands.test` was seen passing on that code, and one that touches a sensitive or migration area waits for one review since the last commit. A commit message starting `WIP` passes and is logged; `python3 hooks/free_drive.py summary` says what the gates did. A repo already on advisory mode gets all of this on upgrade. Spec 06 GRD-FR-037.
+
+Guards from install ([ADR 0046](docs/adr/0046-guards-from-install-in-every-mode.md)):
+- **Safety guards run without setup and in advisory mode:** `sdlc-dangerous-rm`, `sdlc-force-push-main`, `sdlc-secret-values` and `sdlc-secret-values-bash`. A repo that installed the plugin without `/sdlc:setup`, or runs advisory mode, now gets these blocks; a project rule file of the same name (enabled or not) still decides. Spec 06 GRD-FR-035.
+- **A command that destroys data asks first** ([ADR 0048](docs/adr/0048-a-rule-can-ask-and-destroying-data-asks.md)). A hookify rule's `action` can now be `ask`: the tool call waits for your answer, and with nobody to answer it doesn't run. The new guard `sdlc-destructive-data` asks before a database drop, truncate, flush or reset run through a database client or a migration tool, and before a cloud, cluster, repository or volume delete. It runs from install and in every mode; a project rule file of that name stands in. On 121,889 commands from real sessions it would have asked 29 times, each a real delete. In Codex, Cursor and Antigravity it denies. Spec 06 GRD-FR-038.
+- **The secret-value rules catch more.** `sdlc-secret-values` and `sdlc-secret-values-bash` also block a database URL with a password (not on `localhost`), a JWT (not one whose role is `anon`, which is public), an AWS secret key, Stripe test and webhook keys, and an upper-case `…TOKEN`, `…SECRET`, `…PASSWORD`, `…API_KEY` or `…ACCESS_KEY` assignment of 24 or more characters that isn't a placeholder or a `$` reference. On 121,889 commands and 10,302 file writes from real sessions this blocks 15 and 4 more ([report](docs/audits/2026-12-23-guard-false-positives.md)). A repo with its own copy of these files gets the new pattern from `/sdlc:upgrade`. Spec 06 GRD-FR-020.
+- **A commit that would add a secrets file is refused** (`.env*`, `.dev.vars*`, not `.example`/`.sample`), in every mode; a file git already tracks passes. Spec 06 GRD-FR-036.
+
+Fixes:
+- **In a monorepo, the command the stale-tests block names now clears it.** `cd <package> && <test command>` from the repo root was not counted: Claude Code gives the hook the folder after the command, so the `cd` was applied twice and only a second run from inside the package counted (found by the 3.34.0 smoke test). The hook now reads the folder the call started in. Free-drive's commit gate reads it too. Spec 04 VER-FR-016.
+- **A background command finishing no longer counts as your reply.** Claude Code sends its notice as a prompt, and the review-rounds hook granted another round on it; the trust anchor would have taken it as the prompt that accepts a notice. Both now ignore it. Spec 02 ORC-FR-018, spec 03 SCO-FR-030.
+- **A claimed pass needs its proof.** `state.py advance … --gate pass` out of Build or Review is refused without `--verified`, and `set … Status done` before Ship: both went through with verify failing. A move with no `--gate`, the repair for a wrong phase, still works and ticks nothing. Spec 12 CTL-FR-001.
+- **A trust-anchor record entry of the wrong shape** (`notices` or `fields` not a list or an object) is reset and said, not left to end the hook unheard.
+- **Three inputs no longer silence the trust anchor** (found by the benchmark's judges): a project file named `state.py` on `PYTHONPATH` (the plugin's own is loaded by its path), a second copy of a feature's state file in the other layout (every hook now reads the file `verify.py` reads), and a byte that isn't UTF-8 in the state file.
+- **A brand-new export alone fires no code review** (ADR 0045): the Public Surface trigger fires on a changed existing export, an endpoint, command, config, env or dependency. `state.py advance <f> 4` from Build applies the same rule. Spec 02 ORC-FR-036.
+- **A scope cut that only removes code needs no further review round** (ADR 0045): the tests close it and the answer is recorded as that round's waiver.
+- **The trust anchor says when a feature left Review after a failing full run** of the same code (it only looked for code changed since the run), and when a feature begun and finished inside one turn has no passing full run. Spec 04 VER-FR-052.
+- **The red step refuses a Python test file that doesn't parse:** a typo failed like a real red and was recorded. Spec 04 VER-FR-060.
+- **`verify.py` says when it had no test command.** A pass with no `commands.test` proved each criterion's own test and nothing else, without a word; it now prints a note on every run. Spec 04 VER-FR-059.
+
+Features:
+- **The trust anchor watches the test lock.** The state file's `## Test lock` holds each M and L test file's hash from its red run, and the agent can write it: a removed line, or a weakened test's hash written over the old one, left verify and CI nothing to compare. A line gone or rehashed is now a notice naming the files, and a headless autopilot run stops on it; a line the red step adds passes without a word. CI can't close the same gap, since a feature usually lands in one commit: spec 04's Known gaps says so. Spec 04 VER-FR-058, spec 02 ORC-FR-018, wiki.
+
+Prompts for the 5.6 models ([ADR 0042](docs/adr/0042-prompts-for-the-5-6-models.md)):
+- **`/sdlc:code-review` runs Claude Code's built-in review and comments on the PR.** Its own pipeline ran five Sonnet reviewers, one on a "shallow scan", and dropped every finding scored under 80. Another agent gets one `code-reviewer` on the top tier, whose unconfirmed findings are posted too. It now takes a PR number or URL.
+- **Each step starts with one line** (`Build · B1 Title row · failing tests` and a few words); between steps it stays quiet. Spec 02 ORC-FR-041.
+- **Haiku may run an Explore lookup** when the dispatch names it and the standard tier isn't raised; it is still denied everywhere else, and Fable is still opt-in. Spec 02 ORC-FR-014 and 015.
+- **The test-driven-development skill never deletes code.** It said to delete whatever was written before its test; now the agent sets its own edit aside, and never touches code that was there before.
+- **Shorter, calmer skills.** `verification-before-completion` is one rule and a table, and one passing run is enough; `systematic-debugging` goes to the fix once the evidence names the cause; Define no longer tells the model not to deliberate.
+
+Fixes:
+- **Shared contracts 1.5.0**, vendored byte-identical in `scripts/contracts/v1/` from product-rebuild 314daeb. `ACCEPT_LOGIN_<NAME>` (`username:password`) is the variable for a UI test that signs in through a form, and the bundle's secret scan no longer flags a key whose value is read from an `ACCEPT_` variable.
+- **Shared contracts 1.4.0**, vendored byte-identical in `scripts/contracts/v1/` from product-rebuild 98aae30 (1.3.1 and 1.4.0 in one step). 1.3.1: the departures check accepts `equiv-trace:<name>`. 1.4.0: an acceptance bundle may hold example addresses whose host is exactly `example.com`, `example.org` or `example.net`; every other URL is still an error.
+- **`sdlc-extras:feature-reviewer` runs on Opus**, like every review, with the shell its `git diff` needs, and reports every finding with its confidence.
+- **`silent-failure-hunter` and `code-simplifier` use the project's own rules.** They named another codebase's logging functions, `constants/errorIds.ts` and TypeScript style as the project's.
+- **`/sdlc:commit` and `/sdlc:commit-push-pr` end with the result**, the PR's URL included; they were told to say nothing.
+- **Brownfield setup's history audit goes to an agent that can run `git log`**; `code-explorer` has no shell.
+- **`/sdlc:hookify` with no arguments scans the conversation itself.** It asked a fresh agent to, which can't see it; `sdlc-extras:conversation-analyzer` now reads an earlier session's transcript file.
+- **The Fable denial names a command that works**, `/sdlc:setup models top=fable`.
+- **The Review hook refuses fewer harmless commands** ([ADR 0043](docs/adr/0043-review-hook-reads-more-forms.md)): `time` or `NAME=value` in front, one step per line, and more quick reads (hashes, `git ls-tree`, `sort`) now pass. The 120 s limit, the ban on background runs and the refusal of loops, `$(…)` and heredocs stay. A `$'…'` string could hide a step from the limit; it no longer can.
+- **Team mode's builder and releaser always run at high effort**, as does the code-health auditor: it is set in the agent files, where it was only asked of each dispatch and sometimes left out.
+- **Test freshness reads commands and files right.** Another runner's exit code (`make check; pytest`), or that of a line after the tests, no longer counts as the tests' own; `verify.py --json` counts as a run; untracked files in a project below the git root, and names with non-ASCII letters, are seen.
+- **`diff_stats.py`:** a version bump or a `go.mod` directive isn't a new dependency, a JS name ending in `$` finds its uses, a definition in a file with a non-ASCII name isn't its own caller, code after `x = """` isn't counted as comments, and a plan that isn't UTF-8 no longer crashes it.
+- **An empty backlog table** no longer reads the rows of the next table.
+
+Checked on 2026-12-23 on macOS, on Sonnet in real Claude Code 2.1.355 and 2.1.356 sessions in tmux, loading a copy of the release commit with `--plugin-dir` (the installed sdlc off):
+- **Smoke test:** **passed** on every must item after two fixes. In scope: A and B; C, D, E, G, H and K, since the release touches the hookify templates and engine, `state.py`, the orchestrator's flow files, `pretooluse.py`, the trust anchor and `sdlc_layout.py`. F didn't run: nothing it covers changed. The should items left out: C4, C6 to C9, C11, C12, E8, E9, E11 to E13, E15, E16, E18, E19, G6, K5, K6. E17 was seen in part (no standalone `advance 4`, no review dispatched while the `models` notice was pending).
+- **Two problems it found, each fixed in its own PR and seen passing in a rerun:** free-drive's commit gate skipped `git commit -m … -- <paths>` (#275, new D7), and in a monorepo the command the stale-tests block names didn't clear it (#276, G4).
+- **New checks:** D6 (guards from install; the destructive-data question shows in an interactive session, auto mode included, and the command doesn't run headless) and D7 (free-drive).
+- **Runbook wording corrected** where the behaviour was right and the item stale: C3, E4, E5, G2, G3, G4, H6, H7, K1, K4.
+
 ## 3.33.0 — 2026-12-19
 
 No migration: one script and its command. `/sdlc:intake` now prefills a row's size and priority from the issue's labels.

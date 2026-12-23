@@ -199,6 +199,8 @@ def main():
     import sdlc_scopes  # noqa: PLC0415
     if not root or sdlc_scopes.advisory_from(root) or event not in ("PreToolUse", "UserPromptSubmit", "PostToolUse"):
         return
+    if event == "UserPromptSubmit" and not user_answer.from_user(data):
+        return  # a background task's notice, not the user's reply
     replied = event == "UserPromptSubmit" or bool(user_answer.answered(root, data, HEADER))
     if event == "PostToolUse" and not replied:
         return

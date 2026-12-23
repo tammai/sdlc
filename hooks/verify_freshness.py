@@ -53,7 +53,8 @@ PARTIAL_FLAGS = re.compile(
 TEST_FILE_ARG = re.compile(
     r"(\.(test|spec)\.[cm]?[jt]sx?|_test\.go|_test\.py|_spec\.rb|Test\.(java|kt))$|(^|/)test_[^/]*\.py$|::"
 )
-SHELL_SEP = re.compile(r"\|\||&&|[|;&]")
+SHELL_SEP = re.compile(r"\|\||&&|[|;&\n\r]")
+CONTINUED = re.compile(r"\\\r?\n")  # a line ending in a backslash goes on: no separator
 # Redirects (2>&1, >out, &>log, <in) are removed, not cut at: arguments after them still filter the run
 REDIRECT = re.compile(r"&?\d*[<>]{1,2}&?\s*[^\s;&|<>]*")
 GO_ALL_PACKAGES = ("./...", "...", ".")
@@ -67,6 +68,7 @@ VERIFY_CMD = re.compile(r"""^\s*(?:cd\s+(?:"[^"]+"|'[^']+'|[^\s;&|]+)\s*&&\s*)*"
                         r"""(?P<tail>(?:[ \t]*\|[ \t]*(?:tail|head|grep|cat)\b[^;&|\n\r`$()<>]*)*"""
                         r"""(?:[ \t]*;[ \t]*echo\b[^;&|\n\r`()<>]*)?)[ \t]*\Z""")
 VERIFY_OPTS = ("--root", "--feature", "--timeout")
+VERIFY_FLAGS = ("--json",)  # takes no value and changes only what is printed
 PLUGIN_VERIFY = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "verify.py")
 ERROR_FILE = os.path.join(".sdlc", ".work", "verify-freshness.error")
 _root = None  # for the error marker
@@ -92,7 +94,7 @@ def project_root(cwd):
 def feature_state(root, feature):
     """The feature's state file text, or None."""
     try:
-        with open(os.path.join(root, sdlc_layout.features(root)[feature]["state"]), encoding="utf-8") as f:
+        with open(os.path.join(root, sdlc_layout.features(root)[feature]["state"]), encoding="utf-8", errors="replace") as f:
             return f.read()
     except (OSError, KeyError):
         return None
@@ -108,15 +110,15 @@ def feature_base(root, feature):
 
 def changed_since(root, base):
     """Code files changed since `base` (committed, uncommitted, untracked), or None if git can't tell."""
-    diff = git(root, "diff", "--name-only", "--no-renames", base)
-    untracked = git(root, "ls-files", "--others", "--exclude-standard")
+    # -z: unquoted, so non-ASCII names come back as on disk. diff names files from the top, ls-files from `root`
+    diff = git(root, "diff", "-z", "--name-only", "--no-renames", base)
+    untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard")
     top = git(root, "rev-parse", "--show-toplevel")
     if diff is None or untracked is None or not top:
         return None
-    names = set(diff.splitlines()) | set(untracked.splitlines())
+    paths = {os.path.join(top, n) for n in diff.split("\0") if n} | {os.path.join(root, n) for n in untracked.split("\0") if n}
     docs = sdlc_layout.docs_dir(root)  # read once for the whole list
-    return [norm(os.path.relpath(os.path.join(top, n), root)) for n in sorted(names)
-            if n and is_code_file(root, os.path.join(top, n), docs)]
+    return sorted({norm(os.path.relpath(p, root)) for p in paths if is_code_file(root, p, docs)})
 
 
 def initial_scope_state(root, feature, scopes):
@@ -338,6 +340,11 @@ def names_specific_tests(args, is_go):
     return False
 
 
+def split_after(command, end):
+    """The command from `end` on, cut at each separator, redirects removed."""
+    return SHELL_SEP.split(REDIRECT.sub(" ", CONTINUED.sub(" ", command[end:])))
+
+
 def match_full_run(command, tests):
     """End position of a full (unfiltered) run of one of `tests` (or of a generic runner when `tests` is empty)
     in `command`, else None."""
@@ -355,7 +362,7 @@ def match_full_run(command, tests):
             return None
         end = m.end()
     # Only arguments added after the test command filter it: flags inside it (unittest's `-t .`) are its own
-    args = SHELL_SEP.split(REDIRECT.sub(" ", command[end:]))[0]
+    args = split_after(command, end)[0]
     if PARTIAL_FLAGS.search(" " + args + " "):
         return None
     if names_specific_tests(args, is_go=re.search(r"\bgo\s+test\b", command) is not None):
@@ -367,7 +374,7 @@ def exit_is_the_tests(command, tests):
     end = match_full_run(command, tests)
     if end is None:
         return False
-    after = SHELL_SEP.split(REDIRECT.sub(" ", command[end:]))[1:]
+    after = split_after(command, end)[1:]
     return not any(part.strip(" ()\t\n") for part in after)
 
 
@@ -417,6 +424,7 @@ def verify_runs(command, root, cwd, feature):
     except ValueError:
         return [], False
     words = [part for w in words for part in (w.split("=", 1) if w.startswith("--") and "=" in w else [w])]
+    words = [w for w in words if w not in VERIFY_FLAGS]
     if any(w.startswith("-") and w not in VERIFY_OPTS for w in words):
         return [], False  # --help, or an option verify.py doesn't take: nothing was verified
     opts = {w: words[i + 1] for i, w in enumerate(words[:-1]) if w in VERIFY_OPTS}
@@ -488,10 +496,16 @@ def record_verify(root, feature, runs, exit_result=None):
 def main():
     data = json.load(sys.stdin)
     event = data.get("hook_event_name", "")
+    if event in ("PostToolUse", "PostToolUseFailure") and data.get("tool_name") in SHELL_TOOLS:
+        import call_cwd  # noqa: PLC0415  (the payload's cwd is the folder after the command)
+        data["cwd"] = call_cwd.before(data)
     global _root
     root = _root = project_root(data.get("cwd"))
     import sdlc_scopes  # noqa: PLC0415
-    if not root or sdlc_scopes.advisory_from(root):  # advisory: no freshness gate
+    if not root or sdlc_scopes.advisory_from(root):  # advisory: no freshness gate, only free-drive's record of a run
+        if root and event in ("PostToolUse", "PostToolUseFailure") and data.get("tool_name") in SHELL_TOOLS:
+            import free_drive  # noqa: PLC0415
+            free_drive.post(data)
         return
     if event in ("PostToolUse", "PostToolUseFailure") and data.get("tool_name") in SHELL_TOOLS:
         resp = data.get("tool_response") or {}
@@ -536,7 +550,8 @@ def main():
                 # A non-zero exit arrives as PostToolUseFailure. It's the tests' only when nothing runs after them
                 # (`| tail`, `; echo $?` report their own exit)
                 tests = [sc["tests"] for sc in scopes if sc["name"] in names] + [root_tests]
-                last = any(exit_is_the_tests(cmd, t) for t in tests)
+                # An empty list means "any known runner": right only when no scope names its own command
+                last = any(exit_is_the_tests(cmd, t) for t in [t for t in tests if t] or [[]])
                 result = ("fail" if event == "PostToolUseFailure" else "pass") if last else "unknown"
                 for sc in scopes:
                     if sc["name"] not in names:

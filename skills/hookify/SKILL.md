@@ -18,50 +18,21 @@ You will help the user create hookify rules to prevent unwanted behaviors. Follo
 
 ### Step 1: Gather Behavior Information
 
-**If the user named a behaviour** (the text after `/sdlc:hookify`, or their request):
-- User has given specific instructions: use them
-- Still analyze recent conversation (last 10-15 user messages) for additional context
-- Look for examples of the behavior happening
+**If the user named a behaviour** (the text after `/sdlc:hookify`, or their request), use it, and look in this conversation for examples of it: the exact command or code, and what the user said.
 
-**If they named none:**
-- Launch the `sdlc-extras:conversation-analyzer` agent to find problematic behaviors when the sdlc-extras companion plugin is installed; otherwise do the same analysis yourself, following the prompt below
-- Agent will scan user prompts for frustration signals
-- Agent will return structured findings
+**If they named none,** scan this conversation yourself. Don't hand it to a fresh agent: it can't see the conversation. Look through the user's messages, the latest first, for:
+1. Explicit requests to avoid something ("don't do X", "stop doing Y")
+2. Corrections and reversions (the user fixing or undoing what you did)
+3. Frustrated reactions ("why did you do X?", "I didn't ask for that")
+4. The same problem more than once
 
-**To analyze conversation:**
-Use the Task tool to launch conversation-analyzer agent:
-```
-{
-  "subagent_type": "general-purpose",
-  "description": "Analyze conversation for unwanted behaviors",
-  "prompt": "You are analyzing a Claude Code conversation to find behaviors the user wants to prevent.
+A hypothetical, or an example of what not to do, isn't one. For each issue note the tool (Bash, Edit, Write…), the exact command or code and a regex that matches it, what happened, the user's reason, and a severity (high: dangerous, insecure or losing data; medium: a broken project rule; low: a preference). If the conversation was compacted, say the scan covers only what is still in it. Nothing found: say so, and ask what to prevent.
 
-Read user messages in the current conversation and identify:
-1. Explicit requests to avoid something (\"don't do X\", \"stop doing Y\")
-2. Corrections or reversions (user fixing Claude's actions)
-3. Frustrated reactions (\"why did you do X?\", \"I didn't ask for that\")
-4. Repeated issues (same problem multiple times)
-
-For each issue found, extract:
-- What tool was used (Bash, Edit, Write, etc.)
-- Specific pattern or command
-- Why it was problematic
-- User's stated reason
-
-Return findings as a structured list with:
-- category: Type of issue
-- tool: Which tool was involved
-- pattern: Regex or literal pattern to match
-- context: What happened
-- severity: high/medium/low
-
-Focus on the most recent issues (last 20-30 messages). Don't go back further unless explicitly asked."
-}
-```
+**If they point at an earlier session's transcript file,** give its path to the `sdlc-extras:conversation-analyzer` agent when that companion plugin is installed; otherwise search the file yourself.
 
 ### Step 2: Present Findings to User
 
-After gathering behaviors (from arguments or agent), present to user using AskUserQuestion:
+After gathering behaviors, present to user using AskUserQuestion:
 
 **Question 1: Which behaviors to hookify?**
 - Header: "Create Rules"
@@ -74,6 +45,7 @@ After gathering behaviors (from arguments or agent), present to user using AskUs
 - "Should this block the operation or just warn?"
 - Options:
   - "Just warn" (action: warn - shows message but allows)
+  - "Ask me first" (action: ask - a tool call waits for the user's answer)
   - "Block operation" (action: block - prevents execution)
 
 **Question 3: Ask for example patterns:**
@@ -97,7 +69,7 @@ name: {rule-name}
 enabled: true
 event: {bash|file|stop|prompt|all}
 pattern: {regex pattern}
-action: {warn|block}
+action: {warn|ask|block}
 ---
 
 {Message to show Claude when rule triggers}

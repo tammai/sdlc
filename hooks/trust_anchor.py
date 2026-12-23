@@ -7,6 +7,8 @@ check, so this can't prevent a change; it makes one visible. For each active fea
     makes the process stricter (Track up, Risk low → high): that becomes the new anchor and is shown to the user
     without blocking, since they approved it already
   - `.sdlc/baseline.md` lists a failing test it didn't at the feature's `Base:` commit (it may only shrink)
+  - the state file's `## Test lock` lost a line or a locked file's hash changed (it may only grow; a new line passes
+    without a word, since the red step adds them)
   - the commands in `.sdlc/config.json` differ from those at `Base:` (a Base with no config: from those first seen)
   - `change.md`'s AC entries, acceptance-test rows, must-never-break lines or Out of scope requirement IDs changed after
     the feature entered Review (Stage 3); only adding ACs, their rows or must-never-break lines is shown without
@@ -40,6 +42,7 @@ import verify_freshness as vf  # sibling hook: project root, git, worktree trees
 
 STATE = os.path.join(".sdlc", ".work", "trust-anchor.json")
 HEADER = "Trust anchor"  # the AskUserQuestion header whose answer accepts the notices
+DONE = "_done"  # the record's list of finished features already seen, so a new one is checked once
 ASK = "_ask"  # the record's notices said at a Stop that the next prompt still has to carry to the agent
 # Base: the baseline and commands are compared at it. Process: 3 marks a current feature, the only kind the hooks act on
 FIELDS = ("Track", "Risk", "Top model", "Base", "Process")
@@ -117,9 +120,26 @@ def commands(text):
     return json.dumps(watched, sort_keys=True)
 
 
+_STATE = None  # scripts/state.py, the one lock reader
+
+
+def _lock_entries(text):
+    """`## Test lock` as `<file> sha256:<hash>` entries, read by verify.py's own reader (state.test_lock), so a line it
+    can't read counts as gone."""
+    global _STATE
+    if _STATE is None:  # loaded by its path: a project's own `state.py` on PYTHONPATH must never stand in for it
+        import importlib.util  # noqa: PLC0415
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "state.py")
+        spec = importlib.util.spec_from_file_location("sdlc_state", path)
+        _STATE = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_STATE)
+    state = _STATE
+    return sorted(f"{f} sha256:{sha}" for f, sha in state.test_lock(text))
+
+
 def read(path):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:  # a bad byte must not end the hook unheard
             return f.read()
     except OSError:
         return None
@@ -158,6 +178,19 @@ def check(root, name, text, anchor, shown):
         if (cmds_base or cfg_base is None) and cmds_now != anchor.get("commands_ok", cmds_base):
             notices.append("the commands, docs_dir or done (Definition of Done) in .sdlc/config.json differ from Base")
         anchor["commands_seen"] = cmds_now
+    # The test lock only grows: the red step adds lines and `state.py lock` keeps a file's first hash, so a line gone
+    # or rehashed is someone weakening a locked test's proof; a new line joins the anchor without a word
+    lock_now = _lock_entries(text)
+    held = anchor.setdefault("lock", lock_now)
+    if not isinstance(held, list) or not all(isinstance(e, str) for e in held):
+        notices.append("the trust anchor's record of ## Test lock was damaged")
+        held = []
+    gone = sorted({e.rsplit(" sha256:", 1)[0] for e in held if e not in lock_now})
+    if gone:
+        notices.append(f"## Test lock lost or rehashed {', '.join(gone[:5])} (the red step only adds lines)")
+    else:
+        anchor["lock"] = sorted(set(held) | set(lock_now))
+    anchor["lock_seen"] = lock_now
     st = stage(text)
     # The change file up to its review sections, which Review writes (blank lines before them don't count); else
     # spec.md
@@ -196,6 +229,9 @@ def check(root, name, text, anchor, shown):
         if changed and anchor["untested_seen"] != anchor.get("untested_ok"):
             notices.append(f"left Stage {sdlc_layout.REVIEW} for Stage {st} with code changed since the last full test run: "
                            + ", ".join(changed[:5]))
+        if not changed and last_run_failed(root, name) and "baseline failures waived" not in text:
+            # The code is the code that was tested, and that run failed (Ship's own baseline waiver is logged)
+            notices.append(f"left Stage {sdlc_layout.REVIEW} for Stage {st} though the last full test run failed")
     # A review's report decides its findings: leaving Review needs the latest round's VERDICT lines to pass
     if prev is not None and st is not None and prev <= sdlc_layout.REVIEW < st:
         failed = failed_verdicts(root, name)
@@ -331,6 +367,12 @@ def suite_passed(root, name):
             and not changed_since_full_run(root, name))
 
 
+def last_run_failed(root, name):
+    fresh = vf.load(root)
+    return fresh.get("feature") == name and any(
+        s.get("last_result") == "fail" for s in (fresh.get("scopes") or {}).values())
+
+
 def changed_since_full_run(root, name):
     fresh = vf.load(root)
     if fresh.get("feature") != name:
@@ -443,7 +485,7 @@ def accept(anchor):
     """The user has seen the notices: what they flagged becomes the new anchor."""
     anchor["fields"] = anchor.get("fields_seen", anchor.get("fields", {}))
     for seen, ok in (("baseline_seen", "baseline_ok"), ("commands_seen", "commands_ok"), ("spec_seen", "spec"),
-                     ("spec_model_seen", "spec_model"), ("untested_seen", "untested_ok")):
+                     ("spec_model_seen", "spec_model"), ("untested_seen", "untested_ok"), ("lock_seen", "lock")):
         if seen in anchor:
             anchor[ok] = anchor[seen]
     anchor["notices"] = []
@@ -455,6 +497,8 @@ def main():
     root = vf.project_root(data.get("cwd"))
     if not root or event not in ("Stop", "UserPromptSubmit", "PostToolUse"):
         return
+    if event == "UserPromptSubmit" and not user_answer.from_user(data):
+        return  # a background task's notice: it tells the agent nothing and accepts nothing
     replied = event == "UserPromptSubmit" or bool(user_answer.answered(root, data, HEADER))
     if event == "PostToolUse" and not replied:
         return
@@ -462,7 +506,9 @@ def main():
     import sdlc_scopes  # noqa: PLC0415
     try:
         saved = sdlc_scopes.read_repo_json(root, STATE)  # never a FIFO (it would hang), never through a link
-        corrupt = not isinstance(saved, dict) or not all(isinstance(v, dict) for v in saved.values())
+        corrupt = not isinstance(saved, dict) or not all(
+            isinstance(v, dict) and isinstance(v.get("notices", []), list) and isinstance(v.get("fields", {}), dict)
+            for v in saved.values())  # an entry of another shape would end the hook unheard further down
     except FileNotFoundError:
         saved = {}
     except (OSError, ValueError):
@@ -484,6 +530,8 @@ def main():
     features, left, finished = {}, [], {}
     seen = set()
     located = sdlc_layout.features(root)
+    known = saved.pop(DONE, None)
+    known = known.get("names") if isinstance(known, dict) and isinstance(known.get("names"), list) else None
     for name, f in ({} if advisory else located).items():  # advisory: only the mode change is said
         text = read(os.path.join(root, f["state"])) or ""
         seen.add(name)
@@ -500,6 +548,14 @@ def main():
                 was["status"] = status
             else:  # finished since the last Stop: what changed in that stretch is checked once more, then never
                 features[name], finished[name] = text, True
+        elif status == "done" and name not in saved and event == "Stop" and known is not None \
+                and name not in known and sdlc_layout.PROCESS_RE.search(text):
+            # Never seen active: begun and finished between two Stops, so nothing above ever checked it
+            if not suite_passed(root, name):
+                left.append(f"{name}: begun and finished since the last stop without a passing full test run")
+    if event == "Stop" and not advisory:  # the finished features known so far; the first Stop takes them as history
+        saved[DONE] = {"names": sorted(n for n, f in located.items() if n not in saved and (
+            field(read(os.path.join(root, f["state"])) or "", "Status") or "").lower() == "done")}
     for name, was in saved.items():
         if advisory or name == sdlc_scopes.CONFIG_KEY:
             continue

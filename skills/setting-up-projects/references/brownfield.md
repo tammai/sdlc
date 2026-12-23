@@ -33,7 +33,7 @@ Show it to the user. A failing `install` or `build` is a blocker, not a baseline
 Dispatch `sdlc:code-explorer` agents in parallel, one per angle; each returns drafts, not files:
 
 1. **Conventions:** naming, layering, error handling, logging, test style, with file:line examples → `knowledge/conventions/*.md` drafts.
-2. **History:** `git log` hot files (most changed), reverts, recurring fix areas (`fix` commits clustered by path), large deletions → `knowledge/gotchas/*.md` drafts.
+2. **History** (a `general-purpose` agent on the standard tier, told to change nothing: `code-explorer` has no shell for `git log`)**:** hot files (most changed), reverts, recurring fix areas (`fix` commits clustered by path), large deletions → `knowledge/gotchas/*.md` drafts.
 3. **Decisions:** existing ADRs, design docs, READMEs with rationale → `knowledge/decisions/*.md` (migrate) or links from `knowledge/index.md` (leave in place).
 4. **Areas:** the real areas of the codebase and their paths → tier-2 rule drafts `.claude/rules/<area>.md` (user-owned; `paths:` with real globs, ≤ 30 lines, each line linking to the tier-3 doc behind it). Also adjust `areas.*` in `.sdlc/config.json` where the defaults miss this layout (e.g. migrations live in `db/migrate/`).
 

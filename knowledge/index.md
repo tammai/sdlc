@@ -21,7 +21,7 @@ One line per doc: path — what it answers (≤12 words). Keep this file under ~
 - [gotchas/ci-checkout-has-one-commit.md](gotchas/ci-checkout-has-one-commit.md) — CI checks out one commit: a test or check reading Base or older commits must skip or fetch
 - [gotchas/windows-refused-loopback-waits-2s.md](gotchas/windows-refused-loopback-waits-2s.md) — a closed local port takes 2 s to refuse on Windows; probe briefly
 - [gotchas/windows-file-writes.md](gotchas/windows-file-writes.md) — os.access ignores ACLs, atomic replace drops owner/ACL/links, OS locks don't cross WSL
-- [gotchas/hook-inputs.md](gotchas/hook-inputs.md) — failed Bash is PostToolUseFailure; agent_type; CLAUDE_PROJECT_DIR isn't the repo
+- [gotchas/hook-inputs.md](gotchas/hook-inputs.md) — failed Bash is PostToolUseFailure; Post cwd is after the command; task notices fire UserPromptSubmit
 - [gotchas/repo-config-is-untrusted.md](gotchas/repo-config-is-untrusted.md) — no-question actions take inputs from the plugin, never repo config
 - [gotchas/subagents-cant-run-skill-commands.md](gotchas/subagents-cant-run-skill-commands.md) — a subagent skips "run /<skill> <command>"; give it a script or the reference file
 - [gotchas/hooks-read-command-text.md](gotchas/hooks-read-command-text.md) — commit review needs `git commit` visible; don't widen command parsers; hookify regexes read quoted text
@@ -47,6 +47,7 @@ One line per doc: path — what it answers (≤12 words). Keep this file under ~
 - [gotchas/a-pending-relaxation-compares-to-the-accepted-value.md](gotchas/a-pending-relaxation-compares-to-the-accepted-value.md) — a loosening setting holds the accepted value, not the default, until replied
 - [gotchas/harness-prompt-outweighs-project-text.md](gotchas/harness-prompt-outweighs-project-text.md) — project text loses to the harness or a busy phase: check it in code
 - [gotchas/a-project-pin-keeps-old-hooks-running.md](gotchas/a-project-pin-keeps-old-hooks-running.md) — a repo's project-scope install keeps old hooks; update each scope
+- [gotchas/stacked-prs-close-when-their-base-is-deleted.md](gotchas/stacked-prs-close-when-their-base-is-deleted.md) — merging a stack's bottom with --delete-branch closes the next PR
 - [gotchas/claude-code-tools-vary-by-build.md](gotchas/claude-code-tools-vary-by-build.md) — 2.1.346 has no Grep tool, refuses preview: name the fallback first
 
 ## Runbooks

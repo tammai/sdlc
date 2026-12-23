@@ -135,7 +135,7 @@ Use Python regex syntax:
 
 **No Restart Needed**: Hookify rules (`.local.md` files) take effect immediately on the next tool use. The hookify hooks are already loaded and read your rules dynamically.
 
-**Block or Warn**: Rules can either `block` operations (prevent execution) or `warn` (show message but allow). Set `action: block` or `action: warn` in the rule's frontmatter.
+**Block, Ask or Warn**: Rules can `block` operations (prevent execution), `ask` (a tool call waits for the user's answer) or `warn` (show message but allow). Set `action: block` or `action: warn` in the rule's frontmatter.
 
 **Rule Files**: Keep rules in `.claude/hookify.*.local.md` - they should be git-ignored (add to .gitignore if needed).
 

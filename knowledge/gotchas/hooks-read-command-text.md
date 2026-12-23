@@ -3,7 +3,7 @@ type: gotcha
 title: Hooks that judge a Bash command by its text
 description: Commit review needs `git commit` in the visible command; parsing agent-written chains for the budget breaks on ordinary spellings; a hookify regex also reads quoted text.
 tags: [hooks, claude-code]
-updated: 2026-12-11
+updated: 2026-12-23
 ---
 
 # Hooks that judge a Bash command by its text
@@ -16,7 +16,7 @@ rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a pr
 
 ## Cause
 - The commit review (the security-guidance plugin's since ADR 0041; sdlc's vendored copy did the same) decides by matching `git commit` in the Bash call's `command`, then reads the SHA from its output; a commit made inside a script never matches.
-- `hooks/prove_budget.py` parses the command to decide what to time out, and refuses what it can't parse. Agents write ordinary chains it can't: a backtick in a commit message, a leading `cd`, a trailing `| tail`.
+- `hooks/prove_budget.py` parses the command to decide what to time out, and refuses what it can't parse. Agents write ordinary chains it can't: a backtick in a commit message, a leading `cd`, a trailing `| tail`. Over 16 live runs about 9% were refused for their form; replay real commands from a run's transcript before and after a change to it (ADR 0043).
 
 ## Fix
 - Keep `git commit` in the command the agent runs; a script may prepare everything before it (`ship.py`, then `&& git commit -F .sdlc/.work/commit-msg.txt`). Ship commits `Status: done` with the change in that same call.
@@ -36,3 +36,11 @@ rm -f a'…"`: no push ran, the text was a string literal (2026-11-17, from a pr
 ` typed inside quotes is a backslash and an `n`, not a newline. Don't
   scrub quoted text to fix that: `bash -c "git push -f origin main"` is a real force push. A false block costs a
   reworded command (or the code in a file instead of `-c`); a missed one rewrites `main`.
+- Before a new text guard ships, run its pattern over real session history and read each match by its shape (the
+  variable name, the first word of the line, whether a heredoc had started), never its value. A pattern on the words
+  alone (`drop table`, `delete`) matched 110 of 121,889 commands, mostly SQL and prose inside a heredoc, a commit
+  message or a grep; the same words required at a command position (line start or after `;`, `&`, `|`, `(`, then
+  optional `NAME=value`, `sudo`, `npx`) matched 29, each a real delete. A backtick as a position brought back 10 lines
+  of Markdown prose. Numbers: `docs/audits/2026-12-23-guard-false-positives.md`.
+- An action the user usually wants but can't undo gets `action: ask`, not `block` (ADR 0048): each of those 29 was
+  wanted work.
