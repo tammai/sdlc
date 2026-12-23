@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: Takes a feature, fix or project through define, build, review and ship, leaving a record for people (its change file) and one for the agent (its state file), and does trivial changes directly. Use when the user asks to start, implement, build or fix a change in a repo set up for sdlc, asks where work stands, or opens with a GitHub, Linear, Jira or other tracker ticket link.
+description: Takes a feature, fix or project through define, build, review and ship, leaving a record for people (its change file) and one for the agent (its state file), and does trivial changes directly. Use when the user asks to start, implement, build or fix a change in a repo set up for sdlc, asks where work stands, passes on a reviewer's comments on a change, or opens with a GitHub, Linear, Jira or other tracker ticket link.
 ---
 
 `${CLAUDE_PLUGIN_ROOT}` is the sdlc plugin's folder (other agents: the installed plugin folder above this file). `R` is this skill's `references/` folder.

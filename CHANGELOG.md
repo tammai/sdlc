@@ -4,6 +4,11 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+Found by the 3.35.2 smoke test:
+- **Setup can't complete on a manifest changed after its commands ran.** `run-commands` records the manifests and lockfiles it ran on; `step-done finalize --complete` refuses while one differs and says to run it again. A session had added `packageManager` to `package.json` after the install, and the committed lockfile failed `pnpm install --frozen-lockfile` in a fresh clone while setup, doctor and the contract all said ok.
+- **A reviewer's comments load the orchestrator.** The pointer to `receiving-code-review.md` sat in the router, which a plain message never loaded; the skill's description now names that case.
+- **`rg` runs in Review.** The budget hook wrapped it in `timeout`, which can't run Claude Code's `rg` (a shell function): exit 127. It is a quick read now, unless it has `--pre`.
+
 - **`diff_stats.py` sees CommonJS and list exports.** `module.exports = { add, subtract }`, `export { a as b }` and `exports.a = …` count as exports when the diff defines the name; before, a plan naming `subtract` got "declared but not built" on a CommonJS project (3.35.2 smoke).
 
 Fixes, from what the 3.35.1 smoke test saw and left:
