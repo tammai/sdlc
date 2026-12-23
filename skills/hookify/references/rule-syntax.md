@@ -41,6 +41,7 @@ Can include markdown formatting, warnings, suggestions, etc.
 
 **action** (optional): What to do when rule matches
 - `warn`: Show message but allow operation (default)
+- `ask`: Hand a tool call to the user to approve or refuse; with nobody to answer it doesn't run. On Stop or a prompt it acts as `warn`
 - `block`: Prevent operation (PreToolUse) or stop session (Stop events)
 - If omitted, defaults to `warn`
 

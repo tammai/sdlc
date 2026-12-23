@@ -1,7 +1,7 @@
 # How often would wider guards fire on real work?
 
 - **Date:** 2026-12-23. Answers the open assumption in SH-03 and gives SH-05 its numbers ([profiles draft](../specs/drafts/profiles-guided-and-free-drive.md)).
-- **Result:** the wider secret-value rule blocks 15 more of 121,889 shell commands and 4 more of 10,302 file writes, none in this repo's own history. It is built. The destructive-command candidates fire far more often and stay a decision.
+- **Result:** the wider secret-value rule blocks 15 more of 121,889 shell commands and 4 more of 10,302 file writes, none in this repo's own history. It is built. Of the destructive-command candidates, database and cloud deletes now ask first ([ADR 0048](../adr/0048-a-rule-can-ask-and-destroying-data-asks.md)); the rest stay a decision.
 
 ## Method
 
@@ -30,7 +30,7 @@ Tried and left out:
 
 The slowest single match took 10 ms; the whole set took 15 s.
 
-## Destructive commands (SH-05), measured, not built
+## Destructive commands (SH-05)
 
 | Candidate | Commands | Share | From this repo |
 |---|---|---|---|
@@ -46,6 +46,21 @@ The slowest single match took 10 ms; the whole set took 15 s.
 These count command text, so a `DROP TABLE` inside a test script's heredoc counts. The rule today blocks 12 commands in the set.
 
 A block on `rm -r` of a named folder would stop the agent about once in 400 commands, in 25 of the projects. That is why it isn't built without a decision on block against ask.
+
+### What was built from this
+
+The database and cloud rows above match words anywhere. Read by shape (the keyword, the first word of its line, whether a heredoc had started), most of the 110 were SQL or prose inside a heredoc, a commit message or a grep.
+
+`sdlc-destructive-data` needs the destroying program to be the command that runs:
+
+| | Commands | Projects | From this repo |
+|---|---|---|---|
+| Words anywhere (the two rows above) | 110 | 7 and 6 | 2 |
+| The rule as built | 29 | 6 | 0 |
+
+The 29: 14 `wrangler` deletes (a D1 database or an R2 object), 7 `gcloud` deletes, 3 `gh repo delete`, 2 `docker volume rm`, 2 `docker compose down -v`, 1 `FLUSHALL` through `docker exec`. Two of them come after a heredoc start in the same command; the rest are plain commands. A first version also matched after a backtick and caught 10 lines of Markdown prose, so that position was dropped.
+
+Checked live, Claude Code 2.1.355 headless: a hook answering `ask` kept the command from running under `default`, `auto` and `bypassPermissions`; with the plugin loaded in an empty folder, `docker volume rm <name>` did not run.
 
 ## Limits
 

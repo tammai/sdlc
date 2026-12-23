@@ -41,6 +41,13 @@ class GuardsFromInstallTest(PreCase):
         self.assertTrue(self.denied(self.pre("Bash", command="rm -rf ~")))
         self.assertEqual(self.pre("Write", file_path=self.path("a.js"), content="console.log(1)\n"), {})
 
+    def test_destroying_data_asks_before_setup_and_in_advisory_mode(self):
+        for _ in range(2):
+            spec = self.pre("Bash", command="dropdb app").get("hookSpecificOutput") or {}
+            self.assertEqual(spec.get("permissionDecision"), "ask", spec)
+            self.assertEqual(self.pre("Bash", command="psql -c 'select 1'"), {})
+            self.write_config(mode="advisory")
+
     def test_a_projects_own_rule_of_the_same_name_replaces_the_built_in(self):
         self.rule("sdlc-dangerous-rm", "---\nname: sdlc-dangerous-rm\nenabled: false\nevent: bash\naction: block\n"
                   "conditions:\n  - field: command\n    operator: regex_match\n    pattern: never\n---\n\nno\n")

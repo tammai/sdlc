@@ -37,7 +37,7 @@ class Rule:
     event: str  # "bash", "file", "stop", "all", etc.
     pattern: Optional[str] = None  # Simple pattern (legacy)
     conditions: List[Condition] = field(default_factory=list)
-    action: str = "warn"  # "warn" or "block" (future)
+    action: str = "warn"  # "warn", "ask" (a tool call waits for the user) or "block"
     tool_matcher: Optional[str] = None  # Override tool matching
     message: str = ""  # Message body from markdown
 
@@ -198,7 +198,7 @@ def extract_frontmatter(content: str) -> tuple[Dict[str, Any], str]:
 
 # Must match RuleEngine._check_condition: an unknown operator never matches.
 OPERATORS = ('regex_match', 'not_regex_match', 'contains', 'not_contains', 'equals', 'starts_with', 'ends_with')
-ACTIONS = ('warn', 'block')
+ACTIONS = ('warn', 'ask', 'block')
 EVENTS = ('bash', 'file', 'stop', 'prompt', 'all')
 MAX_PROBLEMS_SHOWN = 5
 
@@ -211,7 +211,7 @@ def rule_problems(rule: Rule) -> List[str]:
     if rule.event not in EVENTS:
         problems.append(f"unknown event '{rule.event}' (use {', '.join(EVENTS)}), so it never loads")
     if rule.action not in ACTIONS:
-        problems.append(f"unknown action '{rule.action}' (use warn or block), so it only warns")
+        problems.append(f"unknown action '{rule.action}' (use warn, ask or block), so it only warns")
     for c in rule.conditions:
         if c.operator not in OPERATORS:
             problems.append(f"unknown operator '{c.operator}', so it never matches")
@@ -296,7 +296,7 @@ def load_rules(event: Optional[str] = None, problems: Optional[List[str]] = None
     return rules
 
 
-GUARDS = ('sdlc-dangerous-rm', 'sdlc-force-push-main', 'sdlc-secret-values', 'sdlc-secret-values-bash')
+GUARDS = ('sdlc-dangerous-rm', 'sdlc-force-push-main', 'sdlc-secret-values', 'sdlc-secret-values-bash', 'sdlc-destructive-data')
 GUARDS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'templates', 'project', 'hookify')
 
 

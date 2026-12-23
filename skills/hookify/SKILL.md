@@ -45,6 +45,7 @@ After gathering behaviors, present to user using AskUserQuestion:
 - "Should this block the operation or just warn?"
 - Options:
   - "Just warn" (action: warn - shows message but allows)
+  - "Ask me first" (action: ask - a tool call waits for the user's answer)
   - "Block operation" (action: block - prevents execution)
 
 **Question 3: Ask for example patterns:**
@@ -68,7 +69,7 @@ name: {rule-name}
 enabled: true
 event: {bash|file|stop|prompt|all}
 pattern: {regex pattern}
-action: {warn|block}
+action: {warn|ask|block}
 ---
 
 {Message to show Claude when rule triggers}

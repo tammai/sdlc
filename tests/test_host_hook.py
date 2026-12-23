@@ -34,6 +34,11 @@ class CodexHookTest(ProjectTestCase):
         self.assertEqual(self.codex("PreToolUse", tool_name="Bash", tool_input={"command": "ls"}), {})
         self.assertEqual(run_hook(ADAPTER + ["codex", "PreToolUse"], "not json", self.root)[:2], (0, {}))  # never fails the turn
 
+    def test_a_rule_that_asks_denies_where_nobody_can_be_asked(self):
+        out = self.codex("PreToolUse", tool_name="Bash", tool_input={"command": "dropdb app"}, tool_use_id="exec-1")
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("sdlc-destructive-data", out["hookSpecificOutput"]["permissionDecisionReason"])
+
     def test_codex_inside_a_claude_code_session_judges_its_own_repo(self):
         # todo (TokenEconomizer's report): Codex started from a Claude Code session inherits its CLAUDE_* variables.
         # Only CLAUDE_PROJECT_DIR changes what the hooks judge (hosts/hook.py drops it); the rest (CLAUDECODE, the

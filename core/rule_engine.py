@@ -72,7 +72,7 @@ class RuleEngine:
         """Evaluate all rules and return combined results.
 
         Checks all rules and accumulates matches. Blocking rules take priority
-        over warning rules. All matching rule messages are combined.
+        over asking rules, and those over warning rules. All matching rule messages are combined.
 
         Args:
             rules: List of Rule objects to evaluate
@@ -85,18 +85,21 @@ class RuleEngine:
         hook_event = input_data.get('hook_event_name', '')
         self._transcripts = {}  # path -> text, read once per run however many rules check it
         blocking_rules = []
+        asking_rules = []
         warning_rules = []
 
         for rule in rules:
             if self._rule_matches(rule, input_data):
                 if rule.action == 'block':
                     blocking_rules.append(rule)
+                elif rule.action == 'ask' and hook_event == 'PreToolUse':
+                    asking_rules.append(rule)  # sdlc patch: only a tool call can wait for the user's answer
                 else:
                     warning_rules.append(rule)
 
         # If any blocking rules matched, block the operation
         if blocking_rules:
-            combined_message = "\n\n".join(_format(r) for r in blocking_rules)
+            combined_message = "\n\n".join(_format(r) for r in blocking_rules + asking_rules)
 
             # Use appropriate blocking format based on event type
             if hook_event in ('Stop', 'UserPromptSubmit'):
@@ -120,6 +123,18 @@ class RuleEngine:
                 return {
                     "systemMessage": combined_message
                 }
+
+        # sdlc patch: an asking rule hands the call to the user; where nobody answers, Claude Code doesn't run it
+        if asking_rules:
+            combined_message = "\n\n".join(_format(r) for r in asking_rules + warning_rules)
+            return {
+                "hookSpecificOutput": {
+                    "hookEventName": hook_event,
+                    "permissionDecision": "ask",
+                    "permissionDecisionReason": combined_message
+                },
+                "systemMessage": combined_message
+            }
 
         # If only warnings, show them but allow operation
         if warning_rules:

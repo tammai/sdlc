@@ -133,7 +133,7 @@ def merge(outs):
     deny, block, context, notes = [], [], [], []
     for out in outs:
         spec = out.get("hookSpecificOutput") or {}
-        if spec.get("permissionDecision") == "deny":
+        if spec.get("permissionDecision") in ("deny", "ask"):  # these hosts' ask isn't a rule's: nobody to hand it to
             deny.append(spec.get("permissionDecisionReason") or "")
         elif out.get("decision") == "block":
             block.append(out.get("reason") or "")

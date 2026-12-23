@@ -20,7 +20,7 @@ flowchart LR
     end
 ```
 
-In an **advisory** repo (`"mode": "advisory"`, [ADR 0030](../adr/0030-modes-and-skips.md)) every hook below stays silent, except a workbench's read-only guard and watch, the secrets guard, the secrets-file commit check, hookify's four safety guards ([ADR 0046](../adr/0046-guards-from-install-in-every-mode.md)), memory sync and the session status line, and free-drive (below), which runs only there; the trust anchor still says once that the repo moved to advisory.
+In an **advisory** repo (`"mode": "advisory"`, [ADR 0030](../adr/0030-modes-and-skips.md)) every hook below stays silent, except a workbench's read-only guard and watch, the secrets guard, the secrets-file commit check, hookify's five safety guards ([ADR 0046](../adr/0046-guards-from-install-in-every-mode.md), [ADR 0048](../adr/0048-a-rule-can-ask-and-destroying-data-asks.md)), memory sync and the session status line, and free-drive (below), which runs only there; the trust anchor still says once that the repo moved to advisory.
 
 | Hook | Events | Does |
 |---|---|---|

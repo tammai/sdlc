@@ -85,7 +85,7 @@ The freshness hook acts only while an active feature (`Process: 3`) is at `Curre
 
    The repo's rules also apply to a file tool on a path inside it, or to a command that starts with `cd <repo>`, uses `git -C <repo>`, or runs with its cwd there. This holds only when the starting folder has no `.sdlc/` and the repo has `.sdlc/config.json`. `bash -c "cd ..."` and scripts don't count.
    </details>
-2. **Frontmatter:** `enabled: true`; `event` is one of `bash`, `file`, `stop`, `prompt`, `all`; `action` is `warn` or `block`.
+2. **Frontmatter:** `enabled: true`; `event` is one of `bash`, `file`, `stop`, `prompt`, `all`; `action` is `warn`, `ask` (a tool call waits for the user's answer) or `block`.
 3. **Parser limits:** never put `---` in a pattern (write `-{3}`), keep each `pattern:` on its own line, and don't quote patterns. Matching is case-insensitive.
 4. **Fields:** bash rules use `command`; file rules use `file_path`, `new_text` (or `content` on Write), `old_text` or `content`; prompt rules use `user_prompt`. Operators: `regex_match`, `not_regex_match`, `contains`, `not_contains`, `equals`, `starts_with`, `ends_with`.
 5. A rule triggers only when all its conditions match. Warnings reach Claude as context; a block shows as the permission-denied reason.
