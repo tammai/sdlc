@@ -85,3 +85,4 @@
 - 2026-12-23 update knowledge/gotchas/hook-inputs.md — Stop's input carries the reply as last_assistant_message; the transcript can lack it for seconds (from the 3.35.1 smoke rerun)
 - 2026-12-23 update knowledge/gotchas/hooks-read-command-text.md — a PreToolUse gate judges the tree before the command runs; hold a write-then-commit command (from the 3.35.1 smoke test, D7)
 - 2026-12-23 update .claude/rules/hooks.md — a record that makes a hook refuse needs an exit on every path the instructions allow (from 3.35.1 release distill)
+- 2026-12-23 3.35.2: `.claude/rules/skills.md` (commands/start.md is built from the orchestrator skill); runbook release step 10 (a `#dist` install waits for the dist run); audit `docs/audits/2026-12-23-slimming.md`
