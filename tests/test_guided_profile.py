@@ -23,6 +23,19 @@ class ProfileSettingTest(ProjectTestCase):
         self.assertEqual(scaffold(self.root, "profile", "standard", json=True)[1]["profile"], "standard")
         self.assertNotIn("profile", json.loads(self.read(".sdlc/config.json")))
 
+    def test_the_session_status_says_it_before_the_brief_is_read(self):
+        # 3.35.1 smoke rerun: the first two messages of a guided change read "Define · reading · …"; they are
+        # written before brief.py runs, so the rule has to be in what the session starts with
+        from helpers import HOOKS, run_hook
+        hook = [sys.executable, os.path.join(HOOKS, "session_status.py")]
+        start = {"hook_event_name": "SessionStart", "cwd": self.root, "source": "startup"}
+        self.write(".sdlc/config.json", json.dumps({"commands": {"test": "npm test"}}))
+        self.assertNotIn("profile guided", run_hook(hook, start, self.root, {"PYTHONUTF8": "1"})[2])
+        self.write(".sdlc/config.json", json.dumps({"commands": {"test": "npm test"}, "profile": "guided"}))
+        raw = run_hook(hook, start, self.root, {"PYTHONUTF8": "1"})[2]
+        self.assertIn("profile guided", raw)
+        self.assertIn("from the first message", raw)
+
     def test_the_brief_carries_the_rules_whole_only_in_a_guided_repo(self):
         def brief():
             p = subprocess.run([sys.executable, BRIEF, "--root", self.root], capture_output=True, encoding="utf-8",

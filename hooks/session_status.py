@@ -78,6 +78,11 @@ def status_line(root, cwd=None):
                         if {"dependencies", "lint_config"} & set(honoured_guards) else "")
                      + (" (ui-evidence: Ship needs screenshots of a UI change in the work folder's ui/, ui-work.md)"
                         if "ui_evidence" in honoured_guards else ""))
+    if sdlc_scopes.profile(gate) == "guided":
+        # the brief carries the rules, but the first updates are written before it is read (3.35.1 smoke)
+        parts.append("profile guided (the user doesn't read code: from the first message write to them in plain "
+                     "words about the product, with no `<Phase> · <part> · <step>` prefix, phase name, track letter, "
+                     "criterion id, file name or command; the brief has the rules)")
     code = sdlc_scopes.separated(root)
     here = sdlc_scopes.session_project(cwd) or cwd
     if code and here and inside(here, os.path.join(root, code)):  # ADR 0034: the workbench's .claude/ loads only there
