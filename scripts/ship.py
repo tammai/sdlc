@@ -361,6 +361,7 @@ def ship(root, feature, message, review=None, note=None, timeout=1800, waive_bas
         raise Refused(f"Owner is {owner}, not {me}: ask the user before taking it over", "owner_differs",
                       fix="ask the user whether to take it over (state.py set <feature> Owner <you>)")
     check_reviews(root, feature, state)  # reads only, like every check before the state moves
+    check_security(root, feature, state)
     check_done(root, paths["change"], field(state, "Base"), feature)  # reads only: a refusal writes nothing
     allowed = guarded_allowed(root, feature, field(state, "Base"))  # reads only, before anything moves
     evidence = ui_evidence(root, feature, paths, field(state, "Base"))  # likewise
@@ -414,6 +415,34 @@ def check_reviews(root, feature, state):
                       "doesn't end `VERDICT: PASS`", "review_not_passed",
                       fix=f"fix the findings and review again, or ask the user (header `Review cap`); a waiver is "
                           f"theirs: state.py deviation {feature} \"waived round {n}: <ids> — <reason>\"")
+
+
+SECURITY_REPORT = re.compile(r"security-r\d+\.md")
+NO_SECURITY = re.compile(r"^- .*\bno security review\b", re.M | re.I)
+
+
+def check_security(root, feature, state):
+    """A security review that fires on what a script can read (Risk: high, a sensitive or migration path, added code
+    that registers an endpoint, writes SQL, touches auth or calls a shell: security_signals.py) has its report in
+    .sdlc/.work/findings/<feature>/ before Ship, on every track. Not with `security-review` skipped, and not when
+    the user decided against one (a `no security review` deviation, agent-writable like `waived round`)."""
+    import security_signals  # noqa: PLC0415  (sibling script)
+    if "security-review" in sdlc_scopes.effective(sdlc_scopes.gate_root(root) or root)[1]:
+        return
+    if NO_SECURITY.search(state):
+        return
+    folder = os.path.join(root, ".sdlc", ".work", "findings", feature)
+    try:
+        if any(SECURITY_REPORT.fullmatch(f) for f in os.listdir(folder)):
+            return
+    except OSError:
+        pass
+    why = security_signals.fired(root, field(state, "Base"), (field(state, "Risk") or "").lower() == "high")
+    if why:
+        raise Refused(f"a security review fires and none ran: {why}", "security_review_owed",
+                      fix=f"run it (review-brief.md's security section; report to .sdlc/.work/findings/{feature}/"
+                          f"security-r1.md). Only the user decides against one: state.py deviation {feature} "
+                          "\"no security review: <their reason>\"")
 
 
 DONE_LINE = re.compile(r"^\s*[-*]\s*\[([ xX])\]\s*(.*?)\s*$")

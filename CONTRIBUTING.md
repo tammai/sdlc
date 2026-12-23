@@ -66,6 +66,7 @@ sdlc/
 │   ├── backlog.py           the next ready part of a feature's backlog.md
 │   ├── state.py             every state change in one call: state.md plus the control contract (beside it, git-ignored)
 │   ├── ship.py              Ship's one command: reuses or reruns verify, advances to Stage 4, branches, stages the change, writes the commit message; in a workbench each repo in merge order, and `--status` for the PRs
+│   ├── security_signals.py  what a diff's added code does that fires a security review: endpoint, SQL, auth, shell (original)
 │   ├── review_report.py     writes a review report from rated findings (the built-in code review, the dependency audit) with the VERDICT line their ratings give
 │   ├── autopilot.py         runs a backlog one fresh headless claude session per part, or (`--queue`) approved queue items one at a time (opt-in)
 │   ├── intake.py            the closed loop's queue (spec 14): collect, add, set, block, next, start, done

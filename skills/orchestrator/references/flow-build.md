@@ -22,7 +22,7 @@ The builder works like plain Claude: it writes the code and its tests, with no r
 
   | Review | Fires when |
   |---|---|
-  | **Security** | `Risk: high`, or the diff touches `areas.sensitive` or `areas.migrations` (`.sdlc/config.json`), or untrusted input reaches a shell, file path or database |
+  | **Security** | `Risk: high`, or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/security_signals.py" <Base>` prints a line (Ship needs its report), or untrusted input reaches a shell, file path or database |
   | **Code** | `## Public Surface` lists more than new exports (an export `git grep -w <name> <Base>` finds, or any other kind), the diff is large (more than 5 source files or 300 added code lines), L, `Risk: high`, or the spec names a crash mid-write or concurrent use as a failure mode |
   | **UI** | the diff touches `areas.ui` |
   | **Advisor** | only where this agent has one, and only for a real open judgment call the reviews can't settle |

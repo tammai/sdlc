@@ -343,7 +343,8 @@ def new_export(root, base, item):
 def review_owed(root, text):
     """The reviews a move from Build straight to Ship would skip on an M or L feature: the rows of the Review table
     (flow-build.md's Gate) the state file alone settles, minus the effective skips. [] in advisory mode, on S, or
-    when nothing fires. The rows that need the diff (size, paths) stay the agent's to read."""
+    when nothing fires. Security also fires on a changed sensitive or migration path and on what the added code does
+    (security_signals.py); the size rows stay the agent's to read."""
     import sdlc_scopes  # noqa: PLC0415
     if (field(text, "Track") or "").upper() not in ("M", "L"):
         return []
@@ -359,8 +360,11 @@ def review_owed(root, text):
     owed = []
     if code and "code-review" not in skips:
         owed.append(f"Code ({', '.join(code)})")
-    if high and "security-review" not in skips:
-        owed.append("Security (Risk: high)")
+    if "security-review" not in skips:
+        import security_signals  # noqa: PLC0415  (sibling script: what the diff's added code does)
+        why = security_signals.fired(root, field(text, "Base"), high)
+        if why:
+            owed.append(f"Security ({why})")
     return owed
 
 
