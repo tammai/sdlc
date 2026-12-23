@@ -69,6 +69,13 @@ class HostsTest(ProjectTestCase):
         self.assertIn("The rules.", self.read("hosts/skills/start/SKILL.md"))  # built from the new text, not the old
         self.assertEqual(self.hosts("check")[0], 0)
 
+    def test_the_orchestrator_description_names_a_reviewers_comments(self):
+        # 3.35.2 smoke: the pointer to receiving-code-review.md is in the router, which loads only when the
+        # description matches what the user said
+        with open(os.path.join(PLUGIN_ROOT, "skills", "orchestrator", "SKILL.md"), encoding="utf-8") as f:
+            head = f.read().split("---")[1]
+        self.assertIn("reviewer's comments", head)
+
     def test_stray_file_in_hosts_skills_is_ignored(self):
         # macOS writes .DS_Store into any folder Finder opens
         self.assertEqual(self.hosts("build")[0], 0)

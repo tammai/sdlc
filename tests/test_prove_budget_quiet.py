@@ -31,6 +31,12 @@ class QuietBudgetTest(ProjectTestCase):
             self.assertEqual(self.call(cmd), {}, cmd)
 
     @NEEDS_TIMEOUT
+    def test_rg_is_a_quick_read_unless_it_runs_a_command(self):
+        # 3.35.2 smoke: Claude Code's `rg` is a shell function, so `timeout … rg` exited 127 for a reviewer
+        self.assertEqual(self.call("rg -n -i 'test.lock' skills scripts; git status --short"), {})
+        self.assertIn("timeout", json.dumps(self.call("rg --pre ./run.sh x .")))  # --pre runs a program per file
+
+    @NEEDS_TIMEOUT
     def test_the_plugins_bookkeeping_scripts_chain_untimed(self):
         state, report, stats = (os.path.join(SCRIPTS, n) for n in ("state.py", "review_report.py", "diff_stats.py"))
         cmd = (f'python3 "{state}" advance login 3 --gate pass --verified && '

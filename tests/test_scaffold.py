@@ -1495,6 +1495,24 @@ class ScaffoldTest(ProjectTestCase):
             "type": "command", "command": 'node "${CLAUDE_PROJECT_DIR}/.claude/skills/impeccable/scripts/hook.mjs"'}]}]}}))
         self.assertTrue(self.sc("design", env=home)["impeccable"]["hook"])
 
+    def test_setup_cannot_complete_on_a_manifest_changed_after_the_commands_ran(self):
+        # 3.35.2 smoke C2: the session added `packageManager` to package.json after run-commands; the committed
+        # lockfile then failed a frozen install in a fresh clone, and finalize, doctor and contract all said ok
+        self.commands_config(commands={"install": "git --version", "test": "git --version"})
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+        self.write("package.json", '{"name": "x"}\n')
+        self.write("pnpm-lock.yaml", "lockfileVersion: 9\n")
+        self.sc("run-commands")
+        self.write("README.md", "docs\n")  # not something a command's result depends on
+        self.sc("step-done", "docs")
+        self.write("package.json", '{"name": "x", "packageManager": "pnpm@12.23.0"}\n')
+        refused = self.sc("step-done", "finalize", "--complete", expect=2)["refused"]
+        self.assertIn("package.json", refused)
+        self.assertIn("run-commands", refused)
+        self.assertEqual(self.sc("status")["setup"], "in_progress")
+        self.sc("run-commands")
+        self.assertTrue(self.sc("step-done", "finalize", "--complete")["complete"])
+
     def test_a_pending_step_runs_again_and_blocks_completing_setup(self):
         self.init()
         out = self.sc("step-done", "design-system", "--pending", "impeccable loads next session")

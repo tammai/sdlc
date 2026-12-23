@@ -195,7 +195,8 @@ def plugin_version():
 
 LOCK_KINDS = {dict: "an object", list: "a list", str: "a string", bool: "true or false"}
 LOCK_SHAPE = {"scaffold_version": str, "files": dict, "declined": list, "merged": dict, "migrations": dict,
-              "setup": dict, "command_runs": dict, "hosts": list}  # every key a command reads (conventions: per entry)
+              "setup": dict, "command_runs": dict, "command_inputs": dict,
+              "hosts": list}  # every key a command reads (conventions: per entry)
 LOCK_NESTED = {"setup": {"kind": str, "completed_steps": list, "pending": dict, "complete": bool},
                "migrations": {"applied": list, "skipped": dict}}
 
@@ -570,6 +571,13 @@ def cmd_step_done(p, a):
         if pending:
             p.save()
             raise Refused("steps still pending: " + "; ".join(f"{k} ({v})" for k, v in pending.items()))
+        stale = commands_stale(p)
+        if stale:
+            setup["completed_steps"].remove(a.step)
+            p.save()
+            raise Refused(f"{', '.join(stale[:5])} changed after the commands last ran, so their recorded results "
+                          "are for other files: run `scaffold.py run-commands` again, fix a command that now fails "
+                          "(a lockfile behind its manifest fails a frozen install in CI), then finish this step")
         setup["complete"] = True
     p.save()
     out = {"completed_steps": setup["completed_steps"], "complete": setup.get("complete", False)}
@@ -1975,6 +1983,37 @@ def shell():
     return None
 
 
+# What a recorded command's result depends on besides the code: manifests and their lockfiles, by file name
+COMMAND_INPUTS = {"package.json", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "pnpm-workspace.yaml",
+                  "pyproject.toml", "poetry.lock", "uv.lock", "go.mod", "go.sum", "cargo.toml", "cargo.lock",
+                  "gemfile", "gemfile.lock", "composer.json", "composer.lock", "pubspec.yaml", "pubspec.lock"}
+
+
+def command_inputs(p):
+    """{path: sha256} of every manifest and lockfile git lists (tracked, or untracked and not ignored)."""
+    import gitq  # noqa: PLC0415  (hooks/: the one way to run git)
+    code, out, _ = gitq.run(p.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    found = {}
+    for rel in sorted({f for f in out.split("\0") if f} if code == 0 else ()):
+        name = os.path.basename(rel).lower()
+        if name in COMMAND_INPUTS or (name.endswith(".txt") and "requirements" in name):
+            try:
+                with open(p.path(rel), "rb") as f:
+                    found[rel] = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                continue  # deleted since: its absence is the difference
+    return found
+
+
+def commands_stale(p):
+    """Manifests and lockfiles that differ from what `run-commands` last ran on; [] with no record (an older lock)."""
+    seen = (p.lock or {}).get("command_inputs")
+    if not isinstance(seen, dict):
+        return []
+    now = command_inputs(p)
+    return sorted(f for f in set(seen) | set(now) if seen.get(f) != now.get(f))
+
+
 def cmd_run_commands(p, a):
     """Run install, then the verify plan, each in its directory; record every exit in the lock. A command that
     can't start (tool missing, timeout) fails this; a non-zero exit is only recorded (a known failure is normal
@@ -2009,6 +2048,7 @@ def cmd_run_commands(p, a):
     p.require_lock()["command_runs"] = {
         name: {k: {f: r[f] for f in ("command", "ran", "exit", "at")} for k, r in steps.items()}
         for name, steps in runs.items()}
+    p.lock["command_inputs"] = command_inputs(p)  # read after the runs: an install writes its lockfile
     try:
         p.save()
     except (ValueError, OSError) as e:  # the lock went away or couldn't be written: what ran is still the user's

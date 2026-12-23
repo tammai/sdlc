@@ -204,6 +204,8 @@ def is_quick(words):
         return True
     if words[0] == "sed":
         return len(words) >= 3 and words[1] == "-n" and bool(SED_RANGE.match(words[2]))
+    if words[0] == "rg":  # Claude Code's rg is a shell function `timeout` can't exec; `--pre` runs a program per file
+        return not any(w.startswith("--pre") for w in words[1:])
     return words[0] in QUICK and not (words[0] == "tail" and FOLLOW & set(words))
 
 
