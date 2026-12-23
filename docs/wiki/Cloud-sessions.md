@@ -12,7 +12,7 @@ sdlc sets up neither route below for you. Pick one:
 ```json
 {
   "extraKnownMarketplaces": {
-    "sdlc": { "source": { "source": "github", "repo": "tammai/sdlc" } }
+    "sdlc": { "source": { "source": "github", "repo": "tammai/sdlc", "ref": "dist" } }
   },
   "enabledPlugins": { "sdlc@sdlc": true, "sdlc-extras@sdlc": true, "sdlc-stepper@sdlc": true, "security-guidance@claude-plugins-official": true }
 }
@@ -21,7 +21,7 @@ sdlc sets up neither route below for you. Pick one:
 (Leave out a companion you don't want. For the design companion, add `"knowledge-work-plugins": { "source": { "source": "github", "repo": "anthropics/knowledge-work-plugins" } }` to `extraKnownMarketplaces` and `"design@knowledge-work-plugins": true` to `enabledPlugins`.)
 
 ```bash
-claude plugin marketplace add tammai/sdlc
+claude plugin marketplace add "tammai/sdlc#dist"
 claude plugin install sdlc@sdlc --yes
 ```
 

@@ -56,6 +56,19 @@ class HostsTest(ProjectTestCase):
         self.assertNotEqual(codex["commands"], "./commands/")  # else Codex adds its own copies of some
         self.assertEqual(self.read_json("plugin.json")["skills"], "./hosts/skills/")
 
+    def test_the_start_command_carries_the_orchestrator_skill_text(self):
+        # A hand-kept copy drifted: /sdlc:start ran without the skill's control-app sentence and Model selection
+        self.write("commands/start.md", "---\ndescription: Start.\n---\nRequest: $ARGUMENTS\n\n"
+                                        "# SDLC Orchestrator\n\nold copy\n")
+        self.write("skills/orchestrator/SKILL.md", "---\nname: orchestrator\ndescription: d\n---\n\nSkill head.\n\n"
+                                                   "# SDLC Orchestrator\n\nThe rules.\n")
+        self.assertIn("commands/start.md", self.hosts("check")[1]["stale"])
+        self.assertEqual(self.hosts("build")[0], 0)
+        self.assertEqual(self.read("commands/start.md"), "---\ndescription: Start.\n---\nRequest: $ARGUMENTS\n\n"
+                                                         "# SDLC Orchestrator\n\nThe rules.\n")
+        self.assertIn("The rules.", self.read("hosts/skills/start/SKILL.md"))  # built from the new text, not the old
+        self.assertEqual(self.hosts("check")[0], 0)
+
     def test_stray_file_in_hosts_skills_is_ignored(self):
         # macOS writes .DS_Store into any folder Finder opens
         self.assertEqual(self.hosts("build")[0], 0)

@@ -163,6 +163,17 @@ def antigravity_hooks():
                      "PreInvocation": [entry("UserPromptSubmit")], "Stop": [entry("Stop")]}}
 
 
+START_MARK = "# SDLC Orchestrator\n"
+
+
+def start_command(root):
+    """commands/start.md: its own head (frontmatter, the request, the two path names), then the orchestrator skill's
+    text from its title on. `/sdlc:start` carries the text so it needs no skill load; a hand-kept copy drifted."""
+    head = read(root, "commands/start.md").replace("\r\n", "\n").split(START_MARK)[0]
+    body = read(root, "skills/orchestrator/SKILL.md").replace("\r\n", "\n").split(START_MARK, 1)[1]
+    return head + START_MARK + body
+
+
 def outputs(root):
     plugin = json.loads(read(root, ".claude-plugin/plugin.json"))
     market = json.loads(read(root, ".claude-plugin/marketplace.json"))
@@ -191,6 +202,8 @@ def outputs(root):
         "hosts/cursor/hooks.json": dump(cursor_hooks()),
         "hooks.json": dump(antigravity_hooks()),
     }
+    if os.path.isfile(os.path.join(root, "skills", "orchestrator", "SKILL.md")):
+        files["commands/start.md"] = start_command(root)
     for name in sorted(os.listdir(os.path.join(root, "agents"))):
         if name.endswith(".md"):
             files[f"hosts/cursor/agents/{name}"] = cursor_agent(read(root, f"agents/{name}"), f"agents/{name}")
@@ -198,7 +211,8 @@ def outputs(root):
     for name in sorted(os.listdir(commands)) if os.path.isdir(commands) else []:
         cmd = name[:-3]
         if name.endswith(".md") and cmd not in CLAUDE_ONLY_COMMANDS:
-            files[f"hosts/skills/{cmd}/SKILL.md"] = command_skill(read(root, f"commands/{name}"), cmd)
+            files[f"hosts/skills/{cmd}/SKILL.md"] = command_skill(files.get(f"commands/{name}")
+                                                                  or read(root, f"commands/{name}"), cmd)
     return files
 
 

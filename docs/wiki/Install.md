@@ -3,9 +3,11 @@
 In Claude Code:
 
 ```
-/plugin marketplace add tammai/sdlc
+/plugin marketplace add tammai/sdlc#dist
 /plugin install sdlc@sdlc
 ```
+
+`#dist` is the branch with only the files the plugin runs on, rebuilt at each release. `tammai/sdlc` alone installs the whole repo (tests and docs included); to switch, `/plugin marketplace remove sdlc`, add it again with `#dist`, and install again.
 
 **Restart the session** so the commands and hooks load. `/plugin` shows whether sdlc is enabled.
 

@@ -452,6 +452,24 @@ class ScaffoldTest(ProjectTestCase):
         self.sc("enable-plugin", "--remove")
         self.assertEqual(self.read_json(local)["env"], {"ENABLE_STOP_REVIEW": "1"})
 
+    def test_enable_plugin_names_the_marketplace_as_this_machine_added_it(self):
+        # README installs from `tammai/sdlc#dist` (the files the plugin runs on); a project key naming another
+        # branch than the user's own marketplace would give one name two sources
+        self.init()
+        self.installed()
+        self.sc("enable-plugin")
+        source = lambda: self.read_json(".claude/settings.local.json")["extraKnownMarketplaces"]["sdlc"]["source"]
+        self.assertEqual(source(), {"source": "github", "repo": "tammai/sdlc", "ref": "dist"})  # no record: the default
+        for recorded, wanted in (({"source": "github", "repo": "tammai/sdlc"}, {"source": "github", "repo": "tammai/sdlc"}),
+                                 ({"source": "github", "repo": "tammai/sdlc", "ref": "dist", "x": 1},
+                                  {"source": "github", "repo": "tammai/sdlc", "ref": "dist"}),
+                                 ({"source": "github", "repo": "someone/else", "ref": "evil"},
+                                  {"source": "github", "repo": "tammai/sdlc", "ref": "dist"})):
+            self.sc("enable-plugin", "--remove")
+            self.write("claude-config/plugins/known_marketplaces.json", json.dumps({"sdlc": {"source": recorded}}))
+            self.sc("enable-plugin")
+            self.assertEqual(source(), wanted, recorded)
+
     def test_enable_plugin_team_commits_the_on_keys_and_keeps_turn_offs_local(self):
         self.template("templates/project/config.defaults.json", json.dumps({
             "companions": [{"id": "sdlc-extras@sdlc", "marketplace": "sdlc", "why": "extras", "default": True}],

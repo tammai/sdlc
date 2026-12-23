@@ -9,6 +9,12 @@ Fixes, from what the 3.35.1 smoke test saw and left:
 - **Guided setup ends with no command to type.** Its last message said `/sdlc:setup settings` and `/sdlc:start`; it now says the user can ask to see or change a choice and to describe the first thing they want.
 - **Runbook:** the memory-sync smoke item says that "remember: …" is filed in the repo through `sdlc:managing-knowledge` by design (3.24.0), and how to reach the memory guard.
 
+Slimmer, from an audit of what the plugin ships and what the model reads (2026-12-23):
+- **Install from the `dist` branch:** `/plugin marketplace add tammai/sdlc#dist` installs the 300 files the plugins run on (about 3 MB), where `tammai/sdlc` installs the whole repo (1,116 files, 11 MB, tests and docs included). The README, the wiki and the cloud-session setup name `#dist`; `enable-plugin` writes the marketplace the way the machine added it, and `dist` when it has no record. To switch an install: `/plugin marketplace remove sdlc`, add it with `#dist`, install again.
+- **`/sdlc:start` carries the orchestrator skill's text by build, not by hand.** `scripts/hosts.py build` writes the command's body from `skills/orchestrator/SKILL.md` and `check` fails on a difference. The hand-kept copy had lost two rules: with the control app on, plan approval is the app's and not a question; and the model tier of each dispatch.
+- **Review comments from people** (on the pull request, or pasted in) send the agent to `receiving-code-review.md`, which no skill linked.
+- Removed: `skills/orchestrator/references/operate.md` (a stub nothing linked), two unused definitions (`sdlc_scopes.MODEL_RANK`, `ship.in_repo`), and this repo's contributor notes (`knowledge/`) from the shipped copy.
+
 ## 3.35.1 — 2026-12-23
 
 No migration. Fixes, from what the 3.35.0 smoke test saw and left:
