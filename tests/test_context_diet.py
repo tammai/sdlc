@@ -132,6 +132,10 @@ class ContextDietTest(ProjectTestCase):
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny", out)
         self.assertIn("diet-question.json", out["hookSpecificOutput"]["permissionDecisionReason"])
         self.assertIsNone(ask("Layout", "Where should sdlc's docs live?"))  # another question passes
+        # 3.35.0 smoke H5: the diet question was asked in chat, the record stayed, and an hour of dialogs that
+        # only name a plugin were refused: /sdlc:eject's own question among them
+        self.assertIsNone(ask("Eject", "Remove the sdlc plugin's files from this repo? Your docs stay."))
+        self.assertIsNone(ask("Plugin keys", "Where do the plugin keys go: this machine or the team's settings?"))
         self.assertIsNone(ask("Context diet", text + "\n\nWrite the file?"))  # the table whole passes
         self.assertFalse(os.path.exists(record))  # asked: the next plugin question isn't held
         self.assertIsNone(ask("Plugins", "Turn on sdlc-extras?"))
