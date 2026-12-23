@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import threading
+import time
 import unittest
 
 from helpers import HOOKS, ProjectTestCase, run_hook
@@ -65,6 +66,15 @@ class DoctorTableTest(ProjectTestCase):
             self.assertEqual(self.stop(path)[2], "")
         finally:
             timer.join()
+        # run again with the 3 s wait (3.35.1 rerun): the entry still wasn't there, but Stop's own input carries the
+        # reply as `last_assistant_message`, so the hook reads that and doesn't wait at all
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.writelines(lines[:-1])
+        began = time.time()
+        self.assertEqual(self.stop(path, last_assistant_message=TABLE + "\nNo failures.")[2], "")
+        self.assertLess(time.time() - began, 2.5)
+        self.assertEqual(self.stop(path, last_assistant_message="Results as in the table above.")[1]["decision"],
+                         "block")
         # a reply that never arrives is still sent back, after the wait
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.writelines(lines[:-1])

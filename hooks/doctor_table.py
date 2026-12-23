@@ -49,7 +49,7 @@ def turn(path):
     return entries[start + 1:]
 
 
-def owed(entries):
+def owed(entries, last=""):
     """The table rows the last doctor --format md call printed that the reply after it doesn't hold, or []; None
     while no reply follows the table."""
     calls, table, reply = set(), None, []
@@ -68,6 +68,7 @@ def owed(entries):
                 reply.append(c.get("text") or "")
     if not table:
         return []
+    reply.append(last)  # Stop's own `last_assistant_message`: the reply, whether or not the transcript has it yet
     if not "".join(reply).strip():
         return None  # no reply after the table yet
     said = " ".join(" ".join(reply).split())
@@ -82,14 +83,17 @@ def main():
     path = data.get("transcript_path")
     if not path or not os.path.isfile(path):
         return
-    missing = owed(turn(path))
-    # Claude Code can run Stop before the reply's entry is in the transcript (3.35.1 smoke B2: 70 ms early, and a
-    # reply that held the whole table was sent back): wait for it, well inside the hook's 10 s
+    last = data.get("last_assistant_message")
+    last = last if isinstance(last, str) else ""
+    missing = owed(turn(path), last)
+    # Claude Code can run Stop before the reply's entry is in the transcript (3.35.1 smoke B2: a reply that held
+    # the whole table was sent back, and in the rerun the entry still wasn't there after 3 s). The input's
+    # `last_assistant_message` is the reply; the wait is only for a Claude Code that doesn't send it
     waited = 0.0
     while missing is None and waited < WAIT:
         time.sleep(0.25)
         waited += 0.25
-        missing = owed(turn(path))
+        missing = owed(turn(path), last)
     if missing is None:
         missing = ["the table (the reply has no text)"]
     if missing:
