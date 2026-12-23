@@ -4,7 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
-Fixes, from what the 3.35.0 smoke test saw and left:
+## 3.35.1 — 2026-12-23
+
+No migration. Fixes, from what the 3.35.0 smoke test saw and left:
 - **A security refusal on `Risk: high` says where the rating is and what in the diff fires.** `ship.py` and `advance 4` printed "Risk: high" alone; they now name the state file's line and, when there is one, the path or the first line of each kind.
 - **A context-diet question asked as plain text no longer leaves its hold behind.** The user's next message removes the record, so later dialogs about trimming aren't refused for an hour. The step now names the question tool.
 - **Verify read before a task's code exists says so.** `drift_unrecorded` for a task reads "changed none of the files it names (not built yet?)", not only that a deviation is missing.
