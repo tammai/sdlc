@@ -15,7 +15,7 @@ Teams that try to fix this assemble several plugins and conventions by hand, eac
 | User | Needs |
 |---|---|
 | **Developer using an AI coding agent** (primary; solo or in a team) | Take a request from idea to merged code with the right amount of process, decide at the moments that matter, and trust that "tests pass" is true |
-| **A person who doesn't program** (in scope since 2026-12-22, built after the expert's free-drive profile; [draft spec](specs/drafts/profiles-guided-and-free-drive.md)) | Build and change a product by describing it, with no technical question to answer, and be told in plain words what was tested and what wasn't |
+| **A person who doesn't program** (the guided profile, [ADR 0050](adr/0050-the-guided-profile.md); not yet tried with a real non-programmer) | Build and change a product by describing it, with no technical question to answer, and be told in plain words what was tested and what wasn't |
 | **Tech lead / AI-driven-development lead** | Roll out one consistent workflow to a team: shared guardrails and conventions, versioned upgrades, no per-person setup |
 | **Teammates joining a set-up repo**, in the same or another agent | Install one plugin and get the repo's commands, rules and knowledge without re-explaining |
 | **The executing agent** (the session, or with team mode role agents per stage, held by the role guard; later a runner or control app) | Clear phase instructions, the right skill or agent at each step, what the next step needs on file, machine feedback (hooks) when it drifts, and machine-readable state |

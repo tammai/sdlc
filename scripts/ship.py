@@ -409,12 +409,28 @@ def check_reviews(root, feature, state):
     user waived that round (`waived round <N>` in the state file), read as the trust anchor and the round cap read them.
     No reports: no review ran, nothing to check. At any stage: an S change reviews in Build."""
     failed = trust_anchor.failed_verdicts(root, feature)
+    if failed and trust_anchor.waived(state, failed) and sdlc_scopes.profile(root) == "guided":
+        check_guided_waiver(root, feature, state, failed)
     if failed and not trust_anchor.waived(state, failed):
         n = re.search(r"-r(\d+)\.md$", failed[0]).group(1)
         raise Refused(f"review round {n} hasn't passed: {', '.join(failed)} in .sdlc/.work/findings/{feature}/ "
                       "doesn't end `VERDICT: PASS`", "review_not_passed",
                       fix=f"fix the findings and review again, or ask the user (header `Review cap`); a waiver is "
                           f"theirs: state.py deviation {feature} \"waived round {n}: <ids> — <reason>\"")
+
+
+def check_guided_waiver(root, feature, state, failed):
+    """Guided profile (guided.md rule 6): when round 1's security review failed and the last round still fails, the
+    findings left aren't waived as tickets: the part that carries them is cut."""
+    first = trust_anchor.read(os.path.join(root, ".sdlc", ".work", "findings", feature, "security-r1.md")) or ""
+    verdicts = re.findall(r"^\W*verdict:\W*(pass|fail)\b", first, re.M | re.I)
+    n = int(re.search(r"-r(\d+)\.md$", failed[0]).group(1))
+    cut = re.search(rf"^- .*\bwaived round {n}\b.*\bcut\b", state, re.M | re.I)
+    if verdicts and verdicts[-1].lower() == "fail" and not cut:
+        raise Refused(f"guided profile: round 1's security review failed and round {n} still fails, so what is left "
+                      "can't ship as a ticket", "guided_security_not_cut",
+                      fix="cut the part of the feature that carries the finding (flow: Cut scope), ship the rest and "
+                          f"record it: state.py deviation {feature} \"waived round {n}: <ids> — cut\"")
 
 
 SECURITY_REPORT = re.compile(r"security-r\d+\.md")
@@ -429,8 +445,8 @@ def check_security(root, feature, state):
     import security_signals  # noqa: PLC0415  (sibling script)
     if "security-review" in sdlc_scopes.effective(sdlc_scopes.gate_root(root) or root)[1]:
         return
-    if NO_SECURITY.search(state):
-        return
+    if NO_SECURITY.search(state) and sdlc_scopes.profile(root) != "guided":
+        return  # the guided profile never offers "no review": its user can't weigh one
     folder = os.path.join(root, ".sdlc", ".work", "findings", feature)
     try:
         if any(SECURITY_REPORT.fullmatch(f) for f in os.listdir(folder)):

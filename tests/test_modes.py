@@ -522,7 +522,9 @@ class ModesTest(ProjectTestCase):
         folder = os.path.join(PLUGIN_ROOT, "skills", "setting-up-projects")
         with open(os.path.join(folder, "SKILL.md"), encoding="utf-8") as f:
             setup = f.read()
-        self.assertIn("full or advisory", setup)  # asked first, and the steps it skips are named where it points
+        self.assertIn("Who drives", setup)  # asked first: its reference names the modes, advisory's the steps it skips
+        with open(os.path.join(folder, "references", "guided.md"), encoding="utf-8") as f:
+            self.assertIn("references/advisory.md", f.read())
         with open(os.path.join(folder, "references", "advisory.md"), encoding="utf-8") as f:
             reference = f.read()
         for step in ("guardrails", "CI", "constitution", "templates/project/advisory/sdlc.md"):

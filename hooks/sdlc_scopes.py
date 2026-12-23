@@ -268,6 +268,7 @@ def done_config(root):
 
 
 MODES = ("full", "advisory")
+PROFILES = ("standard", "guided")  # guided: a user who doesn't read code (skills/orchestrator/references/guided.md)
 SKIPPABLE = ("security-review", "code-review", "ui-review", "pr")
 ANCHOR = ".sdlc/.work/trust-anchor.json"  # the trust anchor's record; its `_config` holds the accepted mode and skips
 CONFIG_KEY = "_config"
@@ -388,6 +389,17 @@ def _config(root):
         return repo_config(root)[0] or {}
     except Exception:
         return {}
+
+
+def profile_of(cfg):
+    """`guided` when a config object says so, else `standard`."""
+    return "guided" if isinstance(cfg, dict) and cfg.get("profile") == "guided" else "standard"
+
+
+def profile(root):
+    """The working config's profile at `root`. It is agent-writable: a check it loosens reads the feature's Base
+    instead (review_rounds.guided_at_base). Never raises."""
+    return profile_of(_config(root)) if root else "standard"
 
 
 def _committed_config(root):

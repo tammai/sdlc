@@ -55,7 +55,7 @@ Plugin-owned files are named `sdlc-*` (or `sdlc.md`); everything else belongs to
 
 **Before anything:** the working tree must be clean (else ask the user to commit or stash). Create branch `sdlc/setup`. After each step, `$S step-done <step>`: it commits that step, so an interrupted setup resumes. One step per call; fix a `commit_error`. Never mark a step done without doing it. A step that doesn't apply (no AI config to migrate, a repo too small to audit, no lint config to import into) is still recorded, but say so in your next message with the reason, not only in the final report.
 
-**sdlc mode, full or advisory** (hard stop, asked first): `references/advisory.md`, also for `/sdlc:setup mode` and `skip`.
+**Who drives** (hard stop, asked first): `references/guided.md`; then `references/advisory.md`, also for `/sdlc:setup mode` and `skip`.
 
 **Files, integrated or separated** (hard stop, its own dialog right after the mode's): `references/separated.md`.
 
@@ -101,7 +101,7 @@ Report: the host added, the hosts now recorded, files written.
 
 A hard stop ends your turn: ask it with the question tool (Claude Code: `AskUserQuestion`, your proposal first as the `(Recommended)` option, the question standing on its own; another agent: its own question tool, else the question as the message's last line) and wait for the answer before writing anything it covers. Never bury a question in a progress update. Never answer it yourself.
 
-sdlc mode (full or advisory) · integrated or separated · Stack choice (greenfield) · where sdlc docs go if the repo has a docs site · two or more apps: the layout, one repo (`references/monorepo.md`) or a workbench of one repo per app (`references/workbench.md`: its repos, remotes, owners, read-only repos and contract check) · the commands (brownfield) · installing any tool · each audit batch before it is written · each AI-config migration · adding CI to a repo that already has CI · lint config import · the agent, only when `$S host` can't tell · PRD (before it's written, and which existing doc to use) · constitution · design mode (builtin or impeccable) and the design system · review rounds · Definition of Done · deploy target and environments · secrets store · where the plugin keys go (this machine or the team's `.claude/settings.json`) · trimming plugins for this project · removing a conflicting tool's files (spec-kit). Everything else proceeds without asking.
+who drives · integrated or separated · Stack choice (greenfield) · where sdlc docs go if the repo has a docs site · two or more apps: the layout, one repo (`references/monorepo.md`) or a workbench of one repo per app (`references/workbench.md`: its repos, remotes, owners, read-only repos and contract check) · the commands (brownfield) · installing any tool · each audit batch before it is written · each AI-config migration · adding CI to a repo that already has CI · lint config import · the agent, only when `$S host` can't tell · PRD (before it's written, and which existing doc to use) · constitution · design mode (builtin or impeccable) and the design system · review rounds · Definition of Done · deploy target and environments · secrets store · where the plugin keys go (this machine or the team's `.claude/settings.json`) · trimming plugins for this project · removing a conflicting tool's files (spec-kit). Everything else proceeds without asking.
 
 ## Report
 
