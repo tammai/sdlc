@@ -1,7 +1,7 @@
 # ADR 0048: A rule can ask, and destroying data asks first
 
-- **Status:** Proposed, 2026-12-23. Extends [ADR 0046](0046-guards-from-install-in-every-mode.md) (a fifth guard).
-- **Deciders:** Tâm Mai (to confirm: built on a recommendation, not yet on an explicit decision).
+- **Status:** Accepted, 2026-12-23. Extends [ADR 0046](0046-guards-from-install-in-every-mode.md) (a fifth guard).
+- **Deciders:** Tâm Mai.
 
 ## Context
 
