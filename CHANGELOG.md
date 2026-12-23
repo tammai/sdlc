@@ -4,11 +4,9 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
-Fixes:
-- **In a monorepo, the command the stale-tests block names now clears it.** `cd <package> && <test command>` from the repo root was not counted: Claude Code gives the hook the folder after the command, so the `cd` was applied twice and only a second run from inside the package counted (found by the 3.34.0 smoke test). The hook now reads the folder the call started in. Free-drive's commit gate reads it too. Spec 04 VER-FR-016.
+## 3.34.0 — 2026-12-23
 
-Fixes:
-- **Free-drive's commit gate covers a commit that names its files.** `git commit -m … -- <paths>` with nothing staged skipped the test check and the WIP count (found by the 3.34.0 smoke test); the gate now counts every changed tracked file. The word `add` in a commit message no longer reads as `git add`, here and in the secrets-file commit check.
+No migration. `/sdlc:upgrade` brings a set-up repo the wider secret-value rules and the new `sdlc-destructive-data` rule. **Two behaviours change without an upgrade:** a repo in advisory mode now holds a code commit until its tests were seen passing, and every repo with the plugin installed gets five safety guards, set up or not.
 
 Quality first ([ADR 0044](docs/adr/0044-quality-first-failure-modes-and-one-closing-reviewer.md)):
 - **Track S names the awkward inputs before its criteria.** A damaged, malformed, empty or repeated value, wherever the code reads a file, a record or outside data, becomes a criterion with its test. On replayed fixes from this repo this was the step that separated the plugin's code from plain Claude's.
@@ -24,6 +22,7 @@ Guards from install ([ADR 0046](docs/adr/0046-guards-from-install-in-every-mode.
 - **A commit that would add a secrets file is refused** (`.env*`, `.dev.vars*`, not `.example`/`.sample`), in every mode; a file git already tracks passes. Spec 06 GRD-FR-036.
 
 Fixes:
+- **In a monorepo, the command the stale-tests block names now clears it.** `cd <package> && <test command>` from the repo root was not counted: Claude Code gives the hook the folder after the command, so the `cd` was applied twice and only a second run from inside the package counted (found by the 3.34.0 smoke test). The hook now reads the folder the call started in. Free-drive's commit gate reads it too. Spec 04 VER-FR-016.
 - **A background command finishing no longer counts as your reply.** Claude Code sends its notice as a prompt, and the review-rounds hook granted another round on it; the trust anchor would have taken it as the prompt that accepts a notice. Both now ignore it. Spec 02 ORC-FR-018, spec 03 SCO-FR-030.
 - **A claimed pass needs its proof.** `state.py advance … --gate pass` out of Build or Review is refused without `--verified`, and `set … Status done` before Ship: both went through with verify failing. A move with no `--gate`, the repair for a wrong phase, still works and ticks nothing. Spec 12 CTL-FR-001.
 - **A trust-anchor record entry of the wrong shape** (`notices` or `fields` not a list or an object) is reset and said, not left to end the hook unheard.
@@ -58,6 +57,12 @@ Fixes:
 - **Test freshness reads commands and files right.** Another runner's exit code (`make check; pytest`), or that of a line after the tests, no longer counts as the tests' own; `verify.py --json` counts as a run; untracked files in a project below the git root, and names with non-ASCII letters, are seen.
 - **`diff_stats.py`:** a version bump or a `go.mod` directive isn't a new dependency, a JS name ending in `$` finds its uses, a definition in a file with a non-ASCII name isn't its own caller, code after `x = """` isn't counted as comments, and a plan that isn't UTF-8 no longer crashes it.
 - **An empty backlog table** no longer reads the rows of the next table.
+
+Checked on 2026-12-23 on macOS, on Sonnet in real Claude Code 2.1.355 and 2.1.356 sessions in tmux, loading a copy of the release commit with `--plugin-dir` (the installed sdlc off):
+- **Smoke test:** **passed** on every must item after two fixes. In scope: A and B; C, D, E, G, H and K, since the release touches the hookify templates and engine, `state.py`, the orchestrator's flow files, `pretooluse.py`, the trust anchor and `sdlc_layout.py`. F didn't run: nothing it covers changed. The should items left out: C4, C6 to C9, C11, C12, E8, E9, E11 to E13, E15, E16, E18, E19, G6, K5, K6. E17 was seen in part (no standalone `advance 4`, no review dispatched while the `models` notice was pending).
+- **Two problems it found, each fixed in its own PR and seen passing in a rerun:** free-drive's commit gate skipped `git commit -m … -- <paths>` (#275, new D7), and in a monorepo the command the stale-tests block names didn't clear it (#276, G4).
+- **New checks:** D6 (guards from install; the destructive-data question shows in an interactive session, auto mode included, and the command doesn't run headless) and D7 (free-drive).
+- **Runbook wording corrected** where the behaviour was right and the item stale: C3, E4, E5, G2, G3, G4, H6, H7, K1, K4.
 
 ## 3.33.0 — 2026-12-19
 
