@@ -4,6 +4,10 @@ Versions follow the `version` in `.claude-plugin/plugin.json`. Repos record the 
 
 ## Unreleased
 
+## 3.35.4 — 2026-12-24
+
+No migration.
+
 - **A long suite of the project's own in Review.** In a real project, `pnpm test:e2e` (47 browser tests) was killed at 120 s in Review and left its web server running: only `pnpm test` was recorded, and nothing said how to record another suite. A command under a name of its own in `commands` (`"e2e": "pnpm test:e2e"`) was already the project's to the hook and not run by verify; that is now documented (Configuration, Troubleshooting R21), tested, and named in the hook's refusal of a background run. A foreground call that asks for a longer timeout than the budget now gets a note with its result: killed at the budget (exit 124), a server may be left running, and how the suite is recorded (the note reaching the model was checked on Claude Code 2.1.357).
 
 ## 3.35.3 — 2026-12-24
