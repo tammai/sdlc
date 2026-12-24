@@ -305,6 +305,12 @@ def bounded(command, cap=CAP_S):
     return None
 
 
+# A project's long suite that isn't one of the five (`pnpm test:e2e`) is killed mid-run, and what it started stays
+OWN_SUITE = ("A suite of the project's own that needs longer (an end-to-end run) is the project's once "
+             "`.sdlc/config.json` `commands` names it (`\"e2e\": \"<command>\"`): that is the user's change to make, "
+             "so ask them; until then run it in parts that each fit.")
+
+
 def deny(reason):
     return {"permissionDecision": "deny", "permissionDecisionReason": reason}
 
@@ -332,7 +338,7 @@ def main():
                    f"killed at {cap} s.")
     elif tin.get("run_in_background"):
         out = deny("sdlc: in Review, only the project's own commands run in the background. Run this in the "
-                   f"foreground (killed at {cap} s) instead of starting it and polling.")
+                   f"foreground (killed at {cap} s) instead of starting it and polling. " + OWN_SUITE)
     elif TIMEOUT_BIN and wrapped is None:
         out = deny(f"sdlc: in Review, a command other than the project's own runs one step at a time, killed at {cap} s: "
                    "no subshells, `$(...)`, `&`, two slow steps chained or a loop that runs more than quick reads "
@@ -342,6 +348,10 @@ def main():
         return  # every step ends on its own or carries its kill; auto mode reviews a rewritten command again
     elif TIMEOUT_BIN:
         out = {"updatedInput": dict(tin, command=wrapped, timeout=(cap + GRACE_S) * 1000)}  # replaces the input
+        if isinstance(tin.get("timeout"), (int, float)) and tin["timeout"] > (cap + GRACE_S) * 1000:
+            # the caller asked for longer than it gets: say so with the result, or exit 124 mid-suite explains nothing
+            out["additionalContext"] = (f"sdlc: in Review this command is killed at {cap} s (exit 124), not at the "
+                                        "timeout asked for; a server it started may still be running. " + OWN_SUITE)
     elif not isinstance(tin.get("timeout"), (int, float)) or tin["timeout"] > cap * 1000:
         out = {"updatedInput": dict(tin, timeout=cap * 1000)}
     else:

@@ -10,7 +10,7 @@ Setup writes `.sdlc/config.json`. It's yours to edit, and holds only what differ
 
 | Key | Meaning |
 |---|---|
-| `commands` | `install`, `test`, `lint`, `typecheck`, `build`, as the team runs them. `null` = the step doesn't apply |
+| `commands` | `install`, `test`, `lint`, `typecheck`, `build`, as the team runs them. `null` = the step doesn't apply. A long suite of your own under a name of its own (`"e2e": "pnpm test:e2e"`) counts as the project's command too: Review doesn't kill it at `review_budget` and it may run in the background. Verify runs it only if `verify.order` names it |
 | `packages` | Monorepo, instead of `commands`: `[{"name", "path", "stack", "commands"}]`, each run from its path. A root `commands.test` beside it (for example `turbo run test`) runs after every package in verify and CI, and a full run of it counts for every package. Other root commands don't run |
 | `areas.*` | Path patterns for policy rules and reviewers: `source`, `ui`, `tests`, `migrations`, `sensitive`, `ci`. **Keep `sensitive` and `migrations` right:** a path they miss gets no security review |
 | `review_rounds` | Review rounds before the agent stops and asks you: 2 (default: the review, then one check of its fixes) to 3; 4 to 9, valid before 3.26, count as 3; anything else counts as 2. Setup asks it; `/sdlc:setup review-rounds` changes it. A lower value applies at once and stays for the feature; a higher one applies to features started after it's committed, or at once when you type `/sdlc:setup review-rounds <n>` |
