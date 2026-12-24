@@ -28,6 +28,7 @@ Below, `state.py` means `python3 <plugin>/scripts/state.py <command> <feature> â
 | Subagent dispatch denied | [R18](#r18-a-subagent-dispatch-is-denied-by-the-model-router) |
 | "Verification anchors changed" | [R19](#r19-a-trust-anchor-notice-asks-for-your-ok) |
 | Everything denied after a review | [R20](#r20-every-edit-and-command-is-denied-after-a-review) |
+| A long test run is cut off in Review | [R21](#r21-a-long-test-run-is-cut-off-in-review) |
 
 ## R1. Plugin won't load or components are missing
 
@@ -215,3 +216,11 @@ The files the hooks trust (state, change file, baseline, config) are writable by
 1. Claude should already be asking in a `Review cap` dialog: one more fix round, `Cut scope` (recommended when the last highs came from the previous round's fixes), a waiver (`waived round <N>`), or stop. Answer it, or send any message; either allows one more round. A `Cut scope` that only removes code needs no further round: the tests close it and the answer is recorded as that round's waiver.
 2. To allow more rounds for this and later features, type `/sdlc:setup review-rounds <n>` (2 to 3) yourself. The hook reads the number from your prompt and writes it to `.sdlc/config.json`; commit that so later features start from it. This prompt only sets the cap and doesn't also grant a round, so a number at or below the round already reached keeps the hold. A higher number helps only while the cap is below 3, the top; at 3, answer the `Review cap` question.
 3. A number the agent writes into config can only **lower** the cap: a feature's ceiling follows config down, and goes up only on your typed command. If a value you committed doesn't take effect, check the feature's `ceiling` in `.sdlc/.work/review-rounds.json`.
+
+## R21. A long test run is cut off in Review
+
+**Cause:** in Review, a command that isn't one of the project's own (`commands` in `.sdlc/config.json`) is killed at `review_budget` seconds (120 by default). A suite of your own under another script (`pnpm test:e2e`, when only `pnpm test` is recorded) is not the project's command to the hook, so a long run stops partway and exits 124; a server it started (Playwright's `webServer`) can stay running and hold its port.
+
+1. Record the suite under a name of its own: `"commands": { â€¦, "e2e": "pnpm test:e2e" }`. Review then leaves it alone, in the background too. Verify doesn't run it unless `verify.order` names it. Edit the file yourself and commit it: it widens what runs without a limit.
+2. Or raise the limit for every other command: `/sdlc:setup review-budget <seconds>` (30 to 590).
+3. If a run was cut off, stop what it left behind before the next one: `lsof -i :<port>` names the process.

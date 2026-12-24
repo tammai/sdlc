@@ -9,6 +9,7 @@ from helpers import HOOKS, PLUGIN_ROOT, ProjectTestCase, run_hook
 from test_prove_budget import NEEDS_TIMEOUT, STATE
 
 sys.path.insert(0, HOOKS)
+sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
 import prove_budget as pb  # noqa: E402
 
 HOOK = ["python3", os.path.join(HOOKS, "prove_budget.py")]
@@ -68,6 +69,22 @@ class CommandFormsTest(ProjectTestCase):
             self.assertEqual(self.call(cmd), {}, cmd)
         for cmd in ("find . -name '*.tmp' -delete", "find . -type f -exec node probe.js {} +", "find . -ok rm {} ;"):
             self.assertIn("timeout", json.dumps(self.call(cmd)), cmd)  # an action runs or removes: it keeps its limit
+
+    def test_a_long_suite_recorded_under_its_own_name_is_the_projects(self):
+        # guildboard, 2026-12-24: `pnpm test:e2e` (47 browser tests) was killed at 120 s, leaving its web server running
+        self.write(".sdlc/config.json", json.dumps({"commands": {"test": "pnpm test"}}))
+        self.assertIn("timeout", json.dumps(self.call("pnpm test:e2e")))
+        self.assertNotIn("additionalContext", self.call("pnpm test:e2e", timeout=120000))
+        self.assertIn("killed at 120 s", self.call("pnpm test:e2e", timeout=600000)["additionalContext"])
+        reason = self.call("pnpm test:e2e", run_in_background=True)["permissionDecisionReason"]
+        self.assertIn("`commands`", reason)  # says where a suite of the project's own is recorded
+        self.write(".sdlc/config.json", json.dumps({"commands": {"test": "pnpm test", "e2e": "pnpm test:e2e"}}))
+        for cmd in ("pnpm test:e2e", "pnpm test:e2e --reporter=dot 2>&1 | tail -20"):
+            self.assertEqual(self.call(cmd), {}, cmd)
+        self.assertEqual(self.call("pnpm test:e2e", run_in_background=True), {})
+        import scaffold  # noqa: PLC0415
+        steps = [s["step"] for s in scaffold.verify_plan({"commands": {"test": "pnpm test", "e2e": "pnpm test:e2e"}})["verify"]]
+        self.assertEqual(steps, ["test"])  # verify runs it only when `verify.order` names it
 
     def test_ships_one_call_may_end_with_reads(self):
         ship = os.path.join(SCRIPTS, "ship.py")
