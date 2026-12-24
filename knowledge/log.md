@@ -87,3 +87,4 @@
 - 2026-12-23 update .claude/rules/hooks.md — a record that makes a hook refuse needs an exit on every path the instructions allow (from 3.35.1 release distill)
 - 2026-12-23 3.35.2: `.claude/rules/skills.md` (commands/start.md is built from the orchestrator skill); runbook release step 10 (a `#dist` install waits for the dist run); audit `docs/audits/2026-12-23-slimming.md`
 - 2026-12-24 update knowledge/gotchas/hooks-read-command-text.md — a new form for the Review budget hook is added from a replay of real commands through the old and new hook (3.35.3)
+- 2026-12-24 3.35.4: docs/wiki/Troubleshooting.md R21 (a long suite of the project's own is recorded in `commands` under its own name); a PreToolUse hook can send `additionalContext` beside `updatedInput` (checked on Claude Code 2.1.357)
